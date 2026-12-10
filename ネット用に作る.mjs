@@ -24,7 +24,7 @@
 // ZIP の名前の「指紋 8 字」: 中身の全ファイル(名簿.json を含む)を道の順に並べ、「道 NUL sha256 の 16 進 改行」をつないだ字の sha256 の先頭 8 字。
 //   zipFingerprint(ファイルの並び) として export してある(N21b の確かめる道具が同じ式で数える)。ZIP の中の並びも道の順。
 // 同じ元から 2 回作ると、中身も ZIP の中身も同じ(日時はフォルダ名にだけ入る)。
-import { banCheck, lastBan, contentPrint } from './版の道具.mjs';
+import { banCheck, lastBan, contentPrint, findRoot, isShallow } from './版の道具.mjs';
 import { W, re } from './外に出さない言葉.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -264,8 +264,9 @@ function main(argv) {
     // 版の見張り(設計書 改善を集めるAI B4): 本番の時、最後の版より後に public/ が変わっていて新しい版が無い・形の版が違う なら止める
     let 工房 = null;
     try {
-      const top = path.resolve(ROOT, '..', '..', '..');
-      const rel = path.relative(top, ROOT).split(path.sep).join('/');
+      // git の置き場の一番上と工房の道は、決め打ちせずに求める(設計書 改善を集めるAI 第 3 稿の直し。置き場では工房がいちばん上)
+      const { root: top, kobo: rel } = findRoot(ROOT);
+      if (!argv.includes('--試し') && isShallow(top)) console.log('版を確かめていません(浅い取り込みで、版の名札がありません)');
       if (!argv.includes('--試し')) {
         const c = banCheck({ root: top, kobo: rel, force: argv.includes('--版なしで作る') });
         if (!c.ok && c.reason === 'noBan') throw fail(`最後の版(${c.ban})より後に工房が変わっていて、新しい版がありません。先に node 版を残す.mjs --何を "…" を動かしてください(持ち主が言った時だけ --版なしで作る)。変わった物: ${c.files.slice(0, 5).join(' ')}`);

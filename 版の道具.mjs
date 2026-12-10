@@ -5,7 +5,8 @@
 //   - 比べるのは git が管理しているファイルだけ(ls-files と ls-tree)。出力/ と git の外の物には触らない
 //   - 戻さないファイル(KEEP)は戻さない。道は -z で受け、日本語の名前を崩さない
 //   - 戻す前に、工房のフォルダに commit していない変更があれば止める
-// root=git の置き場の一番上・kobo=その中の工房のフォルダの道(共有の置き場では工房がいちばん上)
+// root=git の置き場の一番上・kobo=その中の工房のフォルダの道(共有の置き場では工房がいちばん上で、kobo は空の字)
+// 工房がいちばん上の時(共有の置き場)は、戻す物を public/ の中だけにする(機械・決まり・.github/ は戻さない。設計書 改善を集めるAI 第 3 稿の直し 高 2)
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
@@ -40,6 +41,33 @@ export function git(root, args, { buffer = false, input } = {}) {
 const z = (s) => s.split('\0').filter(Boolean);
 const toPosix = (p) => p.split(path.sep).join('/');
 
+// 工房からの道 → git の置き場の一番上からの道。工房がいちばん上(空の字)でも崩れないように、道はこの 3 つだけで組む(第 3 稿の直し 高 3)
+export const sub = (k, rel) => (k ? k + '/' + rel : rel);
+export const spec = (k, rel = '') => [k, rel].filter(Boolean).join('/') || '.';
+export const strip = (k, p) => (k ? p.slice(k.length + 1) : p);
+// 戻す物の範囲(工房からの道)。工房がいちばん上の時は public/ だけ
+export const revertArea = (k) => (k ? '' : 'public');
+
+// git の置き場の一番上と、その中の工房の道を求める(第 3 稿の直し 1・高 1)。許す形は 2 つだけ:
+//   (i) 工房がいちばん上(共有の置き場) (ii) 工房が一番上から 3 つ下(作り手の PC の置き場)
+// どちらも、版の道具そのものが git に入っている時だけ。git でない写しの中などで、外の git に名札を付けないように止める
+export function findRoot(here) {
+  const real = fs.realpathSync.native(here);
+  let top;
+  try { top = git(real, ['rev-parse', '--show-toplevel']).trim(); } catch { throw new Error('工房が git の置き場の中にありません'); }
+  const root = fs.realpathSync.native(top);
+  const rel = path.relative(root, real);
+  if (path.isAbsolute(rel) || rel === '..' || rel.startsWith('..' + path.sep)) throw new Error('工房が git の置き場の外を指しています');
+  const kobo = toPosix(rel);
+  if (kobo !== '' && kobo.split('/').length !== 3) throw new Error('工房の置き方が違います(いちばん上か、3 つ下だけ): ' + kobo);
+  if (!z(git(root, ['ls-files', '-z', '--', sub(kobo, '版の道具.mjs')])).length) throw new Error('この置き場の git に、版の道具が入っていません');
+  return { root, kobo };
+}
+// GitHub の機械が浅く取ってきた置き場か(名札が無いので、版を確かめられない)
+export function isShallow(root) {
+  try { return git(root, ['rev-parse', '--is-shallow-repository']).trim() === 'true'; } catch { return false; }
+}
+
 // 日本時間の YYYYMMDD-HHMM と YYYY-MM-DD HH:MM
 export function jst(now = Date.now()) {
   const d = new Date(now + 9 * 3600 * 1000);
@@ -60,8 +88,8 @@ export function formatSig(readFn) {
     return `${k}${m ? m[1] : '?'}`;
   }).join('-');
 }
-export const sigNow = (root, kobo) => formatSig((rel) => { try { return fs.readFileSync(path.join(root, kobo, rel), 'utf8'); } catch { return null; } });
-export const sigAt = (root, kobo, ref) => formatSig((rel) => { try { return git(root, ['show', `${ref}:${kobo}/${rel}`]); } catch { return null; } });
+export const sigNow = (root, kobo) => formatSig((rel) => { try { return fs.readFileSync(path.join(root, sub(kobo, rel)), 'utf8'); } catch { return null; } });
+export const sigAt = (root, kobo, ref) => formatSig((rel) => { try { return git(root, ['show', `${ref}:${sub(kobo, rel)}`]); } catch { return null; } });
 
 // 版の名札の並び(古い順)
 export function listBans(root) {
@@ -75,20 +103,20 @@ export function hasTag(root, name) {
 
 // 工房のフォルダの、commit していない変更(git の外にしている物は数えない)
 export function dirtyFiles(root, kobo) {
-  return z(git(root, ['status', '--porcelain', '-z', '--untracked-files=all', '--', kobo])).map((e) => e.slice(3)).filter((p) => p && !p.includes('\0'));
+  return z(git(root, ['status', '--porcelain', '-z', '--untracked-files=all', '--', spec(kobo)])).map((e) => e.slice(3)).filter((p) => p && !p.includes('\0'));
 }
 
 // 最後の版より後に、public/ が変わったか(第 2 稿の直し 8)
 export function changedSinceBan(root, kobo, ban) {
   if (!ban) return [];
-  const committed = z(git(root, ['diff', '--name-only', '-z', `${ban}`, 'HEAD', '--', `${kobo}/public`]));
-  const working = z(git(root, ['status', '--porcelain', '-z', '--untracked-files=all', '--', `${kobo}/public`])).map((e) => e.slice(3));
+  const committed = z(git(root, ['diff', '--name-only', '-z', `${ban}`, 'HEAD', '--', spec(kobo, 'public')]));
+  const working = z(git(root, ['status', '--porcelain', '-z', '--untracked-files=all', '--', spec(kobo, 'public')])).map((e) => e.slice(3));
   return [...new Set([...committed, ...working])];
 }
 
 // 出力/ネット用/ の一番新しい本番の ZIP の指紋 8 字(無ければ '')
 export function latestZipPrint(root, kobo) {
-  const base = path.join(root, kobo, '出力', 'ネット用');
+  const base = path.join(root, sub(kobo, '出力/ネット用'));
   let dirs = [];
   try { dirs = fs.readdirSync(base).filter((d) => /^\d{8}-\d{4}(-\d+)?$/.test(d)).sort(); } catch { return ''; }
   for (const d of dirs.reverse()) {
@@ -103,7 +131,7 @@ export function latestZipPrint(root, kobo) {
 // 工房の中身の指紋 8 字(public/ の git の管理の物と、まだ管理していない物。道と git の blob の番号から作る)。
 // 同じ中身なら、いつ・どの PC で数えても同じ(改行の変換は git の hash-object に任せる)。第 2 稿の直し 4
 export function contentPrint(root, kobo) {
-  const pub = `${kobo}/public`;
+  const pub = sub(kobo, 'public');
   const files = [...new Set([...z(git(root, ['ls-files', '-z', '--', pub])), ...z(git(root, ['ls-files', '-z', '--others', '--exclude-standard', '--', pub]))])]
     .filter((p) => fs.existsSync(path.join(root, p))).sort();
   if (!files.length) return '';
@@ -138,7 +166,7 @@ const LIST_HEAD = [
 ].join('\n');
 const cell = (s) => String(s).replace(/[|\r\n]+/g, ' ').trim();
 export function appendList(root, kobo, row) {
-  const f = path.join(root, kobo, LIST_NAME);
+  const f = path.join(root, sub(kobo, LIST_NAME));
   let text = '';
   try { text = fs.readFileSync(f, 'utf8'); } catch { text = LIST_HEAD; }
   if (!text.endsWith('\n')) text += '\n';
@@ -169,24 +197,24 @@ export function leaveBan({ root, kobo, what, now = Date.now(), commit = true }) 
 }
 
 // ---------- 前の版に戻す ----------
-function treeOf(root, kobo, ref) {
+function treeOf(root, kobo, ref, area = '') {
   // <mode> SP <type> SP <oid> TAB <path>
   const m = new Map();
-  for (const e of z(git(root, ['ls-tree', '-r', '-z', ref, '--', `${kobo}/`]))) {
+  for (const e of z(git(root, ['ls-tree', '-r', '-z', ref, '--', spec(kobo, area)]))) {
     const tab = e.indexOf('\t');
     const [mode, type, oid] = e.slice(0, tab).split(' ');
     const p = e.slice(tab + 1);
-    if (type === 'blob' && mode !== '120000') m.set(p.slice(kobo.length + 1), oid);
+    if (type === 'blob' && mode !== '120000') m.set(strip(kobo, p), oid);
   }
   return m;
 }
-function indexOf(root, kobo) {
+function indexOf(root, kobo, area = '') {
   // <mode> SP <oid> SP <stage> TAB <path>
   const m = new Map();
-  for (const e of z(git(root, ['ls-files', '-s', '-z', '--', `${kobo}/`]))) {
+  for (const e of z(git(root, ['ls-files', '-s', '-z', '--', spec(kobo, area)]))) {
     const tab = e.indexOf('\t');
     const [, oid] = e.slice(0, tab).split(' ');
-    m.set(e.slice(tab + 1).slice(kobo.length + 1), oid);
+    m.set(strip(kobo, e.slice(tab + 1)), oid);
   }
   return m;
 }
@@ -194,8 +222,10 @@ function indexOf(root, kobo) {
 // 戻すと何が変わるか(何も書かない)
 export function revertPlan({ root, kobo, ban }) {
   if (typeof ban !== 'string' || !BAN_NAME.test(ban) || !hasTag(root, ban)) return { ok: false, reason: 'noBan' };
-  const old = treeOf(root, kobo, `refs/tags/${ban}`);
-  const cur = indexOf(root, kobo);
+  const area = revertArea(kobo);
+  const old = treeOf(root, kobo, `refs/tags/${ban}`, area);
+  const cur = indexOf(root, kobo, area);
+  if (!old.size) return { ok: false, reason: 'empty' };
   const write = [];
   const move = [];
   for (const [rel, oid] of old) if (!isKept(rel) && cur.get(rel) !== oid) write.push({ rel, oid });
@@ -214,7 +244,7 @@ export function revertDo({ root, kobo, ban, now = Date.now(), allowSig = false, 
   if (!plan.ok) return plan;
   if (!plan.sameSig && !allowSig) return { ok: false, reason: 'sig', sigOld: plan.sigOld, sigCur: plan.sigCur };
   const t = jst(now);
-  const base = path.resolve(root, kobo) + path.sep;
+  const base = path.resolve(root, spec(kobo)) + path.sep;
   const realBase = fs.realpathSync(base.slice(0, -1)) + path.sep;
   // 書く先が工房の中か。まだ無いフォルダは、ある一番近い上のフォルダの本物の道を見る(近道・ジャンクションで外へ出ない。見直し N2)
   const inside = (f) => {
@@ -227,18 +257,18 @@ export function revertDo({ root, kobo, ban, now = Date.now(), allowSig = false, 
   };
   for (const { rel, oid } of plan.write) {
     const buf = git(root, ['cat-file', 'blob', oid], { buffer: true });
-    const f = inside(path.join(root, kobo, rel));
+    const f = inside(path.join(root, sub(kobo, rel)));
     fs.mkdirSync(path.dirname(f), { recursive: true });
     fs.writeFileSync(f, buf);
   }
   const moved = [];
   for (const rel of plan.move) {
-    const from = inside(path.join(root, kobo, rel));
+    const from = inside(path.join(root, sub(kobo, rel)));
     let to = path.join(root, TRASH_DIR, t.day, kobo, rel);
     for (let i = 2; fs.existsSync(to); i++) to = path.join(root, TRASH_DIR, t.day, kobo, `${rel}.${i}`);
     fs.mkdirSync(path.dirname(to), { recursive: true });
     fs.renameSync(from, to);
-    moved.push({ from: `${kobo}/${rel}`, to: toPosix(path.relative(root, to)) });
+    moved.push({ from: sub(kobo, rel), to: toPosix(path.relative(root, to)) });
   }
   const touched = [];
   if (moved.length) {
@@ -254,8 +284,10 @@ export function revertDo({ root, kobo, ban, now = Date.now(), allowSig = false, 
   const print = contentPrint(root, kobo);
   appendList(root, kobo, [ban, t.time, `戻した: 書いた ${plan.write.length}・移した ${moved.length}`, plan.sigCur, print, '']);
   if (commit) {
-    git(root, ['add', '--all', '--', kobo, ...touched]);
-    git(root, ['commit', '-q', '-m', `工房を版 ${ban} に戻す(書いた ${plan.write.length}・移した ${moved.length})`, '--', kobo, ...touched]);
+    // 工房がいちばん上の時は、戻す範囲(public/)と版の一覧だけを commit する(置き場のほかのファイルを巻きこまない)
+    const paths = kobo ? [kobo] : [spec(kobo, revertArea(kobo)), LIST_NAME, ...moved.map((m) => m.to)];
+    git(root, ['add', '--all', '--', ...paths, ...touched]);
+    git(root, ['commit', '-q', '-m', `工房を版 ${ban} に戻す(書いた ${plan.write.length}・移した ${moved.length})`, '--', ...paths, ...touched]);
   }
   return { ok: true, ban, wrote: plan.write.length, moved, sig: plan.sigCur, print };
 }
