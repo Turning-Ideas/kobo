@@ -1,0 +1,2 @@
+# 共有の置き場の取り出し方。.bat は Windows の行の終わり(CRLF)のまま取り出す
+*.bat text eol=crlf

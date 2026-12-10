@@ -1,0 +1,56 @@
+/* v4/pages.css : ページの欄(pages.js)と、気をつける事の丸い数・一覧(checks.js)。2 つで 1 枚(W16)。
+   字は 14px 以上・押す所は 44px 以上(丸い数だけ 24px。書き出すの肩に重ね、書き出すの真ん中は覆わない)・色は editor.css の変数(白の上で 4.5:1 以上)。 */
+
+/* ---- ページの欄 ---- */
+.v4-pages { display: flex; flex-direction: column; gap: 8px; }
+.v4-pages-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.v4-page-item { display: flex; min-width: 0; }
+.v4-page-select {
+  flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; padding: 6px 12px; font: inherit; font-size: 15px; color: var(--ink);
+  text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; cursor: pointer;
+}
+.v4-page-select:hover { background: #eef3fd; border-color: var(--accent); }
+.v4-page-item.is-current .v4-page-select { background: #dce6fb; border-color: var(--accent); border-width: 2px; padding: 5px 11px; font-weight: 700; }
+.v4-page-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v4-page-select:focus-visible, .v4-page-input:focus-visible, .v4-warn-badge:focus-visible, .v4-warn-row:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
+.v4-page-input {
+  flex: 1; min-width: 0; min-height: 44px; padding: 6px 12px; font: inherit; font-size: 15px; color: var(--ink); background: var(--panel);
+  border: 2px solid var(--accent); border-radius: 8px;
+}
+.v4-page-add { width: 100%; gap: 8px; }
+.v4-page-bar { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; }
+.v4-page-act { width: 100%; border-color: var(--line); background: var(--panel); }
+.v4-page-confirm { padding: 10px 12px; background: var(--warn-bg); border: 1px solid var(--focus); border-radius: 8px; }
+.v4-page-confirm-line { margin: 0 0 6px; font-size: 15px; color: var(--ink); }
+.v4-page-confirm-row { display: flex; gap: 8px; margin-top: 4px; }
+.v4-page-confirm-row .v4-btn { flex: 1; }
+
+/* ---- 気をつける事: 書き出すの肩の丸い数 ---- */
+.v4-warn-badge {
+  position: absolute; right: -2px; top: -2px; min-width: 24px; height: 24px; padding: 0 5px; box-sizing: border-box; z-index: 2;
+  font: inherit; font-size: 14px; font-weight: 700; line-height: 1; color: #fff; background: #9a3412; border: 2px solid #fff; border-radius: 12px; cursor: pointer;
+}
+.v4-warn-badge[hidden] { display: none; }
+.v4-warn-badge:hover { background: #7c2a0e; }
+.v4-warn-pop {
+  position: absolute; right: 0; top: 100%; margin-top: 4px; width: 340px; max-width: calc(100vw - 16px); max-height: 60vh; overflow-y: auto;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 16px rgba(26, 31, 43, 0.2); z-index: 31;
+}
+.v4-warn-pop[hidden] { display: none; }
+.v4-warn-head { display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 2px 4px 2px 12px; border-bottom: 1px solid var(--line); }
+.v4-warn-title { font-size: 15px; font-weight: 700; }
+.v4-warn-groups { padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+.v4-warn-group-title { padding: 2px 4px 4px; font-size: 14px; font-weight: 700; color: var(--muted); }
+.v4-warn-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.v4-warn-row {
+  width: 100%; min-height: 44px; display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; font: inherit; font-size: 14px; line-height: 1.5; color: var(--ink);
+  text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; cursor: pointer;
+}
+.v4-warn-row:hover { background: #fff3da; border-color: var(--focus); }
+.v4-warn-text { min-width: 0; overflow-wrap: anywhere; }
+.v4-warn-dot { flex: none; width: 12px; height: 12px; margin-top: 5px; border-radius: 50%; background: #9a3412; }
+.v4-warn-row[data-kind="0"] .v4-warn-dot { background: #9a3412; }
+.v4-warn-row[data-kind="1"] .v4-warn-dot { background: #a4001c; }
+.v4-warn-row[data-kind="2"] .v4-warn-dot { background: #1d4ed8; }
+.v4-warn-row[data-kind="3"] .v4-warn-dot { background: #5b21b6; }
+.v4-warn-row[data-kind="4"] .v4-warn-dot { background: #166534; }

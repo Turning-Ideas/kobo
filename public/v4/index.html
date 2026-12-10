@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ノーコードサイト工房</title>
+<link rel="stylesheet" href="/v4/editor.css">
+</head>
+<body>
+<!-- 新しい画面の骨組み(設計書 第 4 版 1 章)。中身の字と押す所は app.js が words.mjs から入れる。data-v4 の印は tests/v4-shell-browser.mjs が見る -->
+<div class="v4" id="v4-root">
+  <header class="v4-top" data-v4="top" id="v4-top">
+    <div class="v4-top-zone v4-top-left" id="v4-top-left"></div>
+    <div class="v4-top-zone v4-top-center" id="v4-top-center"></div>
+    <div class="v4-top-zone v4-top-right" id="v4-top-right"></div>
+  </header>
+  <div class="v4-body" id="v4-body">
+    <nav class="v4-rail" data-v4="rail" id="v4-rail"></nav>
+    <aside class="v4-left" data-v4="left" id="v4-left" hidden></aside>
+    <div class="v4-center">
+      <div class="v4-banner" id="v4-banner" role="alert" hidden></div>
+      <main class="v4-stage" data-v4="stage" id="v4-stage">
+        <div class="v4-screen" data-v4="screen" id="v4-screen">
+          <div class="v4-canvas-host" id="v4-canvas-host"></div>
+          <button type="button" class="v4-plus" data-v4="plus" id="v4-plus" hidden></button>
+        </div>
+      </main>
+      <p class="v4-zoom" id="v4-zoom"></p>
+      <p class="v4-toast" id="v4-toast" role="status" aria-live="polite" hidden></p>
+    </div>
+    <aside class="v4-right" data-v4="right" id="v4-right" hidden></aside>
+  </div>
+  <section class="v4-output output-result" id="output-result" aria-live="polite" hidden></section>
+</div>
+<div class="v4-narrow" id="v4-narrow"></div>
+<div class="v4-fail" id="v4-fail" hidden></div>
+<script type="module" src="/v4/app.js"></script>
+</body>
+</html>

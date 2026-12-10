@@ -1,0 +1,294 @@
+// ネット用に作る.mjs : ネット版の工房を、無料の置き場(Cloudflare Pages の予定)に上げられる形(中身のフォルダと ZIP)にする道具。単位 N21a。
+// 使い方:
+//   node ネット用に作る.mjs --出どころ https://<名前>.pages.dev        … 本番の形を作る
+//   node ネット用に作る.mjs --出どころ https://<名前>.pages.dev --試し   … 窓・札・404・確かめのページだけの小さな試しを作る
+//   試験用だけ: --出どころ http://127.0.0.1:<番号>(この形だけ http を許す)  ・  --出力先 <工房の 出力/ の中のフォルダ>
+// 作る場所: 出力/ネット用/<年月日-時分>/中身/ と、同じフォルダの nocode-koubou-net_<ファイルの数>files_<指紋 8 字>.zip
+//   (試しは フォルダ名の終わりに「-試し」・ZIP の名前は nocode-koubou-net-shiken_…)。同じ名前のフォルダがあれば -2・-3 …を付ける。
+//   前のフォルダは触らない(消さない・書きかえない)。外へ通信しない。入れる物は 名簿(public/net/名簿.json)に載った物と、この道具が作る物だけ。
+//
+// この道具が作る物(中身/ の道):
+//   canvas.html      … public/canvas.html の <!--AGENT--> に、窓の JS(canvas-agent.js。"__PARENT_ORIGIN__" を --出どころ に置きかえた物)を <script> で入れた物。
+//                      札は nonce でなく sha256(その script の中身を UTF-8 で見た指紋)。
+//   _headers         … public/net/_headers.tmpl の {{窓の指紋}} に、その sha256(base64 の 44 字)を入れた物
+//   index.html       … いちばん上。/v4/ への案内
+//   404.html         … 無い道の返事(これが無いと無い道にも index.html が 200 で返る)
+//   shared/kuchi.mjs … ネット版の口に向ける 1 行 `export * from '../net/kuchi-net.mjs';`(頭にコメント)
+//   v4/index.html    … public/v4/index.html に、次の 3 つを足した物
+//       <meta name="koubou-origin" content="<--出どころ>">   … expectedOrigin を画面が読める 1 か所。fuda-check の checkStartup({ expectedOrigin }) へ渡す値。
+//                                                              読み方: document.querySelector('meta[name="koubou-origin"]').content(札で止まらない=ただの字)
+//       <script type="module" src="/net/fuda-check.mjs"> と <script type="module" src="/net/net-panel.js">(app.js の後ろ。net-panel.js が無い時は足さずに警告)
+//       <link rel="stylesheet" href="/net/net-panel.css">(あれば)
+//   名簿.json        … { 版, 出どころ, 窓の指紋, ファイル:[{ 道, 大きさ, 指紋(sha256 の 16 進) }…], 欠け:[…] }。自分(名簿.json)は載せない。
+//
+// ZIP の名前の「指紋 8 字」: 中身の全ファイル(名簿.json を含む)を道の順に並べ、「道 NUL sha256 の 16 進 改行」をつないだ字の sha256 の先頭 8 字。
+//   zipFingerprint(ファイルの並び) として export してある(N21b の確かめる道具が同じ式で数える)。ZIP の中の並びも道の順。
+// 同じ元から 2 回作ると、中身も ZIP の中身も同じ(日時はフォルダ名にだけ入る)。
+import { banCheck, lastBan, contentPrint } from './版の道具.mjs';
+import { W, re } from './外に出さない言葉.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { makeZip } from './public/core/zip.mjs';
+
+const ROOT = path.dirname(fileURLToPath(import.meta.url));
+const PUBLIC = path.join(ROOT, 'public');
+const OUT_BASE = path.join(ROOT, '出力', 'ネット用');
+const TEXT_EXT = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg']);
+const ALLOWED_EXT = new Set(['.html', '.js', '.mjs', '.css', '.json', '.png', '.webp', '.jpg', '.gif', '.svg']);
+const BLOCK_PORTS = [8830, 4800, 4801, 4910, 8765, 8770, 8807, 8820];
+// 作る側でも、社内の言葉・PC の道が入らないように止める(全部の確かめは N21b の道具)
+const BAD_WORDS = [re(W.name), re(W.co, 'i'), re(W.office), re(W.checker), re(W.downloads), /\b[A-Za-z]:\\{1,2}[A-Za-z]/, /\\Users\\/, /\/Users\//, /\/home\//, re(W.pcUser, 'i'), re(W.account, 'i')];
+
+export const WINDOW_TOKEN = '__PARENT_ORIGIN__';
+
+function fail(msg) { const e = new Error(msg); e.やさしい = true; return e; }
+const sha256hex = (b) => crypto.createHash('sha256').update(b).digest('hex');
+const sha256b64 = (b) => crypto.createHash('sha256').update(b).digest('base64');
+
+// --出どころ の形を確かめて、同じ字を返す。https の名前だけ(道・?・#・番号・ログイン情報が無い形)。試験用だけ http://127.0.0.1:<番号>
+export function checkOrigin(s) {
+  if (typeof s !== 'string' || !s) throw fail('--出どころ を書いてください(例: https://名前.pages.dev)');
+  let u;
+  try { u = new URL(s); } catch { throw fail(`--出どころ の形が違います: ${s}`); }
+  if (s !== u.origin) throw fail('--出どころ は、道・?・# の無い形(https://名前.pages.dev)だけです');
+  if (u.protocol === 'https:') {
+    if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(u.hostname) || /^[0-9.]+$/.test(u.hostname) || u.port) {
+      throw fail('--出どころ の https は、名前のついたサイト(番号なし)だけです');
+    }
+    return s;
+  }
+  if (u.protocol === 'http:' && u.hostname === '127.0.0.1' && u.port) {
+    if (BLOCK_PORTS.includes(Number(u.port))) throw fail('その番号は使えません');
+    return s;
+  }
+  throw fail('--出どころ は https:// で始まる形だけです(試験用に http://127.0.0.1:番号 だけ許します)');
+}
+
+function readRoster() {
+  const r = JSON.parse(fs.readFileSync(path.join(PUBLIC, 'net', '名簿.json'), 'utf8'));
+  for (const k of ['写す', '作る', 'あれば', '試し']) if (!r[k]) throw fail(`名簿.json に ${k} がありません`);
+  return r;
+}
+
+export function rosterProblem(p) {
+  if (typeof p !== 'string' || !p || p.startsWith('/') || p.includes('\\') || p.split('/').some((s) => s === '' || s === '..' || s.startsWith('.'))) return '道の形が違います';
+  const ext = path.extname(p).toLowerCase();
+  const base = path.basename(p);
+  if (/^(出力|tests|試し|lib)\//.test(p) || p === 'server.mjs' || base === 'canvas-agent.js' || ext === '.md') return '入れてはいけない物です';
+  if (!ALLOWED_EXT.has(ext) && base !== 'LICENSE' && base !== '_headers') return '入れてよい種類ではありません';
+  return null;
+}
+
+function stampName(now) {
+  const f = new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const o = Object.fromEntries(f.formatToParts(now).map((x) => [x.type, x.value]));
+  return `${o.year}${o.month}${o.day}-${o.hour}${o.minute}`;
+}
+
+// 窓の JS を入れた canvas.html を作る。{ html, 指紋(base64) }
+export function buildCanvas(origin) {
+  const tmpl = fs.readFileSync(path.join(PUBLIC, 'canvas.html'), 'utf8');
+  let agent = fs.readFileSync(path.join(PUBLIC, 'canvas-agent.js'), 'utf8');
+  if (/<\/script/i.test(agent) || agent.includes('<!--')) throw fail('窓の JS に </script か <!-- が入っています。作りません');
+  if (!tmpl.includes('<!--AGENT-->')) throw fail('canvas.html に <!--AGENT--> がありません');
+  if (!agent.includes(`"${WINDOW_TOKEN}"`)) throw fail('窓の JS に親の出どころの印がありません');
+  agent = agent.split(`"${WINDOW_TOKEN}"`).join(JSON.stringify(origin));
+  const hash = sha256b64(Buffer.from(agent, 'utf8'));
+  return { html: tmpl.replace('<!--AGENT-->', () => `<script>${agent}</script>`), 指紋: hash };
+}
+
+const INDEX_HTML = `<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="refresh" content="0;url=/v4/">
+<title>ノーコードサイト工房</title>
+<link rel="stylesheet" href="/net/page.css">
+</head>
+<body>
+<main class="page">
+<h1>ノーコードサイト工房</h1>
+<p>工房の画面は、こちらです。自動で開かない時は、下の言葉を押してください。</p>
+<p><a href="/v4/">工房を開く</a></p>
+<p class="nav"><a href="/net/about.html">使い方と注意</a> / <a href="/net/licenses.html">権利の表示</a></p>
+</main>
+</body>
+</html>
+`;
+
+const NOT_FOUND_HTML = `<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ページが見つかりません - ノーコードサイト工房</title>
+<link rel="stylesheet" href="/net/page.css">
+</head>
+<body>
+<main class="page">
+<h1>ページが見つかりません</h1>
+<p>開こうとした住所には、ページがありません。住所を打ち間違えていないか、見てください。</p>
+<p><a href="/v4/">工房を開く</a></p>
+</main>
+</body>
+</html>
+`;
+
+const TRIAL_INDEX_HTML = INDEX_HTML.replace('<h1>ノーコードサイト工房</h1>', '<h1>ノーコードサイト工房(試し)</h1>')
+  .replace('<p>工房の画面は、こちらです。自動で開かない時は、下の言葉を押してください。</p>', '<p>これは、置き場の動きを確かめるための試しです。確かめのページは、下の言葉から開けます。</p>')
+  .replace('<meta http-equiv="refresh" content="0;url=/v4/">\n', '')
+  .replace('<p><a href="/v4/">工房を開く</a></p>', '<p><a href="/net/kakunin.html">確かめのページ</a></p>')
+  .replace(/<p class="nav">.*<\/p>\n/, '');
+
+const KUCHI_MJS = `// ネット版の口(ネット用に作る.mjs が作った 1 行)。PC 版の shared/kuchi.mjs と同じ名前を、ブラウザの中だけで答える口に向ける。
+export * from '../net/kuchi-net.mjs';
+`;
+
+function escAttr(s) { return s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
+
+function buildV4Index(origin, have) {
+  let html = fs.readFileSync(path.join(PUBLIC, 'v4', 'index.html'), 'utf8');
+  const a = '<link rel="stylesheet" href="/v4/editor.css">';
+  const b = '<script type="module" src="/v4/app.js"></script>';
+  if (!html.includes(a) || !html.includes(b)) throw fail('v4/index.html の形が変わっています(足す位置が見つかりません)');
+  let head = `${a}\n<meta name="koubou-origin" content="${escAttr(origin)}">`;
+  if (have.has('net/net-panel.css')) head += '\n<link rel="stylesheet" href="/net/net-panel.css">';
+  let tail = `${b}\n<script type="module" src="/net/fuda-check.mjs"></script>`;
+  if (have.has('net/net-panel.js')) tail += '\n<script type="module" src="/net/net-panel.js"></script>';
+  return html.replace(a, () => head).replace(b, () => tail);
+}
+
+export function zipFingerprint(files) {
+  const h = crypto.createHash('sha256');
+  for (const f of [...files].sort((x, y) => (x.道 < y.道 ? -1 : x.道 > y.道 ? 1 : 0))) h.update(`${f.道}\0${sha256hex(f.データ)}\n`);
+  return h.digest('hex').slice(0, 8);
+}
+
+function scanBad(p, buf) {
+  if (!TEXT_EXT.has(path.extname(p).toLowerCase())) return;
+  const text = buf.toString('utf8');
+  for (const re of BAD_WORDS) if (re.test(text)) throw fail(`${p} に、入れてはいけない言葉・道の形があります(${re})。直してから作ってください`);
+}
+
+// 中身の全ファイルを集める(まだ書かない)。{ files:[{道,データ}], 窓の指紋, 欠け:[道…] }
+export function collect({ origin, 試し = false, 工房 = null }) {
+  checkOrigin(origin);
+  const r = readRoster();
+  const sec = 試し ? { 写す: r.試し.写す, 作る: r.試し.作る, あれば: r.試し.あれば } : { 写す: r.写す, 作る: r.作る, あれば: r.あれば };
+  const files = new Map();
+  const put = (p, data) => {
+    const prob = rosterProblem(p);
+    if (prob) throw fail(`名簿の ${p}: ${prob}`);
+    if (files.has(p)) throw fail(`名簿に同じ道が 2 つあります: ${p}`);
+    scanBad(p, data);
+    files.set(p, data);
+  };
+  for (const p of sec.写す) {
+    const f = path.join(PUBLIC, p);
+    if (!fs.existsSync(f)) throw fail(`名簿にあるファイルがありません: ${p}`);
+    put(p, fs.readFileSync(f));
+  }
+  const have = new Set();
+  const missing = [];
+  for (const p of sec.あれば) {
+    const f = path.join(PUBLIC, p);
+    if (fs.existsSync(f)) { put(p, fs.readFileSync(f)); have.add(p); } else missing.push(p);
+  }
+  const canvas = buildCanvas(origin);
+  const tmpl = fs.readFileSync(path.join(PUBLIC, 'net', '_headers.tmpl'), 'utf8');
+  if (!tmpl.includes('{{窓の指紋}}')) throff('_headers.tmpl に {{窓の指紋}} がありません');
+  const made = {
+    'canvas.html': canvas.html,
+    _headers: tmpl.split('{{窓の指紋}}').join(canvas.指紋),
+    'index.html': 試し ? TRIAL_INDEX_HTML : INDEX_HTML,
+    '404.html': NOT_FOUND_HTML,
+    'shared/kuchi.mjs': KUCHI_MJS,
+    'v4/index.html': 試し ? null : buildV4Index(origin, have),
+  };
+  for (const p of sec.作る) {
+    if (!(p in made) || made[p] === null) throw fail(`名簿の「作る」に、作れない物があります: ${p}`);
+    put(p, Buffer.from(made[p], 'utf8'));
+  }
+  const list = [...files.entries()].map(([道, データ]) => ({ 道, データ }));
+  const roster = {
+    版: 1, 出どころ: origin, 窓の指紋: `sha256-${canvas.指紋}`,
+    ファイル: list.map((f) => ({ 道: f.道, 大きさ: f.データ.length, 指紋: sha256hex(f.データ) })).sort((x, y) => (x.道 < y.道 ? -1 : 1)),
+    欠け: missing.sort(),
+  };
+  // 工房の版と中身の指紋(設計書 改善を集めるAI 第 2 稿の直し 4)。git が使えない時は入れない
+  if (工房 && 工房.中身) { roster.工房の版 = 工房.版 || ''; roster.工房の中身 = 工房.中身; }
+  list.push({ 道: '名簿.json', データ: Buffer.from(JSON.stringify(roster, null, 1) + '\n', 'utf8') });
+  list.sort((x, y) => (x.道 < y.道 ? -1 : x.道 > y.道 ? 1 : 0));
+  return { files: list, 窓の指紋: canvas.指紋, 欠け: roster.欠け };
+}
+function throff(m) { throw fail(m); }
+
+// 作って書く。{ dir, 中身, zipPath, zipName, 数, 指紋, 窓の指紋, 欠け }
+export function build({ origin, 試し = false, outBase = OUT_BASE, now = new Date(), 工房 = null } = {}) {
+  // 近道(リンク)で外へ出られないよう、まだ無い所は手前の在る所まで戻って本物の道に直してから比べる
+  const realDeep = (p) => { let cur = path.resolve(p); const rest = []; for (;;) { try { return path.join(fs.realpathSync(cur), ...rest.reverse()); } catch { const up = path.dirname(cur); if (up === cur) return path.resolve(p); rest.push(path.basename(cur)); cur = up; } } };
+  const allowed = realDeep(path.resolve(ROOT, '出力'));
+  const base = realDeep(outBase);
+  const rel = path.relative(allowed, base);
+  if (rel.startsWith('..') || path.isAbsolute(rel)) throw fail('作る場所は、工房の 出力/ の中だけです');
+  const c = collect({ origin, 試し, 工房 });
+  fs.mkdirSync(base, { recursive: true });
+  const stamp = stampName(now) + (試し ? '-試し' : '');
+  let dir = path.join(base, stamp);
+  for (let n = 2; fs.existsSync(dir); n++) dir = path.join(base, `${stamp}-${n}`);
+  const root = path.join(dir, '中身');
+  fs.mkdirSync(root, { recursive: true });
+  for (const f of c.files) {
+    const dest = path.join(root, ...f.道.split('/'));
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.writeFileSync(dest, f.データ, { flag: 'wx' });
+  }
+  const zip = makeZip(c.files.map((f) => ({ 名前: f.道, データ: new Uint8Array(f.データ) })));
+  if (!zip || zip.ok !== true) throw fail(`ZIP を作れませんでした: ${zip?.message ?? ''}`);
+  const bytes = zip.data;
+  const fp = zipFingerprint(c.files);
+  const zipName = `nocode-koubou-net${試し ? '-shiken' : ''}_${c.files.length}files_${fp}.zip`;
+  const zipPath = path.join(dir, zipName);
+  fs.writeFileSync(zipPath, bytes, { flag: 'wx' });
+  return { dir, 中身: root, zipPath, zipName, 数: c.files.length, 指紋: fp, 窓の指紋: c.窓の指紋, 欠け: c.欠け };
+}
+
+function main(argv) {
+  const get = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : undefined; };
+  try {
+    if (argv.includes('--help') || argv.length === 0) { console.log('使い方: node ネット用に作る.mjs --出どころ https://名前.pages.dev [--試し]'); return argv.length === 0 ? 2 : 0; }
+    const out = get('--出力先');
+    // 版の見張り(設計書 改善を集めるAI B4): 本番の時、最後の版より後に public/ が変わっていて新しい版が無い・形の版が違う なら止める
+    let 工房 = null;
+    try {
+      const top = path.resolve(ROOT, '..', '..', '..');
+      const rel = path.relative(top, ROOT).split(path.sep).join('/');
+      if (!argv.includes('--試し')) {
+        const c = banCheck({ root: top, kobo: rel, force: argv.includes('--版なしで作る') });
+        if (!c.ok && c.reason === 'noBan') throw fail(`最後の版(${c.ban})より後に工房が変わっていて、新しい版がありません。先に node 版を残す.mjs --何を "…" を動かしてください(持ち主が言った時だけ --版なしで作る)。変わった物: ${c.files.slice(0, 5).join(' ')}`);
+        if (!c.ok && c.reason === 'sig') throw fail(`保存の形の版が最後の版(${c.ban})と違います(${c.sigOld} → ${c.sigCur})。形の版は上げない決まりです(決定事項 2026-12-10 / 5)`);
+      }
+      工房 = { 版: lastBan(top) || '', 中身: contentPrint(top, rel) };
+    } catch (e) {
+      if (e.やさしい) throw e;
+      // 本番は、git が使えず版を確かめられない時も止める(安全点検 所見 2)。試しの時だけ印なしで作る
+      if (!argv.includes('--試し')) throw fail(`版を確かめられませんでした(git が使えない): ${String(e.message).split('\n')[0].slice(0, 120)}`);
+      工房 = null;
+    }
+    const r = build({ origin: get('--出どころ'), 試し: argv.includes('--試し'), outBase: out ? path.resolve(out) : OUT_BASE, 工房 });
+    console.log(`中身: ${r.中身}`);
+    console.log(`ZIP: ${r.zipPath}`);
+    console.log(`ファイルの数: ${r.数}  指紋: ${r.指紋}  窓の指紋: sha256-${r.窓の指紋}`);
+    console.log(工房 ? `工房の版: ${工房.版 || 'まだ無し'}  中身の指紋: ${工房.中身}(版の一覧の 中身の指紋 と比べる)` : '工房の版: 数えられませんでした(git が使えない)');
+    if (r.欠け.length) console.warn(`知らせ: 次のファイルがまだ無いので入れていません(別の担当が作る物): ${r.欠け.join(' ')}`);
+    return 0;
+  } catch (e) {
+    console.error(e.やさしい ? `作れませんでした: ${e.message}` : `作れませんでした(思いがけない失敗): ${e.message}`);
+    return 1;
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) process.exitCode = main(process.argv.slice(2));

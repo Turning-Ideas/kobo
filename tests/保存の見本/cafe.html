@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'sha256-ctSnpRqrFgcbtHwkkMd8WpByPLfSuB0PecmW1gGrVWY='; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><title>喫茶店</title>
+<style>*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:"Yu Gothic","Meiryo","Hiragino Sans",sans-serif;font-size:16px;line-height:1.6;color:#222222;background-color:#ffffff}
+.site{overflow-x:hidden;overflow-x:clip;max-width:100%}
+.box{display:flex;flex-direction:column;max-width:100%;overflow-wrap:anywhere}
+.box>*{min-width:0}
+.txt{margin:0;font-size:16px;overflow-wrap:anywhere;max-width:100%}
+:where(h1).txt{font-size:32px;line-height:1.3}
+:where(h2).txt{font-size:26px;line-height:1.3}
+:where(h3).txt{font-size:20px;line-height:1.4}
+.txt a,.btn{color:inherit}
+.pic{display:block;max-width:100%;height:auto}
+.btn{display:inline-block;max-width:100%;padding:12px 24px;border:0;border-radius:6px;background-color:#333333;color:#ffffff;font-family:inherit;font-size:16px;line-height:1.4;text-align:center;text-decoration:none;cursor:pointer;overflow-wrap:anywhere}
+.qa{max-width:100%;overflow-wrap:anywhere}
+.qa-q{cursor:pointer;font-weight:700}
+.qa-a{margin:8px 0 0}
+.e76{flex-direction:column;background-color:#f7f0e6;color:#3a2a20}
+.e60{flex-direction:column;align-items:center;padding:8px 140px 8px 140px;background-color:#eadfcc}
+.e59{width:1000px;max-width:100%;flex-direction:column;gap:0px}
+.e58{color:#3a2a20;font-size:15px;font-weight:700;line-height:180%;text-align:center}
+.e65{flex-direction:column;align-items:center;padding:14px 140px 14px 140px;background-color:#f7f0e6}
+.e64{width:1000px;max-width:100%;flex-direction:column;gap:0px}
+.e63{flex-direction:row;justify-content:space-between;align-items:center;gap:16px}
+.e61{color:#3a2a20;font-size:22px;font-weight:700;font-family:"Yu Mincho","MS PMincho","Hiragino Mincho ProN",serif}
+.e62{position:relative;translate:12px 0px}
+.e62{--k5c:#3a2a20}
+.e62 .k5-menu{color:var(--k5c)}
+.e62 .k5-s{display:flex;align-items:center;gap:10px;padding:8px 4px;font-weight:700;cursor:pointer;list-style:none}
+.e62 .k5-s::-webkit-details-marker{display:none}
+.e62 .k5-s:focus-visible{outline:2px solid var(--k5c);outline-offset:2px}
+.e62 .k5-bars{display:block;flex:none;width:22px;height:2px;background:var(--k5c);box-shadow:0 -7px 0 var(--k5c),0 7px 0 var(--k5c)}
+.e62 .k5-l{display:flex;flex-direction:column;gap:4px;margin:0;padding:8px 0;list-style:none}
+.e62 .k5-l a{display:block;padding:8px 12px;color:var(--k5c);text-decoration:none}
+.e62 .k5-l a:hover,.e62 .k5-l a:focus-visible{text-decoration:underline}
+.e62 .k5-l a[aria-current=page]{font-weight:700;text-decoration:underline}
+@media (min-width:768px){@supports selector(::details-content){.e62 .k5-d::details-content{content-visibility:visible}.e62 .k5-s{display:none}.e62 .k5-l{flex-direction:row;flex-wrap:wrap;gap:4px 16px}}}
+.e7{flex-direction:column;align-items:center;padding:96px 140px 104px 140px;background-color:#3a2a20}
+.e7{background-image:radial-gradient(circle closest-side,rgba(154,79,28,0.5) 0,rgba(154,79,28,0.22) 55%,transparent 100%),radial-gradient(circle closest-side,rgba(154,79,28,0.45) 0,rgba(154,79,28,0.2) 55%,transparent 100%),radial-gradient(circle closest-side,rgba(154,79,28,0.55) 0,rgba(154,79,28,0.25) 55%,transparent 100%),radial-gradient(circle closest-side,rgba(154,79,28,0.4) 0,rgba(154,79,28,0.18) 55%,transparent 100%),radial-gradient(circle closest-side,rgba(154,79,28,0.5) 0,rgba(154,79,28,0.2) 55%,transparent 100%);background-repeat:no-repeat;background-size:140px 140px,200px 200px,110px 110px,170px 170px,90px 90px;background-position:10% 20%,60% 10%,85% 60%,30% 85%,50% 50%}
+@keyframes k2-bg-e7{from{background-position:10% 20%,60% 10%,85% 60%,30% 85%,50% 50%}to{background-position:20% 60%,75% 40%,65% 20%,10% 50%,80% 80%}}
+html:not([data-still]) .e7{animation:k2-bg-e7 2.5s ease-in-out 2 alternate}
+.e6{width:1000px;max-width:100%;flex-direction:column;gap:20px;position:relative;--md:0ms;--mt:800ms}
+.e6{--ks:160ms}
+@media (prefers-reduced-motion:no-preference){html.m-on .e6[data-in]{opacity:1;transform:none;filter:none;transition:none}html.m-on .e6[data-in]>*{opacity:0;transition:opacity var(--mt,600ms) ease calc(var(--md,0ms) + var(--ki,0) * var(--ks,0ms)),transform var(--mt,600ms) ease calc(var(--md,0ms) + var(--ki,0) * var(--ks,0ms)),filter var(--mt,600ms) ease calc(var(--md,0ms) + var(--ki,0) * var(--ks,0ms))}html.m-on .e6[data-in]>:nth-child(2){--ki:1}html.m-on .e6[data-in]>:nth-child(3){--ki:2}html.m-on .e6[data-in]>:nth-child(4){--ki:3}html.m-on .e6[data-in]>:nth-child(5){--ki:4}html.m-on .e6[data-in]>:nth-child(6){--ki:5}html.m-on .e6[data-in]>:nth-child(7){--ki:6}html.m-on .e6[data-in]>:nth-child(8){--ki:7}html.m-on .e6[data-in]>:nth-child(9){--ki:8}html.m-on .e6[data-in]>:nth-child(10){--ki:9}html.m-on .e6[data-in]>:nth-child(11){--ki:10}html.m-on .e6[data-in]>:nth-child(12){--ki:11}html.m-on .e6[data-in].m-seen>*{opacity:1;transform:none;filter:none}}
+.e2{width:104px;max-width:100%;flex-direction:column;justify-content:center;align-items:center;height:104px;background-color:#9a4f1c;border-radius:200px;position:absolute;left:880px;top:0px}
+.e1{color:#f7f0e6;font-size:16px;font-weight:700;text-align:center}
+.e3{color:#f7f0e6;font-size:52px;font-weight:700;line-height:130%;font-family:"Yu Mincho","MS PMincho","Hiragino Mincho ProN",serif}
+.e4{color:#f7f0e6;font-size:19px;line-height:180%}
+.e5{width:fit-content;max-width:100%;padding:14px 30px 14px 30px;background-color:#f7f0e6;color:#3a2a20;font-size:17px;font-weight:700;border-radius:200px}
+.e5{transition:box-shadow 200ms ease}
+html:not([data-still]) .e5:hover,html:not([data-still]) .e5:focus-visible{box-shadow:0 0 16px 4px #d8a46a}
+.e13{flex-direction:row;align-items:center;padding:14px 0px 14px 140px;background-color:#eadfcc}
+.e13{flex-direction:row;flex-wrap:nowrap;justify-content:flex-start;overflow:hidden;column-gap:32px}
+.e13>*{flex:none}
+.e13>.k-marquee-run{display:flex;width:max-content}
+.e13>.k-marquee-run>.k-marquee-track{display:flex;flex:none;min-width:50vw;align-items:center;gap:32px;padding-right:32px;white-space:nowrap}
+@keyframes k2-mq-e13{to{transform:translateX(-50%)}}
+html:not([data-still]) .e13>.k-marquee-run{animation:k2-mq-e13 40s linear 3}
+html:not([data-still]) .e13:hover>.k-marquee-run,html:not([data-still]) .e13:focus-within>.k-marquee-run,html:not([data-still]) .e13:active>.k-marquee-run{animation-play-state:paused}
+.e8{color:#3a2a20;font-size:18px;font-weight:700}
+.e9{color:#3a2a20;font-size:18px;font-weight:700}
+.e10{color:#3a2a20;font-size:18px;font-weight:700}
+.e11{color:#3a2a20;font-size:18px;font-weight:700}
+.e12{color:#3a2a20;font-size:18px;font-weight:700}
+.e35{flex-direction:column;align-items:center;padding:80px 140px 80px 140px;background-color:#f7f0e6}
+.e34{width:1000px;max-width:100%;flex-direction:column;gap:32px}
+.e14{color:#3a2a20;font-size:34px;font-weight:700;line-height:140%;text-align:left;font-family:"Yu Mincho","MS PMincho","Hiragino Mincho ProN",serif}
+.e33{flex-direction:row;gap:24px;flex-wrap:nowrap;--md:0ms;--mt:700ms}
+.e33{--ks:120ms}
+@media (prefers-reduced-motion:no-preference){html.m-on .e33[data-in]{opacity:1;transform:none;filter:none;transition:none}html.m-on .e33[data-in]>*{opacity:0;transform:translateY(24px);transition:opacity var(--mt,600ms) ease calc(var(--md,0ms) + var(--ki,0) * var(--ks,0ms)),transform var(--mt,600ms) ease calc(var(--md,0ms) + var(--ki,0) * var(--ks,0ms)),filter var(--mt,600ms) ease calc(var(--md,0ms) + var(--ki,0) * var(--ks,0ms))}html.m-on .e33[data-in]>:nth-child(2){--ki:1}html.m-on .e33[data-in]>:nth-child(3){--ki:2}html.m-on .e33[data-in]>:nth-child(4){--ki:3}html.m-on .e33[data-in]>:nth-child(5){--ki:4}html.m-on .e33[data-in]>:nth-child(6){--ki:5}html.m-on .e33[data-in]>:nth-child(7){--ki:6}html.m-on .e33[data-in]>:nth-child(8){--ki:7}html.m-on .e33[data-in]>:nth-child(9){--ki:8}html.m-on .e33[data-in]>:nth-child(10){--ki:9}html.m-on .e33[data-in]>:nth-child(11){--ki:10}html.m-on .e33[data-in]>:nth-child(12){--ki:11}html.m-on .e33[data-in].m-seen>*{opacity:1;transform:none;filter:none}}
+.e20{width:31%;flex-direction:column;overflow:hidden;background-color:#ffffff;border-radius:16px;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+.e20{transition:transform 300ms ease,box-shadow 300ms ease}
+html:not([data-still]) .e20:hover,html:not([data-still]) .e20:focus-within{transform:translateY(-6px);box-shadow:0 12px 24px rgba(74,144,217,0.35)}
+.e18{width:100%;overflow:hidden;height:190px;background-color:#eadfcc;border-radius:0px}
+.e17{width:100%;height:100%;object-fit:cover}
+.e19{flex-direction:column;gap:8px;padding:20px 20px 24px 20px}
+.e15{color:#3a2a20;font-size:22px;font-weight:700;font-family:"Yu Mincho","MS PMincho","Hiragino Mincho ProN",serif}
+.e16{color:#3a2a20;font-size:16px;line-height:180%}
+.e26{width:31%;flex-direction:column;overflow:hidden;background-color:#ffffff;border-radius:16px;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+.e26{transition:transform 300ms ease,box-shadow 300ms ease}
+html:not([data-still]) .e26:hover,html:not([data-still]) .e26:focus-within{transform:translateY(-6px);box-shadow:0 12px 24px rgba(74,144,217,0.35)}
+.e24{width:100%;overflow:hidden;height:190px;background-color:#eadfcc;border-radius:0px}
+.e23{width:100%;height:100%;object-fit:cover}
+.e25{flex-direction:column;gap:8px;padding:20px 20px 24px 20px}
+.e21{color:#3a2a20;font-size:22px;font-weight:700;font-family:"Yu Mincho","MS PMincho","Hiragino Mincho ProN",serif}
+.e22{color:#3a2a20;font-size:16px;line-height:180%}
+.e32{width:31%;flex-direction:column;overflow:hidden;background-color:#ffffff;border-radius:16px;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+.e32{transition:transform 300ms ease,box-shadow 300ms ease}
+html:not([data-still]) .e32:hover,html:not([data-still]) .e32:focus-within{transform:translateY(-6px);box-shadow:0 12px 24px rgba(74,144,217,0.35)}
+.e30{width:100%;overflow:hidden;height:190px;background-color:#eadfcc;border-radius:0px}
+.e29{width:100%;height:100%;object-fit:cover}
+.e31{flex-direction:column;gap:8px;padding:20px 20px 24px 20px}
+.e27{color:#3a2a20;font-size:22px;font-weight:700;font-family:"Yu Mincho","MS PMincho","Hiragino Mincho ProN",serif}
+.e28{color:#3a2a20;font-size:16px;line-height:180%}
+.e45{flex-direction:column;align-items:center;padding:80px 140px 80px 140px;background-color:#ffffff}
+.e44{width:1000px;max-width:100%;flex-direction:column;gap:32px}
+.e43{flex-direction:row;justify-content:space-between;align-items:center;gap:56px}
+.e38{width:46%;--md:0ms;--mt:700ms}
+.e37{width:100%;overflow:hidden;height:340px;background-color:#eadfcc;border-radius:20px}
+.e36{width:100%;height:100%;object-fit:cover}
+.e42{width:46%;flex-direction:column;gap:16px}
+.e39{color:#3a2a20;font-size:34px;font-weight:700;line-height:140%;text-align:left;font-family:"Yu Mincho","MS PMincho","Hiragino Mincho ProN",serif}
+.e40{color:#3a2a20;font-size:17px;line-height:180%}
+.e41{width:fit-content;max-width:100%;padding:12px 26px 12px 26px;background-color:#9a4f1c;color:#ffffff;font-size:16px;font-weight:700;border-radius:200px}
+.e57{flex-direction:column;align-items:center;padding:64px 140px 64px 140px;background-color:#f7f0e6}
+.e56{width:1000px;max-width:100%;flex-direction:column;gap:32px}
+.e55{flex-direction:row;justify-content:space-between;gap:16px}
+.e48{width:30%;flex-direction:column;gap:4px}
+.e46{color:#9a4f1c;font-size:56px;font-weight:700;text-align:center;font-family:"Yu Mincho","MS PMincho","Hiragino Mincho ProN",serif}
+.e47{color:#3a2a20;font-size:16px;line-height:180%;text-align:center}
+.e51{width:30%;flex-direction:column;gap:4px}
+.e49{color:#9a4f1c;font-size:56px;font-weight:700;text-align:center;font-family:"Yu Mincho","MS PMincho","Hiragino Mincho ProN",serif}
+.e50{color:#3a2a20;font-size:16px;line-height:180%;text-align:center}
+.e54{width:30%;flex-direction:column;gap:4px}
+.e52{color:#9a4f1c;font-size:56px;font-weight:700;text-align:center;font-family:"Yu Mincho","MS PMincho","Hiragino Mincho ProN",serif}
+.e53{color:#3a2a20;font-size:16px;line-height:180%;text-align:center}
+.e75{flex-direction:column;align-items:center;padding:48px 140px 48px 140px;background-color:#3a2a20}
+.e74{width:1000px;max-width:100%;flex-direction:column;gap:0px}
+.e73{flex-direction:row;justify-content:space-between;gap:32px}
+.e68{width:30%;flex-direction:column;gap:8px}
+.e66{color:#f7f0e6;font-size:22px;font-weight:700;font-family:"Yu Mincho","MS PMincho","Hiragino Mincho ProN",serif}
+.e67{color:#f7f0e6;font-size:16px;line-height:180%}
+.e71{width:30%;flex-direction:column;gap:8px}
+.e69{color:#f7f0e6;font-size:16px;line-height:180%}
+.e70{color:#f7f0e6;font-size:16px;line-height:180%}
+.e72{color:#f7f0e6;font-size:16px;position:relative;translate:14px 0px}
+.e72{--k5c:#f7f0e6}
+.e72 .k5-nl{display:flex;flex-wrap:wrap;gap:8px 12px;margin:0;padding:0;list-style:none}
+.e72 .k5-nl a{display:block;padding:6px 14px;border:2px solid transparent;border-radius:999px;color:inherit;text-decoration:none}
+.e72 .k5-nl a:hover,.e72 .k5-nl a:focus-visible{text-decoration:underline}
+.e72 .k5-nl a[aria-current=page]{text-decoration:underline;text-decoration-thickness:3px;text-decoration-color:var(--k5c);text-underline-offset:6px;font-weight:700}
+.e150{flex-direction:column;background-color:#f7f0e6;color:#3a2a20}
+.e130{flex-direction:column;align-items:center;padding:8px 140px 8px 140px;background-color:#eadfcc}
+.e129{width:1000px;max-width:100%;flex-direction:column;gap:0px}
+.e128{color:#3a2a20;font-size:15px;font-weight:700;line-height:180%;text-align:center}
+.e135{flex-direction:column;align-items:center;padding:14px 140px 14px 140px;background-color:#f7f0e6}
+.e134{width:1000px;max-width:100%;flex-direction:column;gap:0px}
+.e133{flex-direction:row;justify-content:space-between;align-items:center;gap:16px}
+.e131{color:#3a2a20;font-size:22px;font-weight:700;font-family:"Yu Mincho","MS PMincho","Hiragino Mincho ProN",serif}
+.e132{position:relative;translate:12px 0px}
+.e132{--k5c:#3a2a20}
+.e132 .k5-menu{color:var(--k5c)}
+.e132 .k5-s{display:flex;align-items:center;gap:10px;padding:8px 4px;font-weight:700;cursor:pointer;list-style:none}
+.e132 .k5-s::-webkit-details-marker{display:none}
+.e132 .k5-s:focus-visible{outline:2px solid var(--k5c);outline-offset:2px}
+.e132 .k5-bars{display:block;flex:none;width:22px;height:2px;background:var(--k5c);box-shadow:0 -7px 0 var(--k5c),0 7px 0 var(--k5c)}
+.e132 .k5-l{display:flex;flex-direction:column;gap:4px;margin:0;padding:8px 0;list-style:none}
+.e132 .k5-l a{display:block;padding:8px 12px;color:var(--k5c);text-decoration:none}
+.e132 .k5-l a:hover,.e132 .k5-l a:focus-visible{text-decoration:underline}
+.e132 .k5-l a[aria-current=page]{font-weight:700;text-decoration:underline}
+@media (min-width:768px){@supports selector(::details-content){.e132 .k5-d::details-content{content-visibility:visible}.e132 .k5-s{display:none}.e132 .k5-l{flex-direction:row;flex-wrap:wrap;gap:4px 16px}}}
+.e139{flex-direction:column;align-items:center;padding:56px 140px 56px 140px;background-color:#eadfcc}
+.e138{width:1000px;max-width:100%;flex-direction:column;gap:12px}
+.e136{color:#3a2a20;font-size:44px;font-weight:700;line-height:130%;font-family:"Yu Mincho","MS PMincho","Hiragino Mincho ProN",serif}
+.e137{color:#3a2a20;font-size:18px;line-height:180%}
+.e101{flex-direction:column;align-items:center;padding:80px 140px 80px 140px;background-color:#f7f0e6}
+.e100{width:1000px;max-width:100%;flex-direction:column;gap:32px}
+.e77{color:#3a2a20;font-size:34px;font-weight:700;line-height:140%;text-align:left;font-family:"Yu Mincho","MS PMincho","Hiragino Mincho ProN",serif}
+.e99{flex-direction:row;gap:24px;flex-wrap:nowrap;--md:0ms;--mt:700ms}
+.e99{--ks:120ms}
+@media (prefers-reduced-motion:no-preference){html.m-on .e99[data-in]{opacity:1;transform:none;filter:none;transition:none}html.m-on .e99[data-in]>*{opacity:0;transform:translateY(24px);transition:opacity var(--mt,600ms) ease calc(var(--md,0ms) + var(--ki,0) * var(--ks,0ms)),transform var(--mt,600ms) ease calc(var(--md,0ms) + var(--ki,0) * var(--ks,0ms)),filter var(--mt,600ms) ease calc(var(--md,0ms) + var(--ki,0) * var(--ks,0ms))}html.m-on .e99[data-in]>:nth-child(2){--ki:1}html.m-on .e99[data-in]>:nth-child(3){--ki:2}html.m-on .e99[data-in]>:nth-child(4){--ki:3}html.m-on .e99[data-in]>:nth-child(5){--ki:4}html.m-on .e99[data-in]>:nth-child(6){--ki:5}html.m-on .e99[data-in]>:nth-child(7){--ki:6}html.m-on .e99[data-in]>:nth-child(8){--ki:7}html.m-on .e99[data-in]>:nth-child(9){--ki:8}html.m-on .e99[data-in]>:nth-child(10){--ki:9}html.m-on .e99[data-in]>:nth-child(11){--ki:10}html.m-on .e99[data-in]>:nth-child(12){--ki:11}html.m-on .e99[data-in].m-seen>*{opacity:1;transform:none;filter:none}}
+.e84{width:31%;flex-direction:column;overflow:hidden;background-color:#ffffff;border-radius:16px;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+.e84{transition:transform 300ms ease,box-shadow 300ms ease}
+html:not([data-still]) .e84:hover,html:not([data-still]) .e84:focus-within{transform:translateY(-6px);box-shadow:0 12px 24px rgba(74,144,217,0.35)}
+.e82{width:100%;overflow:hidden;height:190px;background-color:#eadfcc;border-radius:0px}
+.e81{width:100%;height:100%;object-fit:cover}
+.e83{flex-direction:column;gap:8px;padding:20px 20px 24px 20px}
+.e78{color:#3a2a20;font-size:22px;font-weight:700;font-family:"Yu Mincho","MS PMincho","Hiragino Mincho ProN",serif}
+.e79{color:#9a4f1c;font-size:20px;font-weight:700;line-height:180%}
+.e80{color:#3a2a20;font-size:16px;line-height:180%}
+.e91{width:31%;flex-direction:column;overflow:hidden;background-color:#ffffff;border-radius:16px;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+.e91{transition:transform 300ms ease,box-shadow 300ms ease}
+html:not([data-still]) .e91:hover,html:not([data-still]) .e91:focus-within{transform:translateY(-6px);box-shadow:0 12px 24px rgba(74,144,217,0.35)}
+.e89{width:100%;overflow:hidden;height:190px;background-color:#eadfcc;border-radius:0px}
+.e88{width:100%;height:100%;object-fit:cover}
+.e90{flex-direction:column;gap:8px;padding:20px 20px 24px 20px}
+.e85{color:#3a2a20;font-size:22px;font-weight:700;font-family:"Yu Mincho","MS PMincho","Hiragino Mincho ProN",serif}
+.e86{color:#9a4f1c;font-size:20px;font-weight:700;line-height:180%}
+.e87{color:#3a2a20;font-size:16px;line-height:180%}
+.e98{width:31%;flex-direction:column;overflow:hidden;background-color:#ffffff;border-radius:16px;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+.e98{transition:transform 300ms ease,box-shadow 300ms ease}
+html:not([data-still]) .e98:hover,html:not([data-still]) .e98:focus-within{transform:translateY(-6px);box-shadow:0 12px 24px rgba(74,144,217,0.35)}
+.e96{width:100%;overflow:hidden;height:190px;background-color:#eadfcc;border-radius:0px}
+.e95{width:100%;height:100%;object-fit:cover}
+.e97{flex-direction:column;gap:8px;padding:20px 20px 24px 20px}
+.e92{color:#3a2a20;font-size:22px;font-weight:700;font-family:"Yu Mincho","MS PMincho","Hiragino Mincho ProN",serif}
+.e93{color:#9a4f1c;font-size:20px;font-weight:700;line-height:180%}
+.e94{color:#3a2a20;font-size:16px;line-height:180%}
+.e127{flex-direction:column;align-items:center;padding:80px 140px 80px 140px;background-color:#ffffff}
+.e126{width:1000px;max-width:100%;flex-direction:column;gap:32px}
+.e102{color:#3a2a20;font-size:34px;font-weight:700;line-height:140%;text-align:left;font-family:"Yu Mincho","MS PMincho","Hiragino Mincho ProN",serif}
+.e124{flex-direction:row;gap:24px;flex-wrap:nowrap;--md:0ms;--mt:700ms}
+.e124{--ks:120ms}
+@media (prefers-reduced-motion:no-preference){html.m-on .e124[data-in]{opacity:1;transform:none;filter:none;transition:none}html.m-on .e124[data-in]>*{opacity:0;transform:translateY(24px);transition:opacity var(--mt,600ms) ease calc(var(--md,0ms) + var(--ki,0) * var(--ks,0ms)),transform var(--mt,600ms) ease calc(var(--md,0ms) + var(--ki,0) * var(--ks,0ms)),filter var(--mt,600ms) ease calc(var(--md,0ms) + var(--ki,0) * var(--ks,0ms))}html.m-on .e124[data-in]>:nth-child(2){--ki:1}html.m-on .e124[data-in]>:nth-child(3){--ki:2}html.m-on .e124[data-in]>:nth-child(4){--ki:3}html.m-on .e124[data-in]>:nth-child(5){--ki:4}html.m-on .e124[data-in]>:nth-child(6){--ki:5}html.m-on .e124[data-in]>:nth-child(7){--ki:6}html.m-on .e124[data-in]>:nth-child(8){--ki:7}html.m-on .e124[data-in]>:nth-child(9){--ki:8}html.m-on .e124[data-in]>:nth-child(10){--ki:9}html.m-on .e124[data-in]>:nth-child(11){--ki:10}html.m-on .e124[data-in]>:nth-child(12){--ki:11}html.m-on .e124[data-in].m-seen>*{opacity:1;transform:none;filter:none}}
+.e109{width:31%;flex-direction:column;overflow:hidden;background-color:#ffffff;border-radius:16px;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+.e109{transition:transform 300ms ease,box-shadow 300ms ease}
+html:not([data-still]) .e109:hover,html:not([data-still]) .e109:focus-within{transform:translateY(-6px);box-shadow:0 12px 24px rgba(74,144,217,0.35)}
+.e107{width:100%;overflow:hidden;height:190px;background-color:#eadfcc;border-radius:0px}
+.e106{width:100%;height:100%;object-fit:cover}
+.e108{flex-direction:column;gap:8px;padding:20px 20px 24px 20px}
+.e103{color:#3a2a20;font-size:22px;font-weight:700;font-family:"Yu Mincho","MS PMincho","Hiragino Mincho ProN",serif}
+.e104{color:#9a4f1c;font-size:20px;font-weight:700;line-height:180%}
+.e105{color:#3a2a20;font-size:16px;line-height:180%}
+.e116{width:31%;flex-direction:column;overflow:hidden;background-color:#ffffff;border-radius:16px;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+.e116{transition:transform 300ms ease,box-shadow 300ms ease}
+html:not([data-still]) .e116:hover,html:not([data-still]) .e116:focus-within{transform:translateY(-6px);box-shadow:0 12px 24px rgba(74,144,217,0.35)}
+.e114{width:100%;overflow:hidden;height:190px;background-color:#eadfcc;border-radius:0px}
+.e113{width:100%;height:100%;object-fit:cover}
+.e115{flex-direction:column;gap:8px;padding:20px 20px 24px 20px}
+.e110{color:#3a2a20;font-size:22px;font-weight:700;font-family:"Yu Mincho","MS PMincho","Hiragino Mincho ProN",serif}
+.e111{color:#9a4f1c;font-size:20px;font-weight:700;line-height:180%}
+.e112{color:#3a2a20;font-size:16px;line-height:180%}
+.e123{width:31%;flex-direction:column;overflow:hidden;background-color:#ffffff;border-radius:16px;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+.e123{transition:transform 300ms ease,box-shadow 300ms ease}
+html:not([data-still]) .e123:hover,html:not([data-still]) .e123:focus-within{transform:translateY(-6px);box-shadow:0 12px 24px rgba(74,144,217,0.35)}
+.e121{width:100%;overflow:hidden;height:190px;background-color:#eadfcc;border-radius:0px}
+.e120{width:100%;height:100%;object-fit:cover}
+.e122{flex-direction:column;gap:8px;padding:20px 20px 24px 20px}
+.e117{color:#3a2a20;font-size:22px;font-weight:700;font-family:"Yu Mincho","MS PMincho","Hiragino Mincho ProN",serif}
+.e118{color:#9a4f1c;font-size:20px;font-weight:700;line-height:180%}
+.e119{color:#3a2a20;font-size:16px;line-height:180%}
+.e125{color:#3a2a20;font-size:16px;line-height:180%}
+.e149{flex-direction:column;align-items:center;padding:48px 140px 48px 140px;background-color:#3a2a20}
+.e148{width:1000px;max-width:100%;flex-direction:column;gap:0px}
+.e147{flex-direction:row;justify-content:space-between;gap:32px}
+.e142{width:30%;flex-direction:column;gap:8px}
+.e140{color:#f7f0e6;font-size:22px;font-weight:700;font-family:"Yu Mincho","MS PMincho","Hiragino Mincho ProN",serif}
+.e141{color:#f7f0e6;font-size:16px;line-height:180%}
+.e145{width:30%;flex-direction:column;gap:8px}
+.e143{color:#f7f0e6;font-size:16px;line-height:180%}
+.e144{color:#f7f0e6;font-size:16px;line-height:180%}
+.e146{color:#f7f0e6;font-size:16px;position:relative;translate:14px 0px}
+.e146{--k5c:#f7f0e6}
+.e146 .k5-nl{display:flex;flex-wrap:wrap;gap:8px 12px;margin:0;padding:0;list-style:none}
+.e146 .k5-nl a{display:block;padding:6px 14px;border:2px solid transparent;border-radius:999px;color:inherit;text-decoration:none}
+.e146 .k5-nl a:hover,.e146 .k5-nl a:focus-visible{text-decoration:underline}
+.e146 .k5-nl a[aria-current=page]{text-decoration:underline;text-decoration-thickness:3px;text-decoration-color:var(--k5c);text-underline-offset:6px;font-weight:700}
+.e200{flex-direction:column;background-color:#f7f0e6;color:#3a2a20}
+.e180{flex-direction:column;align-items:center;padding:8px 140px 8px 140px;background-color:#eadfcc}
+.e179{width:1000px;max-width:100%;flex-direction:column;gap:0px}
+.e178{color:#3a2a20;font-size:15px;font-weight:700;line-height:180%;text-align:center}
+.e185{flex-direction:column;align-items:center;padding:14px 140px 14px 140px;background-color:#f7f0e6}
+.e184{width:1000px;max-width:100%;flex-direction:column;gap:0px}
+.e183{flex-direction:row;justify-content:space-between;align-items:center;gap:16px}
+.e181{color:#3a2a20;font-size:22px;font-weight:700;font-family:"Yu Mincho","MS PMincho","Hiragino Mincho ProN",serif}
+.e182{position:relative;translate:12px 0px}
+.e182{--k5c:#3a2a20}
+.e182 .k5-menu{color:var(--k5c)}
+.e182 .k5-s{display:flex;align-items:center;gap:10px;padding:8px 4px;font-weight:700;cursor:pointer;list-style:none}
+.e182 .k5-s::-webkit-details-marker{display:none}
+.e182 .k5-s:focus-visible{outline:2px solid var(--k5c);outline-offset:2px}
+.e182 .k5-bars{display:block;flex:none;width:22px;height:2px;background:var(--k5c);box-shadow:0 -7px 0 var(--k5c),0 7px 0 var(--k5c)}
+.e182 .k5-l{display:flex;flex-direction:column;gap:4px;margin:0;padding:8px 0;list-style:none}
+.e182 .k5-l a{display:block;padding:8px 12px;color:var(--k5c);text-decoration:none}
+.e182 .k5-l a:hover,.e182 .k5-l a:focus-visible{text-decoration:underline}
+.e182 .k5-l a[aria-current=page]{font-weight:700;text-decoration:underline}
+@media (min-width:768px){@supports selector(::details-content){.e182 .k5-d::details-content{content-visibility:visible}.e182 .k5-s{display:none}.e182 .k5-l{flex-direction:row;flex-wrap:wrap;gap:4px 16px}}}
+.e189{flex-direction:column;align-items:center;padding:56px 140px 56px 140px;background-color:#eadfcc}
+.e188{width:1000px;max-width:100%;flex-direction:column;gap:12px}
+.e186{color:#3a2a20;font-size:44px;font-weight:700;line-height:130%;font-family:"Yu Mincho","MS PMincho","Hiragino Mincho ProN",serif}
+.e187{color:#3a2a20;font-size:18px;line-height:180%}
+.e170{flex-direction:column;align-items:center;padding:80px 140px 80px 140px;background-color:#f7f0e6}
+.e169{width:1000px;max-width:100%;flex-direction:column;gap:32px}
+.e168{flex-direction:row;justify-content:space-between;align-items:flex-start;gap:56px}
+.e164{width:46%;flex-direction:column;gap:14px}
+.e151{color:#3a2a20;font-size:34px;font-weight:700;line-height:140%;text-align:left;font-family:"Yu Mincho","MS PMincho","Hiragino Mincho ProN",serif}
+.e154{flex-direction:row;align-items:flex-start;gap:16px}
+.e152{width:100px;max-width:100%;color:#9a4f1c;font-size:16px;font-weight:700;line-height:180%}
+.e153{color:#3a2a20;font-size:17px;line-height:180%}
+.e157{flex-direction:row;align-items:flex-start;gap:16px}
+.e155{width:100px;max-width:100%;color:#9a4f1c;font-size:16px;font-weight:700;line-height:180%}
+.e156{color:#3a2a20;font-size:17px;line-height:180%}
+.e160{flex-direction:row;align-items:flex-start;gap:16px}
+.e158{width:100px;max-width:100%;color:#9a4f1c;font-size:16px;font-weight:700;line-height:180%}
+.e159{color:#3a2a20;font-size:17px;line-height:180%}
+.e163{flex-direction:row;align-items:flex-start;gap:16px}
+.e161{width:100px;max-width:100%;color:#9a4f1c;font-size:16px;font-weight:700;line-height:180%}
+.e162{color:#3a2a20;font-size:17px;line-height:180%}
+.e167{width:46%}
+.e166{width:100%;overflow:hidden;height:340px;background-color:#eadfcc;border-radius:20px}
+.e165{width:100%;height:100%;object-fit:cover}
+.e177{flex-direction:column;align-items:center;padding:80px 140px 80px 140px;background-color:#ffffff}
+.e176{width:1000px;max-width:100%;flex-direction:column;gap:32px}
+.e171{color:#3a2a20;font-size:34px;font-weight:700;line-height:140%;text-align:left;font-family:"Yu Mincho","MS PMincho","Hiragino Mincho ProN",serif}
+.e175{flex-direction:column;gap:12px}
+.e172{padding:18px 22px 18px 22px;background-color:#f7f0e6;color:#3a2a20;font-size:17px;border-radius:12px}
+.e172 .qa-q::marker{color:#9a4f1c}
+.e172{border:1px solid rgba(154,79,28,0.4);border-radius:12px;padding:8px 12px}
+.e173{padding:18px 22px 18px 22px;background-color:#f7f0e6;color:#3a2a20;font-size:17px;border-radius:12px}
+.e173 .qa-q::marker{color:#9a4f1c}
+.e173{border:1px solid rgba(154,79,28,0.4);border-radius:12px;padding:8px 12px}
+.e174{padding:18px 22px 18px 22px;background-color:#f7f0e6;color:#3a2a20;font-size:17px;border-radius:12px}
+.e174 .qa-q::marker{color:#9a4f1c}
+.e174{border:1px solid rgba(154,79,28,0.4);border-radius:12px;padding:8px 12px}
+.e199{flex-direction:column;align-items:center;padding:48px 140px 48px 140px;background-color:#3a2a20}
+.e198{width:1000px;max-width:100%;flex-direction:column;gap:0px}
+.e197{flex-direction:row;justify-content:space-between;gap:32px}
+.e192{width:30%;flex-direction:column;gap:8px}
+.e190{color:#f7f0e6;font-size:22px;font-weight:700;font-family:"Yu Mincho","MS PMincho","Hiragino Mincho ProN",serif}
+.e191{color:#f7f0e6;font-size:16px;line-height:180%}
+.e195{width:30%;flex-direction:column;gap:8px}
+.e193{color:#f7f0e6;font-size:16px;line-height:180%}
+.e194{color:#f7f0e6;font-size:16px;line-height:180%}
+.e196{color:#f7f0e6;font-size:16px;position:relative;translate:14px 0px}
+.e196{--k5c:#f7f0e6}
+.e196 .k5-nl{display:flex;flex-wrap:wrap;gap:8px 12px;margin:0;padding:0;list-style:none}
+.e196 .k5-nl a{display:block;padding:6px 14px;border:2px solid transparent;border-radius:999px;color:inherit;text-decoration:none}
+.e196 .k5-nl a:hover,.e196 .k5-nl a:focus-visible{text-decoration:underline}
+.e196 .k5-nl a[aria-current=page]{text-decoration:underline;text-decoration-thickness:3px;text-decoration-color:var(--k5c);text-underline-offset:6px;font-weight:700}
+@media (prefers-reduced-motion:no-preference){
+html.m-on [data-in]{opacity:0;transition:opacity var(--mt,600ms) ease var(--md,0ms),transform var(--mt,600ms) ease var(--md,0ms)}
+html.m-on [data-in=up]{transform:translateY(24px)}
+html.m-on [data-in=left]{transform:translateX(-24px)}
+html.m-on [data-in=right]{transform:translateX(24px)}
+html.m-on [data-in=zoom]{transform:scale(.9)}
+html.m-on [data-in].m-seen{opacity:1;transform:none}
+}
+@media (prefers-reduced-motion:reduce){
+html:not([data-still]) .e7{animation:none}
+html.m-on .e6[data-in],html.m-on .e6[data-in]>*{opacity:1;transform:none;filter:none;transition:none}
+.e5,html:not([data-still]) .e5:active{transition:none;animation:none}
+html:not([data-still]) .e13>.k-marquee-run{animation:none}
+.e13{overflow-x:auto;scrollbar-width:none}
+.e13::-webkit-scrollbar{display:none}
+.e13>.k-marquee-run>.k-marquee-track[aria-hidden]{display:none}
+html.m-on .e33[data-in],html.m-on .e33[data-in]>*{opacity:1;transform:none;filter:none;transition:none}
+.e20,.e20>*,html:not([data-still]) .e20:hover,html:not([data-still]) .e20:focus-within{transition:none;animation:none}
+.e26,.e26>*,html:not([data-still]) .e26:hover,html:not([data-still]) .e26:focus-within{transition:none;animation:none}
+.e32,.e32>*,html:not([data-still]) .e32:hover,html:not([data-still]) .e32:focus-within{transition:none;animation:none}
+html.m-on .e99[data-in],html.m-on .e99[data-in]>*{opacity:1;transform:none;filter:none;transition:none}
+.e84,.e84>*,html:not([data-still]) .e84:hover,html:not([data-still]) .e84:focus-within{transition:none;animation:none}
+.e91,.e91>*,html:not([data-still]) .e91:hover,html:not([data-still]) .e91:focus-within{transition:none;animation:none}
+.e98,.e98>*,html:not([data-still]) .e98:hover,html:not([data-still]) .e98:focus-within{transition:none;animation:none}
+html.m-on .e124[data-in],html.m-on .e124[data-in]>*{opacity:1;transform:none;filter:none;transition:none}
+.e109,.e109>*,html:not([data-still]) .e109:hover,html:not([data-still]) .e109:focus-within{transition:none;animation:none}
+.e116,.e116>*,html:not([data-still]) .e116:hover,html:not([data-still]) .e116:focus-within{transition:none;animation:none}
+.e123,.e123>*,html:not([data-still]) .e123:hover,html:not([data-still]) .e123:focus-within{transition:none;animation:none}
+}
+@media (max-width:1023px){
+.e60{padding:8px 32px 8px 32px}
+.e59{width:100%}
+.e65{padding:14px 32px 14px 32px}
+.e64{width:100%}
+.e62{translate:none}
+.e7{padding:72px 32px 80px 32px}
+.e6{width:100%}
+.e2{width:84px;max-width:100%;height:84px;position:relative;left:auto;top:auto}
+.e13{padding:14px 0px 14px 32px}
+.e35{padding:64px 32px 64px 32px}
+.e34{width:100%}
+.e14{font-size:28px}
+.e33{flex-direction:column;gap:16px}
+.e20{width:100%;flex-direction:row}
+.e18{width:38%;height:auto}
+.e19{width:62%;justify-content:center;padding:20px 24px 20px 24px}
+.e26{width:100%;flex-direction:row}
+.e24{width:38%;height:auto}
+.e25{width:62%;justify-content:center;padding:20px 24px 20px 24px}
+.e32{width:100%;flex-direction:row}
+.e30{width:38%;height:auto}
+.e31{width:62%;justify-content:center;padding:20px 24px 20px 24px}
+.e45{padding:64px 32px 64px 32px}
+.e44{width:100%}
+.e43{gap:32px}
+.e39{font-size:28px}
+.e57{padding:48px 32px 48px 32px}
+.e56{width:100%}
+.e75{padding:40px 32px 40px 32px}
+.e74{width:100%}
+.e73{gap:24px;flex-wrap:wrap}
+.e68{width:46%}
+.e71{width:46%}
+.e72{width:100%;translate:-14px 0px}
+.e130{padding:8px 32px 8px 32px}
+.e129{width:100%}
+.e135{padding:14px 32px 14px 32px}
+.e134{width:100%}
+.e132{translate:none}
+.e139{padding:44px 32px 44px 32px}
+.e138{width:100%}
+.e101{padding:64px 32px 64px 32px}
+.e100{width:100%}
+.e77{font-size:28px}
+.e99{flex-direction:column;gap:16px}
+.e84{width:100%;flex-direction:row}
+.e82{width:38%;height:auto}
+.e83{width:62%;justify-content:center;padding:20px 24px 20px 24px}
+.e91{width:100%;flex-direction:row}
+.e89{width:38%;height:auto}
+.e90{width:62%;justify-content:center;padding:20px 24px 20px 24px}
+.e98{width:100%;flex-direction:row}
+.e96{width:38%;height:auto}
+.e97{width:62%;justify-content:center;padding:20px 24px 20px 24px}
+.e127{padding:64px 32px 64px 32px}
+.e126{width:100%}
+.e102{font-size:28px}
+.e124{flex-direction:column;gap:16px}
+.e109{width:100%;flex-direction:row}
+.e107{width:38%;height:auto}
+.e108{width:62%;justify-content:center;padding:20px 24px 20px 24px}
+.e116{width:100%;flex-direction:row}
+.e114{width:38%;height:auto}
+.e115{width:62%;justify-content:center;padding:20px 24px 20px 24px}
+.e123{width:100%;flex-direction:row}
+.e121{width:38%;height:auto}
+.e122{width:62%;justify-content:center;padding:20px 24px 20px 24px}
+.e149{padding:40px 32px 40px 32px}
+.e148{width:100%}
+.e147{gap:24px;flex-wrap:wrap}
+.e142{width:46%}
+.e145{width:46%}
+.e146{width:100%;translate:-14px 0px}
+.e180{padding:8px 32px 8px 32px}
+.e179{width:100%}
+.e185{padding:14px 32px 14px 32px}
+.e184{width:100%}
+.e182{translate:none}
+.e189{padding:44px 32px 44px 32px}
+.e188{width:100%}
+.e170{padding:64px 32px 64px 32px}
+.e169{width:100%}
+.e168{gap:32px}
+.e151{font-size:28px}
+.e177{padding:64px 32px 64px 32px}
+.e176{width:100%}
+.e171{font-size:28px}
+.e199{padding:40px 32px 40px 32px}
+.e198{width:100%}
+.e197{gap:24px;flex-wrap:wrap}
+.e192{width:46%}
+.e195{width:46%}
+.e196{width:100%;translate:-14px 0px}
+}
+@media (max-width:767px){
+.e60{padding:8px 16px 8px 16px}
+.e65{padding:10px 16px 10px 16px}
+.e63{align-items:flex-start}
+.e61{margin:4px 0px 0px 0px}
+.e7{padding:48px 20px 56px 20px}
+.e3{font-size:32px}
+.e13{padding:14px 0px 14px 20px}
+.e35{padding:48px 20px 48px 20px}
+.e14{font-size:26px}
+.e18{width:30%;height:auto}
+.e19{width:70%;gap:4px;padding:12px 12px 12px 14px}
+.e15{font-size:18px}
+.e24{width:30%;height:auto}
+.e25{width:70%;gap:4px;padding:12px 12px 12px 14px}
+.e21{font-size:18px}
+.e30{width:30%;height:auto}
+.e31{width:70%;gap:4px;padding:12px 12px 12px 14px}
+.e27{font-size:18px}
+.e45{padding:48px 20px 48px 20px}
+.e43{flex-direction:column;gap:28px}
+.e38{width:100%}
+.e37{height:220px}
+.e42{width:100%}
+.e39{font-size:26px}
+.e57{padding:40px 12px 40px 12px}
+.e46{font-size:36px}
+.e49{font-size:36px}
+.e52{font-size:36px}
+.e75{padding:36px 20px 36px 20px}
+.e73{flex-direction:column}
+.e68{width:100%}
+.e66{font-size:18px}
+.e71{width:100%}
+.e130{padding:8px 16px 8px 16px}
+.e135{padding:10px 16px 10px 16px}
+.e133{align-items:flex-start}
+.e131{margin:4px 0px 0px 0px}
+.e139{padding:36px 20px 36px 20px}
+.e136{font-size:32px}
+.e101{padding:48px 20px 48px 20px}
+.e77{font-size:26px}
+.e82{width:30%;height:auto}
+.e83{width:70%;gap:4px;padding:12px 12px 12px 14px}
+.e78{font-size:18px}
+.e89{width:30%;height:auto}
+.e90{width:70%;gap:4px;padding:12px 12px 12px 14px}
+.e85{font-size:18px}
+.e96{width:30%;height:auto}
+.e97{width:70%;gap:4px;padding:12px 12px 12px 14px}
+.e92{font-size:18px}
+.e127{padding:48px 20px 48px 20px}
+.e102{font-size:26px}
+.e107{width:30%;height:auto}
+.e108{width:70%;gap:4px;padding:12px 12px 12px 14px}
+.e103{font-size:18px}
+.e114{width:30%;height:auto}
+.e115{width:70%;gap:4px;padding:12px 12px 12px 14px}
+.e110{font-size:18px}
+.e121{width:30%;height:auto}
+.e122{width:70%;gap:4px;padding:12px 12px 12px 14px}
+.e117{font-size:18px}
+.e149{padding:36px 20px 36px 20px}
+.e147{flex-direction:column}
+.e142{width:100%}
+.e140{font-size:18px}
+.e145{width:100%}
+.e180{padding:8px 16px 8px 16px}
+.e185{padding:10px 16px 10px 16px}
+.e183{align-items:flex-start}
+.e181{margin:4px 0px 0px 0px}
+.e189{padding:36px 20px 36px 20px}
+.e186{font-size:32px}
+.e170{padding:48px 20px 48px 20px}
+.e168{flex-direction:column;gap:28px}
+.e164{width:100%}
+.e151{font-size:26px}
+.e167{width:100%}
+.e166{height:220px}
+.e177{padding:48px 20px 48px 20px}
+.e171{font-size:26px}
+.e199{padding:36px 20px 36px 20px}
+.e197{flex-direction:column}
+.e192{width:100%}
+.e190{font-size:18px}
+.e195{width:100%}
+}
+
+.koubou-note{margin:0;padding:8px 12px;background:#fff8d6;color:#333333;font-size:14px;line-height:1.5;text-align:center;border-bottom:1px solid #e6d98f}
+.koubou-page{display:none}
+.koubou-page:first-of-type{display:block}
+main:has(:target)>.koubou-page:first-of-type{display:none}
+main:has(:target)>.koubou-page:target,main:has(:target)>.koubou-page:has(:target){display:block}
+</style>
+</head><body>
+<p class="koubou-note">ノーコードサイト工房で保存したファイルです。続きは工房の「保存したファイルを開く」で</p>
+<main>
+<section id="page-index" class="koubou-page"><div class="site"><div class="e76 box" id="e76"><div class="e60 box" id="e60"><div class="e59 box" id="e59"><p class="e58 txt">これは見本です。この帯を消し、名前・値段・住所・時間・数字を書きかえて使ってください。</p></div></div><div class="e65 box" id="e65"><div class="e64 box" id="e64"><div class="e63 box" id="e63"><p class="e61 txt">サンプル喫茶</p><div class="e62 kit kit-k-menu" id="e62"><nav class="k5-menu" aria-label="メニュー"><details class="k5-d"><summary class="k5-s"><span class="k5-bars" aria-hidden="true"></span><span class="k5-st">メニュー</span></summary><ul class="k5-l"><li><a href="#page-index" aria-current="page">トップ</a></li><li><a href="#page-menu">メニュー</a></li><li><a href="#page-shop">お店の案内</a></li></ul></details></nav></div></div></div></div><div class="e7 box" id="e7"><div class="e6 box" id="e6" data-in="fade"><div class="e2 box" id="e2"><p class="e1 txt">自家焙煎</p></div><h1 class="e3 txt">ひと息つける、小さな喫茶店</h1><p class="e4 txt">豆をひいて、一杯ずつ入れます。朝の散歩のついでにも、どうぞ。</p><a class="e5 btn" href="#page-menu">メニューを見る</a></div></div><div class="e13 box" id="e13"><div class="k-marquee-run"><div class="k-marquee-track"><p class="e8 txt">自家焙煎コーヒー</p><p class="e9 txt">手づくりのケーキ</p><p class="e10 txt">季節のドリンク</p><p class="e11 txt">軽いランチ</p><p class="e12 txt">ゆったりした席</p></div><div class="k-marquee-track" aria-hidden="true" inert><p class="e8 txt">自家焙煎コーヒー</p><p class="e9 txt">手づくりのケーキ</p><p class="e10 txt">季節のドリンク</p><p class="e11 txt">軽いランチ</p><p class="e12 txt">ゆったりした席</p></div></div></div><div class="e35 box" id="e35"><div class="e34 box" id="e34"><h2 class="e14 txt">今日のおすすめ</h2><div class="e33 box" id="e33" data-in="up"><div class="e20 box" id="e20"><div class="e18 box" id="e18"></div><div class="e19 box" id="e19"><h3 class="e15 txt">ブレンドコーヒー</h3><p class="e16 txt">深いこくと、後味すっきり。</p></div></div><div class="e26 box" id="e26"><div class="e24 box" id="e24"></div><div class="e25 box" id="e25"><h3 class="e21 txt">手づくりケーキ</h3><p class="e22 txt">毎朝、店で焼いています。</p></div></div><div class="e32 box" id="e32"><div class="e30 box" id="e30"></div><div class="e31 box" id="e31"><h3 class="e27 txt">季節のドリンク</h3><p class="e28 txt">旬の果物を使った冷たい一杯。</p></div></div></div></div></div><div class="e45 box" id="e45"><div class="e44 box" id="e44"><div class="e43 box" id="e43"><div class="e38 box" id="e38" data-in="left"><div class="e37 box" id="e37"></div></div><div class="e42 box" id="e42"><h2 class="e39 txt">毎日の一杯を、豆から</h2><p class="e40 txt">店で焙煎した豆を、注文ごとにひきます。香りの違いを、ゆっくり味わってください。</p><a class="e41 btn" href="#page-shop">お店の案内を見る</a></div></div></div></div><div class="e57 box" id="e57"><div class="e56 box" id="e56"><div class="e55 box" id="e55"><div class="e48 box" id="e48"><p class="e46 txt">〇種</p><p class="e47 txt">コーヒー</p></div><div class="e51 box" id="e51"><p class="e49 txt">〇種</p><p class="e50 txt">ケーキ</p></div><div class="e54 box" id="e54"><p class="e52 txt">〇席</p><p class="e53 txt">客席</p></div></div></div></div><div class="e75 box" id="e75"><div class="e74 box" id="e74"><div class="e73 box" id="e73"><div class="e68 box" id="e68"><h3 class="e66 txt">サンプル喫茶</h3><p class="e67 txt">〇〇市〇〇 1-2-3</p></div><div class="e71 box" id="e71"><p class="e69 txt">営業時間 9:00〜18:00</p><p class="e70 txt">定休日 月曜日</p></div><div class="e72 kit kit-k-nav" id="e72"><nav class="k5-nav" aria-label="ページの案内"><ul class="k5-nl"><li><a href="#page-index" aria-current="page">トップ</a></li><li><a href="#page-menu">メニュー</a></li><li><a href="#page-shop">お店の案内</a></li></ul></nav></div></div></div></div></div></div></section>
+<section id="page-menu" class="koubou-page"><div class="site"><div class="e150 box" id="e150"><div class="e130 box" id="e130"><div class="e129 box" id="e129"><p class="e128 txt">これは見本です。この帯を消し、名前・値段・住所・時間・数字を書きかえて使ってください。</p></div></div><div class="e135 box" id="e135"><div class="e134 box" id="e134"><div class="e133 box" id="e133"><p class="e131 txt">サンプル喫茶</p><div class="e132 kit kit-k-menu" id="e132"><nav class="k5-menu" aria-label="メニュー"><details class="k5-d"><summary class="k5-s"><span class="k5-bars" aria-hidden="true"></span><span class="k5-st">メニュー</span></summary><ul class="k5-l"><li><a href="#page-index">トップ</a></li><li><a href="#page-menu" aria-current="page">メニュー</a></li><li><a href="#page-shop">お店の案内</a></li></ul></details></nav></div></div></div></div><div class="e139 box" id="e139"><div class="e138 box" id="e138"><h1 class="e136 txt">メニュー</h1><p class="e137 txt">豆も作り方も、お好みで選べます。</p></div></div><div class="e101 box" id="e101"><div class="e100 box" id="e100"><h2 class="e77 txt">ドリンク</h2><div class="e99 box" id="e99" data-in="up"><div class="e84 box" id="e84"><div class="e82 box" id="e82"></div><div class="e83 box" id="e83"><h3 class="e78 txt">ブレンドコーヒー</h3><p class="e79 txt">〇〇〇円(見本)</p><p class="e80 txt">深いこくの定番。</p></div></div><div class="e91 box" id="e91"><div class="e89 box" id="e89"></div><div class="e90 box" id="e90"><h3 class="e85 txt">カフェラテ</h3><p class="e86 txt">〇〇〇円(見本)</p><p class="e87 txt">やわらかい泡。</p></div></div><div class="e98 box" id="e98"><div class="e96 box" id="e96"></div><div class="e97 box" id="e97"><h3 class="e92 txt">紅茶</h3><p class="e93 txt">〇〇〇円(見本)</p><p class="e94 txt">ポットで出します。</p></div></div></div></div></div><div class="e127 box" id="e127"><div class="e126 box" id="e126"><h2 class="e102 txt">フード</h2><div class="e124 box" id="e124" data-in="up"><div class="e109 box" id="e109"><div class="e107 box" id="e107"></div><div class="e108 box" id="e108"><h3 class="e103 txt">トースト</h3><p class="e104 txt">〇〇〇円(見本)</p><p class="e105 txt">厚切りを香ばしく。</p></div></div><div class="e116 box" id="e116"><div class="e114 box" id="e114"></div><div class="e115 box" id="e115"><h3 class="e110 txt">季節のケーキ</h3><p class="e111 txt">〇〇〇円(見本)</p><p class="e112 txt">毎朝、店で焼く。</p></div></div><div class="e123 box" id="e123"><div class="e121 box" id="e121"></div><div class="e122 box" id="e122"><h3 class="e117 txt">プリン</h3><p class="e118 txt">〇〇〇円(見本)</p><p class="e119 txt">昔ながらの味。</p></div></div></div><p class="e125 txt">アレルギーのある方は、気軽に声をかけてください。</p></div></div><div class="e149 box" id="e149"><div class="e148 box" id="e148"><div class="e147 box" id="e147"><div class="e142 box" id="e142"><h3 class="e140 txt">サンプル喫茶</h3><p class="e141 txt">〇〇市〇〇 1-2-3</p></div><div class="e145 box" id="e145"><p class="e143 txt">営業時間 9:00〜18:00</p><p class="e144 txt">定休日 月曜日</p></div><div class="e146 kit kit-k-nav" id="e146"><nav class="k5-nav" aria-label="ページの案内"><ul class="k5-nl"><li><a href="#page-index">トップ</a></li><li><a href="#page-menu" aria-current="page">メニュー</a></li><li><a href="#page-shop">お店の案内</a></li></ul></nav></div></div></div></div></div></div></section>
+<section id="page-shop" class="koubou-page"><div class="site"><div class="e200 box" id="e200"><div class="e180 box" id="e180"><div class="e179 box" id="e179"><p class="e178 txt">これは見本です。この帯を消し、名前・値段・住所・時間・数字を書きかえて使ってください。</p></div></div><div class="e185 box" id="e185"><div class="e184 box" id="e184"><div class="e183 box" id="e183"><p class="e181 txt">サンプル喫茶</p><div class="e182 kit kit-k-menu" id="e182"><nav class="k5-menu" aria-label="メニュー"><details class="k5-d"><summary class="k5-s"><span class="k5-bars" aria-hidden="true"></span><span class="k5-st">メニュー</span></summary><ul class="k5-l"><li><a href="#page-index">トップ</a></li><li><a href="#page-menu">メニュー</a></li><li><a href="#page-shop" aria-current="page">お店の案内</a></li></ul></details></nav></div></div></div></div><div class="e189 box" id="e189"><div class="e188 box" id="e188"><h1 class="e186 txt">お店の案内</h1><p class="e187 txt">ゆっくりできる席を空けています。</p></div></div><div class="e170 box" id="e170"><div class="e169 box" id="e169"><div class="e168 box" id="e168"><div class="e164 box" id="e164"><h2 class="e151 txt">お店のこと</h2><div class="e154 box" id="e154"><p class="e152 txt">営業時間</p><p class="e153 txt">9:00〜18:00</p></div><div class="e157 box" id="e157"><p class="e155 txt">定休日</p><p class="e156 txt">月曜日</p></div><div class="e160 box" id="e160"><p class="e158 txt">住所</p><p class="e159 txt">〇〇市〇〇 1-2-3</p></div><div class="e163 box" id="e163"><p class="e161 txt">席</p><p class="e162 txt">〇〇 席</p></div></div><div class="e167 box" id="e167"><div class="e166 box" id="e166"></div></div></div></div></div><div class="e177 box" id="e177"><div class="e176 box" id="e176"><h2 class="e171 txt">よくある質問</h2><div class="e175 box" id="e175"><details class="e172 qa"><summary class="qa-q">予約はできますか？</summary><p class="qa-a">お電話で受けています。混み合う時間は、お早めにどうぞ。</p></details><details class="e173 qa"><summary class="qa-q">ペットと一緒に入れますか？</summary><p class="qa-a">テラス席なら大丈夫です。</p></details><details class="e174 qa"><summary class="qa-q">お支払いは何が使えますか？</summary><p class="qa-a">〇〇と〇〇が使えます。</p></details></div></div></div><div class="e199 box" id="e199"><div class="e198 box" id="e198"><div class="e197 box" id="e197"><div class="e192 box" id="e192"><h3 class="e190 txt">サンプル喫茶</h3><p class="e191 txt">〇〇市〇〇 1-2-3</p></div><div class="e195 box" id="e195"><p class="e193 txt">営業時間 9:00〜18:00</p><p class="e194 txt">定休日 月曜日</p></div><div class="e196 kit kit-k-nav" id="e196"><nav class="k5-nav" aria-label="ページの案内"><ul class="k5-nl"><li><a href="#page-index">トップ</a></li><li><a href="#page-menu">メニュー</a></li><li><a href="#page-shop" aria-current="page">お店の案内</a></li></ul></nav></div></div></div></div></div></div></section>
+</main>
+<script type="application/json" id="nocode-koubou-data">{"形":"nocode-koubou-save","版":1,"保存した日時":"2026-12-10T00:00:00.000Z","サイト":{"形の版":2,"id":"tmplcafe0001","名前":"喫茶店","作った日時":"2026-12-08T00:00:00.000Z","保存した日時":"2026-12-08T00:00:00.000Z","保存の番号":1,"幅":{"pc":1280,"tablet":768,"phone":390},"境目":{"tablet":1023,"phone":767},"ページ":[{"id":"p1","ファイル名":"index","名前":"トップ","中身":{"id":"e76","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","背景":"#f7f0e6","字の色":"#3a2a20"}},"子":[{"id":"e60","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","そろえ":"真ん中","背景":"#eadfcc","内余白":[8,140,8,140]},"tablet":{"内余白":[8,32,8,32]},"phone":{"内余白":[8,16,8,16]}},"子":[{"id":"e59","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","幅":1000,"すき間":0}},"子":[{"id":"e58","種類":"text","中身":{"字":"これは見本です。この帯を消し、名前・値段・住所・時間・数字を書きかえて使ってください。","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":15,"字の色":"#3a2a20","行の高さ":180,"字の寄せ":"中央","字の太さ":700}}}]}]},{"id":"e65","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","そろえ":"真ん中","背景":"#f7f0e6","内余白":[14,140,14,140]},"tablet":{"内余白":[14,32,14,32]},"phone":{"内余白":[10,16,10,16]}},"子":[{"id":"e64","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","幅":1000,"すき間":0}},"子":[{"id":"e63","種類":"box","中身":{},"見た目":{"pc":{"並び":"横","寄せ":"両はし","そろえ":"真ん中","すき間":16},"phone":{"そろえ":"始め"}},"子":[{"id":"e61","種類":"text","中身":{"字":"サンプル喫茶","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":22,"字の太さ":700,"字の色":"#3a2a20","字の形":"明朝"},"phone":{"余白":[4,0,0,0]}}},{"id":"e62","種類":"kit","中身":{"型":"メニュー","値":{"色":"#3a2a20","並び":"横"}},"見た目":{"pc":{"ずらす":{"横":12}},"tablet":{"ずらす":{"横":0}}}}]}]}]},{"id":"e7","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","そろえ":"真ん中","背景":"#3a2a20","内余白":[96,140,104,140],"背景の動き":"ボケ","背景の色2":"#9a4f1c","背景の速さ":"ゆっくり"},"tablet":{"内余白":[72,32,80,32]},"phone":{"内余白":[48,20,56,20]}},"子":[{"id":"e6","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","幅":1000,"すき間":20}},"動き":{"出てくる":"ふわっと","時間":800,"順番":160},"子":[{"id":"e2","種類":"box","中身":{},"見た目":{"pc":{"位置":"自由","置く所":{"左":880,"上":0},"幅":104,"高さ":104,"並び":"縦","寄せ":"真ん中","そろえ":"真ん中","背景":"#9a4f1c","丸み":200},"tablet":{"位置":"並ぶ","幅":84,"高さ":84}},"子":[{"id":"e1","種類":"text","中身":{"字":"自家焙煎","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":16,"字の太さ":700,"字の色":"#f7f0e6","字の寄せ":"中央"}}}]},{"id":"e3","種類":"text","中身":{"字":"ひと息つける、小さな喫茶店","見出しの段":"h1"},"見た目":{"pc":{"字の大きさ":52,"字の太さ":700,"字の色":"#f7f0e6","字の形":"明朝","行の高さ":130},"phone":{"字の大きさ":32}}},{"id":"e4","種類":"text","中身":{"字":"豆をひいて、一杯ずつ入れます。朝の散歩のついでにも、どうぞ。","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":19,"字の色":"#f7f0e6","行の高さ":180}}},{"id":"e5","種類":"button","中身":{"字":"メニューを見る","リンク":{"ページ":"p2"}},"見た目":{"pc":{"幅":"中身に合わせる","背景":"#f7f0e6","字の色":"#3a2a20","字の大きさ":17,"字の太さ":700,"丸み":200,"内余白":[14,30,14,30],"ボタンのさわり方":"光る","光の色":"#d8a46a"}}}]}]},{"id":"e13","種類":"box","中身":{},"見た目":{"pc":{"並び":"横","そろえ":"真ん中","背景":"#eadfcc","内余白":[14,0,14,140],"流れる帯":"左へ","帯の速さ":"ゆっくり","乗せると止まる":"はい"},"tablet":{"内余白":[14,0,14,32]},"phone":{"内余白":[14,0,14,20]}},"子":[{"id":"e8","種類":"text","中身":{"字":"自家焙煎コーヒー","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":18,"字の太さ":700,"字の色":"#3a2a20"}}},{"id":"e9","種類":"text","中身":{"字":"手づくりのケーキ","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":18,"字の太さ":700,"字の色":"#3a2a20"}}},{"id":"e10","種類":"text","中身":{"字":"季節のドリンク","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":18,"字の太さ":700,"字の色":"#3a2a20"}}},{"id":"e11","種類":"text","中身":{"字":"軽いランチ","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":18,"字の太さ":700,"字の色":"#3a2a20"}}},{"id":"e12","種類":"text","中身":{"字":"ゆったりした席","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":18,"字の太さ":700,"字の色":"#3a2a20"}}}]},{"id":"e35","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","そろえ":"真ん中","背景":"#f7f0e6","内余白":[80,140,80,140]},"tablet":{"内余白":[64,32,64,32]},"phone":{"内余白":[48,20,48,20]}},"子":[{"id":"e34","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","幅":1000,"すき間":32}},"子":[{"id":"e14","種類":"text","中身":{"字":"今日のおすすめ","見出しの段":"h2"},"見た目":{"pc":{"字の大きさ":34,"字の太さ":700,"字の色":"#3a2a20","字の形":"明朝","字の寄せ":"左","行の高さ":140},"tablet":{"字の大きさ":28},"phone":{"字の大きさ":26}}},{"id":"e33","種類":"box","中身":{},"見た目":{"pc":{"並び":"横","すき間":24,"折り返し":"しない"},"tablet":{"並び":"縦","すき間":16}},"動き":{"出てくる":"下から","時間":700,"順番":120},"子":[{"id":"e20","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","幅":"31%","背景":"#ffffff","丸み":16,"影":"弱い","はみ出し":"切る","さわると":"浮く","さわる速さ":"ふつう"},"tablet":{"並び":"横","幅":"いっぱい"}},"子":[{"id":"e18","種類":"box","中身":{},"見た目":{"pc":{"幅":"いっぱい","高さ":190,"背景":"#eadfcc","丸み":0,"はみ出し":"切る"},"tablet":{"幅":"38%","高さ":"中身に合わせる"},"phone":{"幅":"30%","高さ":"中身に合わせる"}},"子":[{"id":"e17","種類":"image","中身":{"絵":"","説明":"ブレンドコーヒーの絵"},"見た目":{"pc":{"幅":"いっぱい","高さ":"いっぱい","はめ方":"切る"}}}]},{"id":"e19","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","すき間":8,"内余白":[20,20,24,20]},"tablet":{"幅":"62%","寄せ":"真ん中","内余白":[20,24,20,24]},"phone":{"幅":"70%","内余白":[12,12,12,14],"すき間":4}},"子":[{"id":"e15","種類":"text","中身":{"字":"ブレンドコーヒー","見出しの段":"h3"},"見た目":{"pc":{"字の大きさ":22,"字の太さ":700,"字の色":"#3a2a20","字の形":"明朝"},"phone":{"字の大きさ":18}}},{"id":"e16","種類":"text","中身":{"字":"深いこくと、後味すっきり。","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":16,"字の色":"#3a2a20","行の高さ":180}}}]}]},{"id":"e26","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","幅":"31%","背景":"#ffffff","丸み":16,"影":"弱い","はみ出し":"切る","さわると":"浮く","さわる速さ":"ふつう"},"tablet":{"並び":"横","幅":"いっぱい"}},"子":[{"id":"e24","種類":"box","中身":{},"見た目":{"pc":{"幅":"いっぱい","高さ":190,"背景":"#eadfcc","丸み":0,"はみ出し":"切る"},"tablet":{"幅":"38%","高さ":"中身に合わせる"},"phone":{"幅":"30%","高さ":"中身に合わせる"}},"子":[{"id":"e23","種類":"image","中身":{"絵":"","説明":"手づくりケーキの絵"},"見た目":{"pc":{"幅":"いっぱい","高さ":"いっぱい","はめ方":"切る"}}}]},{"id":"e25","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","すき間":8,"内余白":[20,20,24,20]},"tablet":{"幅":"62%","寄せ":"真ん中","内余白":[20,24,20,24]},"phone":{"幅":"70%","内余白":[12,12,12,14],"すき間":4}},"子":[{"id":"e21","種類":"text","中身":{"字":"手づくりケーキ","見出しの段":"h3"},"見た目":{"pc":{"字の大きさ":22,"字の太さ":700,"字の色":"#3a2a20","字の形":"明朝"},"phone":{"字の大きさ":18}}},{"id":"e22","種類":"text","中身":{"字":"毎朝、店で焼いています。","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":16,"字の色":"#3a2a20","行の高さ":180}}}]}]},{"id":"e32","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","幅":"31%","背景":"#ffffff","丸み":16,"影":"弱い","はみ出し":"切る","さわると":"浮く","さわる速さ":"ふつう"},"tablet":{"並び":"横","幅":"いっぱい"}},"子":[{"id":"e30","種類":"box","中身":{},"見た目":{"pc":{"幅":"いっぱい","高さ":190,"背景":"#eadfcc","丸み":0,"はみ出し":"切る"},"tablet":{"幅":"38%","高さ":"中身に合わせる"},"phone":{"幅":"30%","高さ":"中身に合わせる"}},"子":[{"id":"e29","種類":"image","中身":{"絵":"","説明":"季節のドリンクの絵"},"見た目":{"pc":{"幅":"いっぱい","高さ":"いっぱい","はめ方":"切る"}}}]},{"id":"e31","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","すき間":8,"内余白":[20,20,24,20]},"tablet":{"幅":"62%","寄せ":"真ん中","内余白":[20,24,20,24]},"phone":{"幅":"70%","内余白":[12,12,12,14],"すき間":4}},"子":[{"id":"e27","種類":"text","中身":{"字":"季節のドリンク","見出しの段":"h3"},"見た目":{"pc":{"字の大きさ":22,"字の太さ":700,"字の色":"#3a2a20","字の形":"明朝"},"phone":{"字の大きさ":18}}},{"id":"e28","種類":"text","中身":{"字":"旬の果物を使った冷たい一杯。","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":16,"字の色":"#3a2a20","行の高さ":180}}}]}]}]}]}]},{"id":"e45","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","そろえ":"真ん中","背景":"#ffffff","内余白":[80,140,80,140]},"tablet":{"内余白":[64,32,64,32]},"phone":{"内余白":[48,20,48,20]}},"子":[{"id":"e44","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","幅":1000,"すき間":32}},"子":[{"id":"e43","種類":"box","中身":{},"見た目":{"pc":{"並び":"横","すき間":56,"そろえ":"真ん中","寄せ":"両はし"},"tablet":{"すき間":32},"phone":{"並び":"縦","すき間":28}},"子":[{"id":"e38","種類":"box","中身":{},"見た目":{"pc":{"幅":"46%"},"phone":{"幅":"いっぱい"}},"動き":{"出てくる":"左から","時間":700},"子":[{"id":"e37","種類":"box","中身":{},"見た目":{"pc":{"幅":"いっぱい","高さ":340,"背景":"#eadfcc","丸み":20,"はみ出し":"切る"},"phone":{"高さ":220,"幅":"いっぱい"}},"子":[{"id":"e36","種類":"image","中身":{"絵":"","説明":"お店の中の絵"},"見た目":{"pc":{"幅":"いっぱい","高さ":"いっぱい","はめ方":"切る"}}}]}]},{"id":"e42","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","すき間":16,"幅":"46%"},"phone":{"幅":"いっぱい"}},"子":[{"id":"e39","種類":"text","中身":{"字":"毎日の一杯を、豆から","見出しの段":"h2"},"見た目":{"pc":{"字の大きさ":34,"字の太さ":700,"字の色":"#3a2a20","字の形":"明朝","字の寄せ":"左","行の高さ":140},"tablet":{"字の大きさ":28},"phone":{"字の大きさ":26}}},{"id":"e40","種類":"text","中身":{"字":"店で焙煎した豆を、注文ごとにひきます。香りの違いを、ゆっくり味わってください。","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":17,"字の色":"#3a2a20","行の高さ":180}}},{"id":"e41","種類":"button","中身":{"字":"お店の案内を見る","リンク":{"ページ":"p3"}},"見た目":{"pc":{"幅":"中身に合わせる","背景":"#9a4f1c","字の色":"#ffffff","字の大きさ":16,"字の太さ":700,"丸み":200,"内余白":[12,26,12,26]}}}]}]}]}]},{"id":"e57","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","そろえ":"真ん中","背景":"#f7f0e6","内余白":[64,140,64,140]},"tablet":{"内余白":[48,32,48,32]},"phone":{"内余白":[40,12,40,12]}},"子":[{"id":"e56","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","幅":1000,"すき間":32}},"子":[{"id":"e55","種類":"box","中身":{},"見た目":{"pc":{"並び":"横","寄せ":"両はし","すき間":16}},"子":[{"id":"e48","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","すき間":4,"幅":"30%"}},"子":[{"id":"e46","種類":"text","中身":{"字":"〇種","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":56,"字の太さ":700,"字の色":"#9a4f1c","字の形":"明朝","字の寄せ":"中央"},"phone":{"字の大きさ":36}}},{"id":"e47","種類":"text","中身":{"字":"コーヒー","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":16,"字の色":"#3a2a20","行の高さ":180,"字の寄せ":"中央"}}}]},{"id":"e51","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","すき間":4,"幅":"30%"}},"子":[{"id":"e49","種類":"text","中身":{"字":"〇種","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":56,"字の太さ":700,"字の色":"#9a4f1c","字の形":"明朝","字の寄せ":"中央"},"phone":{"字の大きさ":36}}},{"id":"e50","種類":"text","中身":{"字":"ケーキ","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":16,"字の色":"#3a2a20","行の高さ":180,"字の寄せ":"中央"}}}]},{"id":"e54","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","すき間":4,"幅":"30%"}},"子":[{"id":"e52","種類":"text","中身":{"字":"〇席","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":56,"字の太さ":700,"字の色":"#9a4f1c","字の形":"明朝","字の寄せ":"中央"},"phone":{"字の大きさ":36}}},{"id":"e53","種類":"text","中身":{"字":"客席","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":16,"字の色":"#3a2a20","行の高さ":180,"字の寄せ":"中央"}}}]}]}]}]},{"id":"e75","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","そろえ":"真ん中","背景":"#3a2a20","内余白":[48,140,48,140]},"tablet":{"内余白":[40,32,40,32]},"phone":{"内余白":[36,20,36,20]}},"子":[{"id":"e74","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","幅":1000,"すき間":0}},"子":[{"id":"e73","種類":"box","中身":{},"見た目":{"pc":{"並び":"横","すき間":32,"寄せ":"両はし"},"tablet":{"折り返し":"折り返す","すき間":24},"phone":{"並び":"縦"}},"子":[{"id":"e68","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","すき間":8,"幅":"30%"},"tablet":{"幅":"46%"},"phone":{"幅":"いっぱい"}},"子":[{"id":"e66","種類":"text","中身":{"字":"サンプル喫茶","見出しの段":"h3"},"見た目":{"pc":{"字の大きさ":22,"字の太さ":700,"字の色":"#f7f0e6","字の形":"明朝"},"phone":{"字の大きさ":18}}},{"id":"e67","種類":"text","中身":{"字":"〇〇市〇〇 1-2-3","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":16,"字の色":"#f7f0e6","行の高さ":180}}}]},{"id":"e71","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","すき間":8,"幅":"30%"},"tablet":{"幅":"46%"},"phone":{"幅":"いっぱい"}},"子":[{"id":"e69","種類":"text","中身":{"字":"営業時間 9:00〜18:00","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":16,"字の色":"#f7f0e6","行の高さ":180}}},{"id":"e70","種類":"text","中身":{"字":"定休日 月曜日","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":16,"字の色":"#f7f0e6","行の高さ":180}}}]},{"id":"e72","種類":"kit","中身":{"型":"ページの案内","値":{"色":"#f7f0e6","印の形":"下線"}},"見た目":{"pc":{"字の色":"#f7f0e6","字の大きさ":16,"ずらす":{"横":14}},"tablet":{"幅":"いっぱい","ずらす":{"横":-14}},"phone":{"ずらす":{"横":-14}}}}]}]}]}]}},{"id":"p2","ファイル名":"menu","名前":"メニュー","中身":{"id":"e150","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","背景":"#f7f0e6","字の色":"#3a2a20"}},"子":[{"id":"e130","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","そろえ":"真ん中","背景":"#eadfcc","内余白":[8,140,8,140]},"tablet":{"内余白":[8,32,8,32]},"phone":{"内余白":[8,16,8,16]}},"子":[{"id":"e129","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","幅":1000,"すき間":0}},"子":[{"id":"e128","種類":"text","中身":{"字":"これは見本です。この帯を消し、名前・値段・住所・時間・数字を書きかえて使ってください。","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":15,"字の色":"#3a2a20","行の高さ":180,"字の寄せ":"中央","字の太さ":700}}}]}]},{"id":"e135","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","そろえ":"真ん中","背景":"#f7f0e6","内余白":[14,140,14,140]},"tablet":{"内余白":[14,32,14,32]},"phone":{"内余白":[10,16,10,16]}},"子":[{"id":"e134","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","幅":1000,"すき間":0}},"子":[{"id":"e133","種類":"box","中身":{},"見た目":{"pc":{"並び":"横","寄せ":"両はし","そろえ":"真ん中","すき間":16},"phone":{"そろえ":"始め"}},"子":[{"id":"e131","種類":"text","中身":{"字":"サンプル喫茶","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":22,"字の太さ":700,"字の色":"#3a2a20","字の形":"明朝"},"phone":{"余白":[4,0,0,0]}}},{"id":"e132","種類":"kit","中身":{"型":"メニュー","値":{"色":"#3a2a20","並び":"横"}},"見た目":{"pc":{"ずらす":{"横":12}},"tablet":{"ずらす":{"横":0}}}}]}]}]},{"id":"e139","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","そろえ":"真ん中","背景":"#eadfcc","内余白":[56,140,56,140]},"tablet":{"内余白":[44,32,44,32]},"phone":{"内余白":[36,20,36,20]}},"子":[{"id":"e138","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","幅":1000,"すき間":12}},"子":[{"id":"e136","種類":"text","中身":{"字":"メニュー","見出しの段":"h1"},"見た目":{"pc":{"字の大きさ":44,"字の太さ":700,"字の色":"#3a2a20","字の形":"明朝","行の高さ":130},"phone":{"字の大きさ":32}}},{"id":"e137","種類":"text","中身":{"字":"豆も作り方も、お好みで選べます。","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":18,"字の色":"#3a2a20","行の高さ":180}}}]}]},{"id":"e101","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","そろえ":"真ん中","背景":"#f7f0e6","内余白":[80,140,80,140]},"tablet":{"内余白":[64,32,64,32]},"phone":{"内余白":[48,20,48,20]}},"子":[{"id":"e100","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","幅":1000,"すき間":32}},"子":[{"id":"e77","種類":"text","中身":{"字":"ドリンク","見出しの段":"h2"},"見た目":{"pc":{"字の大きさ":34,"字の太さ":700,"字の色":"#3a2a20","字の形":"明朝","字の寄せ":"左","行の高さ":140},"tablet":{"字の大きさ":28},"phone":{"字の大きさ":26}}},{"id":"e99","種類":"box","中身":{},"見た目":{"pc":{"並び":"横","すき間":24,"折り返し":"しない"},"tablet":{"並び":"縦","すき間":16}},"動き":{"出てくる":"下から","時間":700,"順番":120},"子":[{"id":"e84","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","幅":"31%","背景":"#ffffff","丸み":16,"影":"弱い","はみ出し":"切る","さわると":"浮く","さわる速さ":"ふつう"},"tablet":{"並び":"横","幅":"いっぱい"}},"子":[{"id":"e82","種類":"box","中身":{},"見た目":{"pc":{"幅":"いっぱい","高さ":190,"背景":"#eadfcc","丸み":0,"はみ出し":"切る"},"tablet":{"幅":"38%","高さ":"中身に合わせる"},"phone":{"幅":"30%","高さ":"中身に合わせる"}},"子":[{"id":"e81","種類":"image","中身":{"絵":"","説明":"ブレンドコーヒーの絵"},"見た目":{"pc":{"幅":"いっぱい","高さ":"いっぱい","はめ方":"切る"}}}]},{"id":"e83","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","すき間":8,"内余白":[20,20,24,20]},"tablet":{"幅":"62%","寄せ":"真ん中","内余白":[20,24,20,24]},"phone":{"幅":"70%","内余白":[12,12,12,14],"すき間":4}},"子":[{"id":"e78","種類":"text","中身":{"字":"ブレンドコーヒー","見出しの段":"h3"},"見た目":{"pc":{"字の大きさ":22,"字の太さ":700,"字の色":"#3a2a20","字の形":"明朝"},"phone":{"字の大きさ":18}}},{"id":"e79","種類":"text","中身":{"字":"〇〇〇円(見本)","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":20,"字の色":"#9a4f1c","行の高さ":180,"字の太さ":700}}},{"id":"e80","種類":"text","中身":{"字":"深いこくの定番。","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":16,"字の色":"#3a2a20","行の高さ":180}}}]}]},{"id":"e91","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","幅":"31%","背景":"#ffffff","丸み":16,"影":"弱い","はみ出し":"切る","さわると":"浮く","さわる速さ":"ふつう"},"tablet":{"並び":"横","幅":"いっぱい"}},"子":[{"id":"e89","種類":"box","中身":{},"見た目":{"pc":{"幅":"いっぱい","高さ":190,"背景":"#eadfcc","丸み":0,"はみ出し":"切る"},"tablet":{"幅":"38%","高さ":"中身に合わせる"},"phone":{"幅":"30%","高さ":"中身に合わせる"}},"子":[{"id":"e88","種類":"image","中身":{"絵":"","説明":"カフェラテの絵"},"見た目":{"pc":{"幅":"いっぱい","高さ":"いっぱい","はめ方":"切る"}}}]},{"id":"e90","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","すき間":8,"内余白":[20,20,24,20]},"tablet":{"幅":"62%","寄せ":"真ん中","内余白":[20,24,20,24]},"phone":{"幅":"70%","内余白":[12,12,12,14],"すき間":4}},"子":[{"id":"e85","種類":"text","中身":{"字":"カフェラテ","見出しの段":"h3"},"見た目":{"pc":{"字の大きさ":22,"字の太さ":700,"字の色":"#3a2a20","字の形":"明朝"},"phone":{"字の大きさ":18}}},{"id":"e86","種類":"text","中身":{"字":"〇〇〇円(見本)","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":20,"字の色":"#9a4f1c","行の高さ":180,"字の太さ":700}}},{"id":"e87","種類":"text","中身":{"字":"やわらかい泡。","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":16,"字の色":"#3a2a20","行の高さ":180}}}]}]},{"id":"e98","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","幅":"31%","背景":"#ffffff","丸み":16,"影":"弱い","はみ出し":"切る","さわると":"浮く","さわる速さ":"ふつう"},"tablet":{"並び":"横","幅":"いっぱい"}},"子":[{"id":"e96","種類":"box","中身":{},"見た目":{"pc":{"幅":"いっぱい","高さ":190,"背景":"#eadfcc","丸み":0,"はみ出し":"切る"},"tablet":{"幅":"38%","高さ":"中身に合わせる"},"phone":{"幅":"30%","高さ":"中身に合わせる"}},"子":[{"id":"e95","種類":"image","中身":{"絵":"","説明":"紅茶の絵"},"見た目":{"pc":{"幅":"いっぱい","高さ":"いっぱい","はめ方":"切る"}}}]},{"id":"e97","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","すき間":8,"内余白":[20,20,24,20]},"tablet":{"幅":"62%","寄せ":"真ん中","内余白":[20,24,20,24]},"phone":{"幅":"70%","内余白":[12,12,12,14],"すき間":4}},"子":[{"id":"e92","種類":"text","中身":{"字":"紅茶","見出しの段":"h3"},"見た目":{"pc":{"字の大きさ":22,"字の太さ":700,"字の色":"#3a2a20","字の形":"明朝"},"phone":{"字の大きさ":18}}},{"id":"e93","種類":"text","中身":{"字":"〇〇〇円(見本)","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":20,"字の色":"#9a4f1c","行の高さ":180,"字の太さ":700}}},{"id":"e94","種類":"text","中身":{"字":"ポットで出します。","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":16,"字の色":"#3a2a20","行の高さ":180}}}]}]}]}]}]},{"id":"e127","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","そろえ":"真ん中","背景":"#ffffff","内余白":[80,140,80,140]},"tablet":{"内余白":[64,32,64,32]},"phone":{"内余白":[48,20,48,20]}},"子":[{"id":"e126","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","幅":1000,"すき間":32}},"子":[{"id":"e102","種類":"text","中身":{"字":"フード","見出しの段":"h2"},"見た目":{"pc":{"字の大きさ":34,"字の太さ":700,"字の色":"#3a2a20","字の形":"明朝","字の寄せ":"左","行の高さ":140},"tablet":{"字の大きさ":28},"phone":{"字の大きさ":26}}},{"id":"e124","種類":"box","中身":{},"見た目":{"pc":{"並び":"横","すき間":24,"折り返し":"しない"},"tablet":{"並び":"縦","すき間":16}},"動き":{"出てくる":"下から","時間":700,"順番":120},"子":[{"id":"e109","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","幅":"31%","背景":"#ffffff","丸み":16,"影":"弱い","はみ出し":"切る","さわると":"浮く","さわる速さ":"ふつう"},"tablet":{"並び":"横","幅":"いっぱい"}},"子":[{"id":"e107","種類":"box","中身":{},"見た目":{"pc":{"幅":"いっぱい","高さ":190,"背景":"#eadfcc","丸み":0,"はみ出し":"切る"},"tablet":{"幅":"38%","高さ":"中身に合わせる"},"phone":{"幅":"30%","高さ":"中身に合わせる"}},"子":[{"id":"e106","種類":"image","中身":{"絵":"","説明":"トーストの絵"},"見た目":{"pc":{"幅":"いっぱい","高さ":"いっぱい","はめ方":"切る"}}}]},{"id":"e108","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","すき間":8,"内余白":[20,20,24,20]},"tablet":{"幅":"62%","寄せ":"真ん中","内余白":[20,24,20,24]},"phone":{"幅":"70%","内余白":[12,12,12,14],"すき間":4}},"子":[{"id":"e103","種類":"text","中身":{"字":"トースト","見出しの段":"h3"},"見た目":{"pc":{"字の大きさ":22,"字の太さ":700,"字の色":"#3a2a20","字の形":"明朝"},"phone":{"字の大きさ":18}}},{"id":"e104","種類":"text","中身":{"字":"〇〇〇円(見本)","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":20,"字の色":"#9a4f1c","行の高さ":180,"字の太さ":700}}},{"id":"e105","種類":"text","中身":{"字":"厚切りを香ばしく。","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":16,"字の色":"#3a2a20","行の高さ":180}}}]}]},{"id":"e116","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","幅":"31%","背景":"#ffffff","丸み":16,"影":"弱い","はみ出し":"切る","さわると":"浮く","さわる速さ":"ふつう"},"tablet":{"並び":"横","幅":"いっぱい"}},"子":[{"id":"e114","種類":"box","中身":{},"見た目":{"pc":{"幅":"いっぱい","高さ":190,"背景":"#eadfcc","丸み":0,"はみ出し":"切る"},"tablet":{"幅":"38%","高さ":"中身に合わせる"},"phone":{"幅":"30%","高さ":"中身に合わせる"}},"子":[{"id":"e113","種類":"image","中身":{"絵":"","説明":"季節のケーキの絵"},"見た目":{"pc":{"幅":"いっぱい","高さ":"いっぱい","はめ方":"切る"}}}]},{"id":"e115","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","すき間":8,"内余白":[20,20,24,20]},"tablet":{"幅":"62%","寄せ":"真ん中","内余白":[20,24,20,24]},"phone":{"幅":"70%","内余白":[12,12,12,14],"すき間":4}},"子":[{"id":"e110","種類":"text","中身":{"字":"季節のケーキ","見出しの段":"h3"},"見た目":{"pc":{"字の大きさ":22,"字の太さ":700,"字の色":"#3a2a20","字の形":"明朝"},"phone":{"字の大きさ":18}}},{"id":"e111","種類":"text","中身":{"字":"〇〇〇円(見本)","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":20,"字の色":"#9a4f1c","行の高さ":180,"字の太さ":700}}},{"id":"e112","種類":"text","中身":{"字":"毎朝、店で焼く。","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":16,"字の色":"#3a2a20","行の高さ":180}}}]}]},{"id":"e123","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","幅":"31%","背景":"#ffffff","丸み":16,"影":"弱い","はみ出し":"切る","さわると":"浮く","さわる速さ":"ふつう"},"tablet":{"並び":"横","幅":"いっぱい"}},"子":[{"id":"e121","種類":"box","中身":{},"見た目":{"pc":{"幅":"いっぱい","高さ":190,"背景":"#eadfcc","丸み":0,"はみ出し":"切る"},"tablet":{"幅":"38%","高さ":"中身に合わせる"},"phone":{"幅":"30%","高さ":"中身に合わせる"}},"子":[{"id":"e120","種類":"image","中身":{"絵":"","説明":"プリンの絵"},"見た目":{"pc":{"幅":"いっぱい","高さ":"いっぱい","はめ方":"切る"}}}]},{"id":"e122","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","すき間":8,"内余白":[20,20,24,20]},"tablet":{"幅":"62%","寄せ":"真ん中","内余白":[20,24,20,24]},"phone":{"幅":"70%","内余白":[12,12,12,14],"すき間":4}},"子":[{"id":"e117","種類":"text","中身":{"字":"プリン","見出しの段":"h3"},"見た目":{"pc":{"字の大きさ":22,"字の太さ":700,"字の色":"#3a2a20","字の形":"明朝"},"phone":{"字の大きさ":18}}},{"id":"e118","種類":"text","中身":{"字":"〇〇〇円(見本)","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":20,"字の色":"#9a4f1c","行の高さ":180,"字の太さ":700}}},{"id":"e119","種類":"text","中身":{"字":"昔ながらの味。","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":16,"字の色":"#3a2a20","行の高さ":180}}}]}]}]},{"id":"e125","種類":"text","中身":{"字":"アレルギーのある方は、気軽に声をかけてください。","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":16,"字の色":"#3a2a20","行の高さ":180}}}]}]},{"id":"e149","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","そろえ":"真ん中","背景":"#3a2a20","内余白":[48,140,48,140]},"tablet":{"内余白":[40,32,40,32]},"phone":{"内余白":[36,20,36,20]}},"子":[{"id":"e148","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","幅":1000,"すき間":0}},"子":[{"id":"e147","種類":"box","中身":{},"見た目":{"pc":{"並び":"横","すき間":32,"寄せ":"両はし"},"tablet":{"折り返し":"折り返す","すき間":24},"phone":{"並び":"縦"}},"子":[{"id":"e142","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","すき間":8,"幅":"30%"},"tablet":{"幅":"46%"},"phone":{"幅":"いっぱい"}},"子":[{"id":"e140","種類":"text","中身":{"字":"サンプル喫茶","見出しの段":"h3"},"見た目":{"pc":{"字の大きさ":22,"字の太さ":700,"字の色":"#f7f0e6","字の形":"明朝"},"phone":{"字の大きさ":18}}},{"id":"e141","種類":"text","中身":{"字":"〇〇市〇〇 1-2-3","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":16,"字の色":"#f7f0e6","行の高さ":180}}}]},{"id":"e145","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","すき間":8,"幅":"30%"},"tablet":{"幅":"46%"},"phone":{"幅":"いっぱい"}},"子":[{"id":"e143","種類":"text","中身":{"字":"営業時間 9:00〜18:00","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":16,"字の色":"#f7f0e6","行の高さ":180}}},{"id":"e144","種類":"text","中身":{"字":"定休日 月曜日","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":16,"字の色":"#f7f0e6","行の高さ":180}}}]},{"id":"e146","種類":"kit","中身":{"型":"ページの案内","値":{"色":"#f7f0e6","印の形":"下線"}},"見た目":{"pc":{"字の色":"#f7f0e6","字の大きさ":16,"ずらす":{"横":14}},"tablet":{"幅":"いっぱい","ずらす":{"横":-14}},"phone":{"ずらす":{"横":-14}}}}]}]}]}]}},{"id":"p3","ファイル名":"shop","名前":"お店の案内","中身":{"id":"e200","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","背景":"#f7f0e6","字の色":"#3a2a20"}},"子":[{"id":"e180","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","そろえ":"真ん中","背景":"#eadfcc","内余白":[8,140,8,140]},"tablet":{"内余白":[8,32,8,32]},"phone":{"内余白":[8,16,8,16]}},"子":[{"id":"e179","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","幅":1000,"すき間":0}},"子":[{"id":"e178","種類":"text","中身":{"字":"これは見本です。この帯を消し、名前・値段・住所・時間・数字を書きかえて使ってください。","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":15,"字の色":"#3a2a20","行の高さ":180,"字の寄せ":"中央","字の太さ":700}}}]}]},{"id":"e185","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","そろえ":"真ん中","背景":"#f7f0e6","内余白":[14,140,14,140]},"tablet":{"内余白":[14,32,14,32]},"phone":{"内余白":[10,16,10,16]}},"子":[{"id":"e184","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","幅":1000,"すき間":0}},"子":[{"id":"e183","種類":"box","中身":{},"見た目":{"pc":{"並び":"横","寄せ":"両はし","そろえ":"真ん中","すき間":16},"phone":{"そろえ":"始め"}},"子":[{"id":"e181","種類":"text","中身":{"字":"サンプル喫茶","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":22,"字の太さ":700,"字の色":"#3a2a20","字の形":"明朝"},"phone":{"余白":[4,0,0,0]}}},{"id":"e182","種類":"kit","中身":{"型":"メニュー","値":{"色":"#3a2a20","並び":"横"}},"見た目":{"pc":{"ずらす":{"横":12}},"tablet":{"ずらす":{"横":0}}}}]}]}]},{"id":"e189","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","そろえ":"真ん中","背景":"#eadfcc","内余白":[56,140,56,140]},"tablet":{"内余白":[44,32,44,32]},"phone":{"内余白":[36,20,36,20]}},"子":[{"id":"e188","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","幅":1000,"すき間":12}},"子":[{"id":"e186","種類":"text","中身":{"字":"お店の案内","見出しの段":"h1"},"見た目":{"pc":{"字の大きさ":44,"字の太さ":700,"字の色":"#3a2a20","字の形":"明朝","行の高さ":130},"phone":{"字の大きさ":32}}},{"id":"e187","種類":"text","中身":{"字":"ゆっくりできる席を空けています。","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":18,"字の色":"#3a2a20","行の高さ":180}}}]}]},{"id":"e170","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","そろえ":"真ん中","背景":"#f7f0e6","内余白":[80,140,80,140]},"tablet":{"内余白":[64,32,64,32]},"phone":{"内余白":[48,20,48,20]}},"子":[{"id":"e169","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","幅":1000,"すき間":32}},"子":[{"id":"e168","種類":"box","中身":{},"見た目":{"pc":{"並び":"横","すき間":56,"寄せ":"両はし","そろえ":"始め"},"tablet":{"すき間":32},"phone":{"並び":"縦","すき間":28}},"子":[{"id":"e164","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","すき間":14,"幅":"46%"},"phone":{"幅":"いっぱい"}},"子":[{"id":"e151","種類":"text","中身":{"字":"お店のこと","見出しの段":"h2"},"見た目":{"pc":{"字の大きさ":34,"字の太さ":700,"字の色":"#3a2a20","字の形":"明朝","字の寄せ":"左","行の高さ":140},"tablet":{"字の大きさ":28},"phone":{"字の大きさ":26}}},{"id":"e154","種類":"box","中身":{},"見た目":{"pc":{"並び":"横","すき間":16,"そろえ":"始め"}},"子":[{"id":"e152","種類":"text","中身":{"字":"営業時間","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":16,"字の色":"#9a4f1c","行の高さ":180,"字の太さ":700,"幅":100}}},{"id":"e153","種類":"text","中身":{"字":"9:00〜18:00","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":17,"字の色":"#3a2a20","行の高さ":180}}}]},{"id":"e157","種類":"box","中身":{},"見た目":{"pc":{"並び":"横","すき間":16,"そろえ":"始め"}},"子":[{"id":"e155","種類":"text","中身":{"字":"定休日","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":16,"字の色":"#9a4f1c","行の高さ":180,"字の太さ":700,"幅":100}}},{"id":"e156","種類":"text","中身":{"字":"月曜日","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":17,"字の色":"#3a2a20","行の高さ":180}}}]},{"id":"e160","種類":"box","中身":{},"見た目":{"pc":{"並び":"横","すき間":16,"そろえ":"始め"}},"子":[{"id":"e158","種類":"text","中身":{"字":"住所","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":16,"字の色":"#9a4f1c","行の高さ":180,"字の太さ":700,"幅":100}}},{"id":"e159","種類":"text","中身":{"字":"〇〇市〇〇 1-2-3","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":17,"字の色":"#3a2a20","行の高さ":180}}}]},{"id":"e163","種類":"box","中身":{},"見た目":{"pc":{"並び":"横","すき間":16,"そろえ":"始め"}},"子":[{"id":"e161","種類":"text","中身":{"字":"席","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":16,"字の色":"#9a4f1c","行の高さ":180,"字の太さ":700,"幅":100}}},{"id":"e162","種類":"text","中身":{"字":"〇〇 席","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":17,"字の色":"#3a2a20","行の高さ":180}}}]}]},{"id":"e167","種類":"box","中身":{},"見た目":{"pc":{"幅":"46%"},"phone":{"幅":"いっぱい"}},"子":[{"id":"e166","種類":"box","中身":{},"見た目":{"pc":{"幅":"いっぱい","高さ":340,"背景":"#eadfcc","丸み":20,"はみ出し":"切る"},"phone":{"高さ":220,"幅":"いっぱい"}},"子":[{"id":"e165","種類":"image","中身":{"絵":"","説明":"お店の外の絵"},"見た目":{"pc":{"幅":"いっぱい","高さ":"いっぱい","はめ方":"切る"}}}]}]}]}]}]},{"id":"e177","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","そろえ":"真ん中","背景":"#ffffff","内余白":[80,140,80,140]},"tablet":{"内余白":[64,32,64,32]},"phone":{"内余白":[48,20,48,20]}},"子":[{"id":"e176","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","幅":1000,"すき間":32}},"子":[{"id":"e171","種類":"text","中身":{"字":"よくある質問","見出しの段":"h2"},"見た目":{"pc":{"字の大きさ":34,"字の太さ":700,"字の色":"#3a2a20","字の形":"明朝","字の寄せ":"左","行の高さ":140},"tablet":{"字の大きさ":28},"phone":{"字の大きさ":26}}},{"id":"e175","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","すき間":12}},"子":[{"id":"e172","種類":"qa","中身":{"問い":"予約はできますか？","答え":"お電話で受けています。混み合う時間は、お早めにどうぞ。"},"見た目":{"pc":{"背景":"#f7f0e6","丸み":12,"内余白":[18,22,18,22],"字の色":"#3a2a20","字の大きさ":17,"問いの印の色":"#9a4f1c","問いの角":12}}},{"id":"e173","種類":"qa","中身":{"問い":"ペットと一緒に入れますか？","答え":"テラス席なら大丈夫です。"},"見た目":{"pc":{"背景":"#f7f0e6","丸み":12,"内余白":[18,22,18,22],"字の色":"#3a2a20","字の大きさ":17,"問いの印の色":"#9a4f1c","問いの角":12}}},{"id":"e174","種類":"qa","中身":{"問い":"お支払いは何が使えますか？","答え":"〇〇と〇〇が使えます。"},"見た目":{"pc":{"背景":"#f7f0e6","丸み":12,"内余白":[18,22,18,22],"字の色":"#3a2a20","字の大きさ":17,"問いの印の色":"#9a4f1c","問いの角":12}}}]}]}]},{"id":"e199","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","そろえ":"真ん中","背景":"#3a2a20","内余白":[48,140,48,140]},"tablet":{"内余白":[40,32,40,32]},"phone":{"内余白":[36,20,36,20]}},"子":[{"id":"e198","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","幅":1000,"すき間":0}},"子":[{"id":"e197","種類":"box","中身":{},"見た目":{"pc":{"並び":"横","すき間":32,"寄せ":"両はし"},"tablet":{"折り返し":"折り返す","すき間":24},"phone":{"並び":"縦"}},"子":[{"id":"e192","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","すき間":8,"幅":"30%"},"tablet":{"幅":"46%"},"phone":{"幅":"いっぱい"}},"子":[{"id":"e190","種類":"text","中身":{"字":"サンプル喫茶","見出しの段":"h3"},"見た目":{"pc":{"字の大きさ":22,"字の太さ":700,"字の色":"#f7f0e6","字の形":"明朝"},"phone":{"字の大きさ":18}}},{"id":"e191","種類":"text","中身":{"字":"〇〇市〇〇 1-2-3","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":16,"字の色":"#f7f0e6","行の高さ":180}}}]},{"id":"e195","種類":"box","中身":{},"見た目":{"pc":{"並び":"縦","すき間":8,"幅":"30%"},"tablet":{"幅":"46%"},"phone":{"幅":"いっぱい"}},"子":[{"id":"e193","種類":"text","中身":{"字":"営業時間 9:00〜18:00","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":16,"字の色":"#f7f0e6","行の高さ":180}}},{"id":"e194","種類":"text","中身":{"字":"定休日 月曜日","見出しの段":"p"},"見た目":{"pc":{"字の大きさ":16,"字の色":"#f7f0e6","行の高さ":180}}}]},{"id":"e196","種類":"kit","中身":{"型":"ページの案内","値":{"色":"#f7f0e6","印の形":"下線"}},"見た目":{"pc":{"字の色":"#f7f0e6","字の大きさ":16,"ずらす":{"横":14}},"tablet":{"幅":"いっぱい","ずらす":{"横":-14}},"phone":{"ずらす":{"横":-14}}}}]}]}]}]}}],"絵":[]},"絵":{}}</script>
+</body></html>

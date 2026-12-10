@@ -1,0 +1,40 @@
+/* v4/tree.css : 左の欄「レイヤー」の見た目(設計書 第 4 版 1-2・1-4。単位 W11)
+   字は 14px 以上・押す所は 44px 以上・字と地の色の差は 4.5:1 以上。色は editor.css の変数(無い時のための値も書く)。 */
+.v4t-root { --t-ink: var(--ink, #1a1f2b); --t-muted: var(--muted, #475063); --t-line: var(--line, #b9c0cf); --t-accent: var(--accent, #1d4ed8);
+  --t-error: var(--error, #a4001c); --t-focus: var(--focus, #b45309); padding: 4px 0 12px; font-size: 14px; color: var(--t-ink); min-width: 0; }
+.v4t-root *, .v4t-root *::before, .v4t-root *::after { box-sizing: border-box; }
+.v4t-list { display: flex; flex-direction: column; }
+
+/* 1 行 = 1 つの押す所。字下げは段(d1〜d9)ごとに 14px */
+.v4t-row { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 4px 8px 4px 8px;
+  font: inherit; font-size: 14px; line-height: 1.4; text-align: left; color: var(--t-ink); background: transparent; border: 0; border-bottom: 1px solid #e3e7ef;
+  cursor: pointer; user-select: none; touch-action: none; }
+.v4t-row.d1 { padding-left: 8px; }
+.v4t-row.d2 { padding-left: 22px; }
+.v4t-row.d3 { padding-left: 36px; }
+.v4t-row.d4 { padding-left: 50px; }
+.v4t-row.d5 { padding-left: 64px; }
+.v4t-row.d6 { padding-left: 78px; }
+.v4t-row.d7 { padding-left: 92px; }
+.v4t-row.d8 { padding-left: 106px; }
+.v4t-row.d9 { padding-left: 120px; }
+.v4t-row:hover { background: #f1f4fa; }
+.v4t-row.is-sel { background: #e3ebfd; box-shadow: inset 3px 0 0 var(--t-accent); font-weight: 700; }
+.v4t-row:focus-visible { outline: 3px solid var(--t-focus); outline-offset: -3px; }
+.v4t-row.is-drag { opacity: 0.45; }
+.v4t-ic { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; color: var(--t-ink); }
+.v4t-ic svg { width: 20px; height: 20px; }
+.v4t-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v4t-head { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--t-ink); font-weight: 400; }
+
+/* 入る線: 前=上の線・後ろ=下の線・箱の中=枠。入れない所=赤い破線 */
+.v4t-row.drop-before::before, .v4t-row.drop-after::after { content: ''; position: absolute; left: 6px; right: 6px; height: 3px; background: var(--t-accent); border-radius: 2px; pointer-events: none; }
+.v4t-row.drop-before::before { top: -2px; }
+.v4t-row.drop-after::after { bottom: -2px; }
+.v4t-row.drop-inside { outline: 3px solid var(--t-accent); outline-offset: -3px; background: #e3ebfd; }
+.v4t-row.drop-no { outline: 3px dashed var(--t-error); outline-offset: -3px; background: #fdecee; }
+
+/* 引いている間、指について動く札 */
+.v4t-ghost { position: fixed; z-index: 60; pointer-events: none; padding: 6px 12px; font-size: 14px; color: var(--t-ink, #1a1f2b); background: #fff;
+  border: 2px solid var(--t-accent, #1d4ed8); border-radius: 8px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v4t-ghost[data-ok="false"] { border-color: var(--t-error, #a4001c); background: #fdecee; }

@@ -1,0 +1,15 @@
+/* 工房の説明ページ(about・licenses)の見た目。字は 16px 以上・スマホ幅でも横にはみ出さない */
+*{box-sizing:border-box}
+body{margin:0;background:#f6f7f9;color:#1d2330;font:16px/1.8 "Hiragino Sans","Yu Gothic",Meiryo,sans-serif}
+.page{max-width:760px;margin:0 auto;padding:24px 16px 56px}
+h1{font-size:26px;line-height:1.4;margin:8px 0 16px}
+h2{font-size:20px;line-height:1.4;margin:32px 0 8px;padding-top:8px;border-top:1px solid #cfd4dc}
+p,li{margin:8px 0}
+ul{padding-left:1.4em}
+a{color:#0b4fa8}
+.top a,.nav a{display:inline-block;min-height:44px;line-height:44px;padding:0 4px}
+.nav{margin-top:32px;border-top:1px solid #cfd4dc;padding-top:8px}
+.note{background:#fff;border:1px solid #cfd4dc;border-radius:8px;padding:8px 16px}
+.blank{background:#fff;border:1px dashed #6b7280;border-radius:8px;padding:8px 16px}
+pre{background:#fff;border:1px solid #cfd4dc;border-radius:8px;padding:12px 16px;font:14px/1.6 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.names{font:14px/1.7 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}

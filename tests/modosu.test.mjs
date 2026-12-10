@@ -1,0 +1,106 @@
+// U9: 戻す機械(戻す機械.mjs)の試験。設計書_使いながら直すAI の 11-4 U9・12-3。決定事項 2026-12-10 / 12
+// 出力/_tmp/ の下に小さな置き場を作って試す(本物の置き場・GitHub は使わない)。
+// 外すと落ちる: 1 つ前に戻すと 1 バイトも違わない・2 つ前に戻す・ぶつかる時・段 1 の外の版・形の違う名前・一覧に無い版・最初の版・書きかけ。
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { planRevert, doRevert } from '../戻す機械.mjs';
+import { safeCleanTmp } from './_片づけ.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const TMP = path.join(ROOT, '出力', '_tmp', `modosu-${process.pid}`);
+fs.mkdirSync(TMP, { recursive: true });
+after(() => { safeCleanTmp(TMP, { workDir: ROOT, maxEntries: 5000 }); });
+
+const git = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+const CSS = 'public/v4/editor.css';
+const TPL = 'public/templates/cafe/site.json';
+let n = 0;
+// steps: [[版の名前, { 道: 中身 }], ...]。最初の版も含む
+function makeRepo(steps) {
+  const dir = path.join(TMP, `r${n++}`);
+  fs.mkdirSync(dir, { recursive: true });
+  git(dir, 'init', '-q', '-b', 'main');
+  git(dir, 'config', 'user.email', 'test@example.invalid');
+  git(dir, 'config', 'user.name', 'test');
+  git(dir, 'config', 'commit.gpgsign', 'false');
+  git(dir, 'config', 'core.autocrlf', 'false');
+  for (const [ver, files] of steps) {
+    for (const [p, text] of Object.entries(files)) { fs.mkdirSync(path.join(dir, path.dirname(p)), { recursive: true }); fs.writeFileSync(path.join(dir, p), text); }
+    git(dir, 'add', '.');
+    git(dir, 'commit', '-q', '-m', ver);
+    if (ver.startsWith('kobo-ban-')) git(dir, 'tag', ver);
+  }
+  return dir;
+}
+const V0 = 'kobo-ban-20261201-0000', V1 = 'kobo-ban-20261202-0000', V2 = 'kobo-ban-20261203-0000', V3 = 'kobo-ban-20261204-0000';
+const base = { [CSS]: '.a{color:red}\n.b{color:blue}\n', [TPL]: '{"名前":"v0"}\n', 'lib/x.mjs': 'export const x = 0;\n' };
+const read = (dir, p) => fs.readFileSync(path.join(dir, p));
+
+test('U9-1 版を 2 つ入れたあと 1 つ前に戻すと、中身が前の版と 1 バイトも違わない', () => {
+  const dir = makeRepo([[V0, base], [V1, { [CSS]: '.a{color:green}\n.b{color:blue}\n' }], [V2, { [TPL]: '{"名前":"v2"}\n' }]]);
+  const r = doRevert({ version: V2, cwd: dir });
+  assert.deepEqual(r, { ok: true, branch: `kobo-revert/${V2}`, base: V1, target: V2 });
+  assert.equal(git(dir, 'rev-parse', 'HEAD^{tree}'), git(dir, 'rev-parse', `${V1}^{tree}`), '木の指紋が 1 つ前の版と同じ');
+  assert.equal(git(dir, 'rev-parse', '--abbrev-ref', 'HEAD'), `kobo-revert/${V2}`);
+});
+
+test('U9-2 2 つ前の版を戻す: その版の変更だけが戻り、あとの版の変更は残る', () => {
+  const dir = makeRepo([[V0, base], [V1, { [CSS]: '.a{color:green}\n.b{color:blue}\n' }], [V2, { [TPL]: '{"名前":"v2"}\n' }]]);
+  const r = doRevert({ version: V1, cwd: dir });
+  assert.equal(r.ok, true, r.reason);
+  assert.deepEqual(read(dir, CSS), Buffer.from(base[CSS]));
+  assert.deepEqual(read(dir, TPL), Buffer.from('{"名前":"v2"}\n'));
+});
+
+test('U9-3 あとの版とぶつかる時は断り、元の枝・書きかけ無し・戻す枝も作らない', () => {
+  const dir = makeRepo([[V0, base], [V1, { [CSS]: '.a{color:green}\n.b{color:blue}\n' }], [V2, { [CSS]: '.a{color:purple}\n.b{color:blue}\n' }]]);
+  const head = git(dir, 'rev-parse', 'HEAD');
+  const r = doRevert({ version: V1, cwd: dir });
+  assert.equal(r.ok, false);
+  assert.match(r.reason, /ぶつかる/);
+  assert.equal(git(dir, 'rev-parse', '--abbrev-ref', 'HEAD'), 'main');
+  assert.equal(git(dir, 'rev-parse', 'HEAD'), head);
+  assert.equal(git(dir, 'status', '--porcelain'), '');
+  assert.equal(git(dir, 'branch', '--list', 'kobo-revert/*'), '');
+});
+
+test('U9-4 段 1 の外を変えた版は断る(JS・lib など)', () => {
+  const dir = makeRepo([[V0, base], [V1, { 'lib/x.mjs': 'export const x = 1;\n', [CSS]: '.a{color:green}\n.b{color:blue}\n' }]]);
+  const r = planRevert({ version: V1, cwd: dir });
+  assert.equal(r.ok, false);
+  assert.match(r.reason, /段 1 の外.*lib\/x\.mjs/);
+  assert.equal(doRevert({ version: V1, cwd: dir }).ok, false);
+  assert.equal(git(dir, 'rev-parse', '--abbrev-ref', 'HEAD'), 'main');
+});
+
+test('U9-5 形の違う名前・一覧に無い版・別の枝だけの版・最初の版・書きかけは断る', () => {
+  const dir = makeRepo([[V0, base], [V1, { [CSS]: '.a{color:green}\n.b{color:blue}\n' }]]);
+  for (const v of ['main', 'kobo-ban-2026120-0000', `${V1}; echo x`, '--help', `${V1}^`, '', null]) {
+    assert.match(planRevert({ version: v, cwd: dir }).reason, /形が違います/, String(v));
+  }
+  assert.match(planRevert({ version: V3, cwd: dir }).reason, /一覧にありません/);
+  assert.match(planRevert({ version: V0, cwd: dir }).reason, /最初の版/);
+  // 別の枝にだけある版(今の枝に入っていない)は一覧に入らない
+  git(dir, 'switch', '-q', '-c', 'other');
+  fs.writeFileSync(path.join(dir, CSS), '.a{color:black}\n.b{color:blue}\n');
+  git(dir, 'commit', '-q', '-am', 'x');
+  git(dir, 'tag', V2);
+  git(dir, 'switch', '-q', 'main');
+  assert.match(planRevert({ version: V2, cwd: dir }).reason, /一覧にありません/);
+  // 書きかけがあれば動かない
+  fs.writeFileSync(path.join(dir, CSS), 'かきかけ');
+  assert.match(doRevert({ version: V1, cwd: dir }).reason, /書きかけ/);
+});
+
+test('U9-6 命令として: 断った時は 1・使い方の誤りは 2', () => {
+  const dir = makeRepo([[V0, base], [V1, { [CSS]: '.a{color:green}\n.b{color:blue}\n' }]]);
+  const run = (args) => { try { execFileSync(process.execPath, [path.join(ROOT, '戻す機械.mjs'), ...args], { cwd: dir, stdio: 'pipe', env: { ...process.env, KOBO_REVERT_VERSION: '' } }); return 0; } catch (e) { return e.status; } };
+  assert.equal(run(['--版', 'main']), 1);
+  assert.equal(run([]), 2);
+  assert.equal(run(['--版', V1]), 0);
+  assert.equal(git(dir, 'rev-parse', 'HEAD^{tree}'), git(dir, 'rev-parse', `${V0}^{tree}`));
+});

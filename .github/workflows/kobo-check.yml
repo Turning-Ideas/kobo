@@ -1,0 +1,51 @@
+# ②③ 申し出の確かめ(設計書_使いながら直すAI 15-2・15-5 の 1・4・7)
+# 秘密は使わない・読むだけ。pull_request_target は使わない(申し出のプログラムに秘密を渡さない)。
+# ② main の見張りを、申し出の指紋に当てる(main の側を取り出して、main の見張りで見る)
+# ③ 申し出の側で、全部の試験(node 確かめる.mjs。ブラウザなし)
+name: kobo-check
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kobo-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node 機械/見張りを当てる.mjs --基 "$(git rev-parse HEAD)" --先 "$HEAD_SHA" --作者 "$PR_AUTHOR"
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+
+  tests:
+    needs: watch
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node 確かめる.mjs

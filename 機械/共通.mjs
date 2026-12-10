@@ -1,0 +1,79 @@
+// 機械の係たちが使う小さな部品(設計書_使いながら直すAI 15・15-5)
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
+const BOT = /^[A-Za-z0-9-]{1,39}\[bot\]$/;
+
+export function loadConfig(root = ROOT) {
+  const c = JSON.parse(fs.readFileSync(path.join(root, '機械', '設定.json'), 'utf8'));
+  const m = JSON.parse(fs.readFileSync(path.join(root, '機械', '作り手.json'), 'utf8'));
+  const lim = c.上限 || {};
+  const n = (v, d) => (Number.isInteger(v) && v > 0 && v <= 100 ? v : d);
+  const opt = (v) => (v === null || v === undefined ? null : n(v, 1)); // null = 上限なし。形の違う値は 1(閉じる側)
+  return {
+    makeApp: BOT.test(c.作るアプリ || '') ? c.作るアプリ : '',
+    putApp: BOT.test(c.入れるアプリ || '') ? c.入れるアプリ : '',
+    pages: /^[a-z0-9-]{1,58}$/.test(c.試しの置き場 || '') ? c.試しの置き場 : '',
+    limits: { day: opt(lim['1日の全体']), person: opt(lim['1日の1人']), request: n(lim['頼み1つ'], 4) },
+    owner: LOGIN.test(m.持ち主 || '') ? m.持ち主 : '',
+    makers: (Array.isArray(m.作り手) ? m.作り手 : []).filter((x) => typeof x === 'string' && LOGIN.test(x)),
+  };
+}
+
+// 準備ができているか(アプリの名前が空のあいだは、機械は何もしない)
+export const ready = (cfg) => !!(cfg.makeApp && cfg.putApp);
+
+export function readEvent(file = process.env.GITHUB_EVENT_PATH) {
+  if (!file) throw new Error('出来事のファイルがありません');
+  return JSON.parse(fs.readFileSync(file, 'utf8'));
+}
+
+// GitHub の機械に値を返す(name=value の 1 行。値は決まった形だけ)
+export function setOutput(name, value, file = process.env.GITHUB_OUTPUT) {
+  const v = String(value);
+  if (!/^[a-z_]{1,30}$/.test(name) || /[\r\n]/.test(v) || v.length > 200) throw new Error('返す値の形');
+  if (file) fs.appendFileSync(file, `${name}=${v}\n`);
+  return `${name}=${v}`;
+}
+
+export const isWriter = (perm) => perm === 'admin' || perm === 'maintain' || perm === 'write';
+
+// 日本時間のきょうの始まり(UTC の ISO の字)
+export function jstDayStart(now = Date.now()) {
+  const j = new Date(now + 9 * 3600 * 1000);
+  return new Date(Date.UTC(j.getUTCFullYear(), j.getUTCMonth(), j.getUTCDate()) - 9 * 3600 * 1000).toISOString();
+}
+
+// 版の名前(日本時間 kobo-ban-YYYYMMDD-HHMM)
+export function banName(now = Date.now()) {
+  const j = new Date(now + 9 * 3600 * 1000);
+  const p = (x) => String(x).padStart(2, '0');
+  return `kobo-ban-${j.getUTCFullYear()}${p(j.getUTCMonth() + 1)}${p(j.getUTCDate())}-${p(j.getUTCHours())}${p(j.getUTCMinutes())}`;
+}
+
+// 申し出(PR)がどの頼みの欄の物か。枝の名前だけで決める(本文や題は人が書けるので読まない)
+//   作るアプリの申し出: claude/issue-<番号>-…(claude-code-action の枝の名前)/ 戻す係の申し出: kobo-revert/… は本文の印(入れるアプリだけが書く)
+export function issueOfPull(pull, cfg) {
+  const m = /^claude\/issue-(\d{1,9})(?:-|$)/.exec(pull.head.ref || '');
+  if (m && pull.user.login === cfg.makeApp) return Number(m[1]);
+  if (/^kobo-revert\/kobo-ban-\d{8}-\d{4}$/.test(pull.head.ref || '') && pull.user.login === cfg.putApp) {
+    const r = /<!-- kobo:revert-issue=(\d{1,9}) -->/.exec(pull.body || '');
+    return r ? Number(r[1]) : null;
+  }
+  return null;
+}
+
+// 申し出の作り手の種類: 'app'(作るアプリ)/ 'revert'(戻す係)/ 'maker'(作り手の一覧の人)/ null(断る)
+export function authorKind(pull, cfg) {
+  const u = pull.user;
+  if (u.type === 'Bot' && cfg.makeApp && u.login === cfg.makeApp) return 'app';
+  if (u.type === 'Bot' && cfg.putApp && u.login === cfg.putApp && /^kobo-revert\//.test(pull.head.ref || '')) return 'revert';
+  if (u.type === 'User' && cfg.makers.includes(u.login)) return 'maker';
+  return null;
+}
+
+// 申し出が「この置き場の main へ・この置き場の枝から」か(fork は断る)
+export const sameRepoToMain = (pull, repo) => pull.base.ref === 'main' && pull.base.repo === repo && pull.head.repo === repo;

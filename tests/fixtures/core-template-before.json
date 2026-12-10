@@ -1,0 +1,137 @@
+{
+ "本物 cafe(絵 0 枚)": {
+  "ok": true,
+  "site": "d4cf49903ba9287b279d98c88199162be6b16102f02f6214b1c7db325945b026",
+  "絵の数": 0,
+  "置いた物": {
+   "site.json": "site.json"
+  },
+  "site_json_sha": "77f9118ef216102e3c66ee7b518c23181cc54fee1f6e2887ddf5f1543e561070"
+ },
+ "本物 event・長い名前": {
+  "ok": true,
+  "site": "cc42240a906738080f7da5e83a34bd3c4b196db520b4dfd2c666fafee530d34b",
+  "絵の数": 0,
+  "置いた物": {
+   "site.json": "site.json"
+  },
+  "site_json_sha": "339d424ad21ac317b582c53f7674cff47ea6c67a9f29bcd29d3dc19cd2acd6f4"
+ },
+ "絵 2 枚": {
+  "ok": true,
+  "site": "531ed8aadd81d721cdfae94075aa26c5c7c07f6e2c51aa9ce9f4e68958b61199",
+  "絵の数": 2,
+  "置いた物": {
+   "site.json": "site.json",
+   "絵/a1.png": "2d8b3f8281ce7cb3734eb7dde08b1a8f9a8c46e97b53e31d64b838bf05528a8d",
+   "絵/a2.jpg": "656de4d5ec2a734fdd7c2b26d1a2042626f327673f9d32b29822a9724448a5ba"
+  },
+  "site_json_sha": "20b3b94d8a7f379e2f224258320a21f5701abd224bd26edebb1e230cf321cd29"
+ },
+ "絵 2 枚・名前の前後の空白": {
+  "ok": true,
+  "site": "d44dfd8c0d052effe22a7ce0926342e9d726fb20fc3f1ecc2ddf43672162e545",
+  "絵の数": 2,
+  "置いた物": {
+   "site.json": "site.json",
+   "絵/a1.png": "2d8b3f8281ce7cb3734eb7dde08b1a8f9a8c46e97b53e31d64b838bf05528a8d",
+   "絵/a2.jpg": "656de4d5ec2a734fdd7c2b26d1a2042626f327673f9d32b29822a9724448a5ba"
+  },
+  "site_json_sha": "c0e5c054ceaece97fa38251860bfaec44aef25755d40c17e54cc58a6e5934cfd"
+ },
+ "空の名前は元の名前": {
+  "ok": true,
+  "site": "c28a9f307bc053486e76a8c27e35435569d667b64d2e412c8326eab8e61092f6",
+  "絵の数": 2,
+  "置いた物": {
+   "site.json": "site.json",
+   "絵/a1.png": "2d8b3f8281ce7cb3734eb7dde08b1a8f9a8c46e97b53e31d64b838bf05528a8d",
+   "絵/a2.jpg": "656de4d5ec2a734fdd7c2b26d1a2042626f327673f9d32b29822a9724448a5ba"
+  },
+  "site_json_sha": "b8264d2e290fc20d4090b1dd2508f2f9d567be0ed074832c85a2b37906f2b91f"
+ },
+ "並びが合わない": {
+  "ok": false,
+  "status": 422,
+  "message": "このテンプレートの絵の並びが合いません",
+  "置いた物": []
+ },
+ "ファイル名が合わない": {
+  "ok": false,
+  "status": 422,
+  "message": "このテンプレートの絵のファイル名が合いません",
+  "置いた物": []
+ },
+ "絵のファイルが無い": {
+  "ok": false,
+  "status": 422,
+  "message": "このテンプレートの絵が足りません",
+  "置いた物": []
+ },
+ "SVG の絵": {
+  "ok": false,
+  "status": 422,
+  "message": "このテンプレートの絵が使えない形です",
+  "置いた物": []
+ },
+ "絵でない中身": {
+  "ok": false,
+  "status": 422,
+  "message": "このテンプレートの絵が使えない形です",
+  "置いた物": []
+ },
+ "こわれた JSON": {
+  "ok": false,
+  "status": 422,
+  "message": "このテンプレートはこわれていて開けません",
+  "置いた物": []
+ },
+ "形が違う(checkSite)": {
+  "ok": false,
+  "status": 422,
+  "message": "このテンプレートはこわれていて開けません",
+  "errors": [
+   {
+    "場所": "形の版",
+    "理由": "新しい版の道具で作られたサイトです"
+   }
+  ],
+  "置いた物": []
+ },
+ "名簿の外の名前": {
+  "ok": false,
+  "status": 404,
+  "message": "そのテンプレートはありません",
+  "置いた物": []
+ },
+ "道の字の名前": {
+  "ok": false,
+  "status": 404,
+  "message": "そのテンプレートはありません",
+  "置いた物": []
+ },
+ "名前が文字でない": {
+  "ok": false,
+  "status": 404,
+  "message": "そのテンプレートはありません",
+  "置いた物": []
+ },
+ "site.json が無い": {
+  "ok": false,
+  "status": 404,
+  "message": "そのテンプレートが見つかりません",
+  "置いた物": []
+ },
+ "11MB の絵": {
+  "ok": false,
+  "status": 413,
+  "message": "絵が大きすぎます(10MB まで)",
+  "置いた物": []
+ },
+ "縦横が大きすぎる絵": {
+  "ok": false,
+  "status": 413,
+  "message": "絵の縦横が大きすぎます(8000 点まで)",
+  "置いた物": []
+ }
+}

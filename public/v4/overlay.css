@@ -1,0 +1,23 @@
+/* v4/overlay.css : 親の層の見た目(設計書 第 4 版 単位 W6)。位置と大きさは JS が入れる。ここは色・線・字だけ。字は 14px 以上 */
+.ov-surface { background: transparent; cursor: inherit; touch-action: none; }
+.ov-hover { box-sizing: border-box; border: 1px solid var(--accent, #1d4ed8); }
+.ov-frame { box-sizing: border-box; border: 2px solid var(--accent, #1d4ed8); }
+.ov-label {
+  padding: 1px 8px; font-size: 14px; line-height: 22px; font-weight: 700; white-space: nowrap;
+  color: #ffffff; background: var(--accent, #1d4ed8); border-radius: 4px;
+}
+.ov-badge {
+  padding: 2px 10px; font-size: 14px; line-height: 22px; white-space: nowrap;
+  color: #ffffff; background: #1a1f2b; border-radius: 6px;
+}
+/* つまみ: 当たりは 12px(JS)・見た目は 8px */
+.ov-h { box-sizing: border-box; background: transparent; }
+.ov-h::after {
+  content: ""; position: absolute; left: 2px; top: 2px; width: 8px; height: 8px; box-sizing: border-box;
+  background: #ffffff; border: 2px solid var(--accent, #1d4ed8); border-radius: 2px;
+}
+.ov-h:hover::after { background: var(--accent, #1d4ed8); }
+.ov-guide-line[data-kind="drop"] { background: var(--accent, #1d4ed8); }
+.ov-guide-line[data-kind="snap"] { background: #d4002a; }
+.ov-guide-box { box-sizing: border-box; border: 2px solid var(--accent, #1d4ed8); background: rgba(29, 78, 216, 0.08); }
+.ov-guide-box[data-kind="snap"] { border-color: #d4002a; background: rgba(212, 0, 42, 0.08); }

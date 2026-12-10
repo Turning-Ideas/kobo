@@ -1,0 +1,19 @@
+/* v4/menu.css : 右クリックの品書き(単位 W14)。字 14px 以上・押す所 44px 以上・字と地の差は 4.5:1 以上 */
+.v4-ctx {
+  position: fixed; left: 0; top: 0; z-index: 70; box-sizing: border-box; min-width: 320px; max-width: calc(100vw - 16px);
+  padding: 4px; overflow-y: auto; display: flex; flex-direction: column; gap: 0;
+  background: var(--panel, #ffffff); color: var(--ink, #1a1f2b); border: 1px solid var(--line, #b9c0cf); border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(26, 31, 43, 0.25); font-size: 14px; line-height: 1.4;
+}
+.v4-ctx-row { display: flex; gap: 2px; }
+.v4-ctx-item {
+  flex: 1 1 0; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 10px;
+  font: inherit; font-size: 14px; color: var(--ink, #1a1f2b); background: transparent; border: 0; border-radius: 6px;
+  text-align: left; cursor: pointer; white-space: nowrap;
+}
+.v4-ctx-item:hover:not(:disabled) { background: #e8eefc; }
+.v4-ctx-item:focus-visible { outline: 2px solid var(--focus, #b45309); outline-offset: -2px; background: #e8eefc; }
+.v4-ctx-item:disabled { color: #5f6778; opacity: 0.55; cursor: default; }
+.v4-ctx-item .ic { flex: none; width: 24px; text-align: center; }
+.v4-ctx-name { flex: none; }
+.v4-ctx-key { margin-left: auto; padding-left: 8px; font-size: 14px; color: var(--muted, #475063); }

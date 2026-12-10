@@ -1,0 +1,116 @@
+# ④ 配る係(設計書_使いながら直すAI 15-1・15-2・15-5 の 1・7・8)
+# 試し: 確かめ(kobo-check)が終わった時。③ の作った物は使わない。main の道具で作り、申し出の段 1 の物だけを字として重ねる。
+#       上げ終わってから passed を書く。落ちたら failed。
+# 本番: main に入った時。main の道具で作って上げる。
+# 申し出の側のプログラムは動かさない(動かすのは main を取り出した物だけ)。
+name: kobo-kubaru
+
+on:
+  workflow_run:
+    workflows: [kobo-check]
+    types: [completed]
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  preview:
+    if: ${{ github.event_name == 'workflow_run' }}
+    runs-on: ubuntu-latest
+    environment: kobo-main
+    timeout-minutes: 15
+    concurrency:
+      group: kobo-kubaru-preview
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - id: token
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ vars.KOBO_IRERU_APP_ID }}
+          private-key: ${{ secrets.KOBO_IRERU_KEY }}
+      - id: before
+        run: node 機械/配る係.mjs 前
+        env:
+          KOBO_TOKEN: ${{ steps.token.outputs.token }}
+      - if: ${{ steps.before.outputs.go == 'true' }}
+        run: node ネット用に作る.mjs --出どころ "$ORIGIN" --版なしで作る --出力先 出力/配る
+        env:
+          ORIGIN: ${{ steps.before.outputs.origin }}
+      - if: ${{ steps.before.outputs.go == 'true' }}
+        id: dir
+        run: node 機械/配る係.mjs 場所
+      - if: ${{ steps.before.outputs.go == 'true' }}
+        run: node ネット用を確かめる.mjs "$OUT_DIR" --本番
+        env:
+          OUT_DIR: ${{ steps.dir.outputs.dir }}
+      - if: ${{ steps.before.outputs.go == 'true' }}
+        run: npx --yes wrangler@4 pages deploy "${OUT_DIR}中身" --project-name "$PAGES" --branch "pr-$KOBO_PR"
+        env:
+          OUT_DIR: ${{ steps.dir.outputs.dir }}
+          PAGES: ${{ vars.KOBO_PAGES_PROJECT }}
+          KOBO_PR: ${{ steps.before.outputs.pr }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      - if: ${{ steps.before.outputs.go == 'true' }}
+        run: node 機械/配る係.mjs 後
+        env:
+          KOBO_TOKEN: ${{ steps.token.outputs.token }}
+          KOBO_PR: ${{ steps.before.outputs.pr }}
+          KOBO_SHA: ${{ steps.before.outputs.sha }}
+          KOBO_BASE: ${{ steps.before.outputs.base }}
+          KOBO_ISSUE: ${{ steps.before.outputs.issue }}
+      - if: ${{ failure() && steps.before.outputs.go == 'true' }}
+        run: node 機械/配る係.mjs 落ちた
+        env:
+          KOBO_TOKEN: ${{ steps.token.outputs.token }}
+          KOBO_PR: ${{ steps.before.outputs.pr }}
+          KOBO_SHA: ${{ steps.before.outputs.sha }}
+          KOBO_BASE: ${{ steps.before.outputs.base }}
+          KOBO_ISSUE: ${{ steps.before.outputs.issue }}
+
+  production:
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    environment: kobo-main
+    timeout-minutes: 15
+    concurrency:
+      group: kobo-kubaru-main
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - id: origin
+        run: node 機械/配る係.mjs 出どころ
+      - run: node ネット用に作る.mjs --出どころ "$ORIGIN" --版なしで作る --出力先 出力/配る
+        env:
+          ORIGIN: ${{ steps.origin.outputs.origin }}
+      - id: dir
+        run: node 機械/配る係.mjs 場所
+      - run: node ネット用を確かめる.mjs "$OUT_DIR" --本番
+        env:
+          OUT_DIR: ${{ steps.dir.outputs.dir }}
+      - run: npx --yes wrangler@4 pages deploy "${OUT_DIR}中身" --project-name "$PAGES" --branch main
+        env:
+          OUT_DIR: ${{ steps.dir.outputs.dir }}
+          PAGES: ${{ vars.KOBO_PAGES_PROJECT }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}

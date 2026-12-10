@@ -1,0 +1,9 @@
+// gh-config.mjs : 大きい直しの置き場の設定(設計書_使いながら直すAI 14 章)
+// 空のあいだは、工房は GitHub に頼まない(紫のカードに「まだ準備中です」と出す)。
+// 入れるのは持ち主の準備(組織・置き場・機械のアプリ)が済んだあと。ここは「変えてはいけない所」(public/net/**)。
+//   REPO: '持ち主/置き場'(例 'kobo-org/kobo-site')
+//   BOTS: 段の行を書いてよい機械の名前(例 'kobo-iru-kakari[bot]')。この名前の行だけ段に使う
+//   TRIAL_HOST: 試しの工房の名前の後ろ(pr-<番号>. の後ろ)
+export const REPO = '';
+export const BOTS = Object.freeze([]);
+export const TRIAL_HOST = 'no-ko-do.pages.dev';

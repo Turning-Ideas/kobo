@@ -1,0 +1,67 @@
+# 入れる係・戻す係(設計書_使いながら直すAI 12-1・15-2・15-5 の 2・8)。AI は使わない。
+# 頼みの欄に印が付いた時に動く: kobo:merge / kobo:close → 入れる係、kobo:revert → 戻す係。
+# だれが印を付けたか・書く権限・見た指紋・確かめ・見張りは、機械のプログラムが GitHub に聞いて見る(この決まりは字を読まない)。
+name: kobo-iru
+
+on:
+  issues:
+    types: [labeled]
+
+permissions: {}
+
+concurrency:
+  group: kobo-iru
+  cancel-in-progress: false
+
+jobs:
+  put:
+    if: ${{ github.event.label.name == 'kobo:merge' || github.event.label.name == 'kobo:close' }}
+    runs-on: ubuntu-latest
+    environment: kobo-main
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - id: token
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ vars.KOBO_IRERU_APP_ID }}
+          private-key: ${{ secrets.KOBO_IRERU_KEY }}
+      - run: node 機械/入れる係.mjs
+        env:
+          KOBO_TOKEN: ${{ steps.token.outputs.token }}
+
+  revert:
+    if: ${{ github.event.label.name == 'kobo:revert' }}
+    runs-on: ubuntu-latest
+    environment: kobo-main
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: git config user.name "kobo-modosu" && git config user.email "kobo-modosu@users.noreply.github.com"
+      - id: token
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ vars.KOBO_IRERU_APP_ID }}
+          private-key: ${{ secrets.KOBO_IRERU_KEY }}
+      - run: node 機械/戻す係.mjs
+        env:
+          KOBO_TOKEN: ${{ steps.token.outputs.token }}

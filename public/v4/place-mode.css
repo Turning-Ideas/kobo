@@ -1,0 +1,8 @@
+/* v4/place-mode.css : 置くモード(F3)。受け面は透明・十字のカーソル。置く形は点線の四角(指が左上) */
+.v4-place-surface { position: absolute; left: 0; top: 0; right: 0; bottom: 0; z-index: 5; background: transparent; cursor: crosshair; }
+.v4-place-shape {
+  position: absolute; width: 120px; height: 44px; box-sizing: border-box; pointer-events: none;
+  border: 2px dashed var(--accent, #1d4ed8); background: rgba(29, 78, 216, 0.1);
+}
+.v4-place-shape[hidden] { display: none; }
+.v4-place-shape[data-ok="false"] { border-color: #b42318; background: rgba(180, 35, 24, 0.12); } /* 置けない所: 赤め */

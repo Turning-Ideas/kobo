@@ -1,0 +1,29 @@
+/* v4/add-panel.css : 左の欄「足す」(単位 W10)。字は 14px 以上・押す所は 44px 以上・字と地の色の差は 4.5:1 以上 */
+.v4-add { display: flex; flex-direction: column; gap: 16px; }
+.v4-add-title { margin: 0 0 8px; font-size: 15px; font-weight: 700; color: var(--ink); }
+.v4-add-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.v4-add-card {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  min-height: 68px; min-width: 44px; padding: 6px 4px; font: inherit; font-size: 14px; line-height: 1.3; color: var(--ink);
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.v4-add-card:hover:not(:disabled) { background: #dce6fb; border-color: var(--accent); }
+.v4-add-card:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
+.v4-add-card:disabled { color: #5d6678; background: #eef0f5; border-style: dashed; cursor: not-allowed; }
+.v4-add-ic { display: inline-flex; align-items: center; justify-content: center; min-height: 24px; }
+.v4-add-name { max-width: 100%; overflow-wrap: anywhere; text-align: center; }
+/* ドラッグ中についてくる札 */
+.v4-add-ghost {
+  position: fixed; left: 0; top: 0; z-index: 60; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
+  font-size: 15px; color: var(--accent-ink); background: var(--accent); border: 2px solid var(--accent); border-radius: 8px; pointer-events: none; opacity: 0.92;
+}
+.v4-add-ghost[data-ok="false"] { background: #5d6678; border-color: #5d6678; }
+.v4-add-ghost[data-free="true"] { border-style: dashed; border-color: var(--accent-ink); }
+.v4-add-card[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); background: #dce6fb; }
+/* 部品の吹き出し(A11): 上に乗せた時とキーで選んだ時だけ出す。押す邪魔をしない */
+.v4-add-tip {
+  position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 40; display: none; width: max-content; max-width: 220px; padding: 6px 10px;
+  font-size: 14px; line-height: 1.4; color: #ffffff; background: #1f2633; border-radius: 6px; pointer-events: none; white-space: normal; text-align: left;
+}
+.v4-add-card:nth-child(2n) .v4-add-tip { left: auto; right: 0; }
+.v4-add-card:hover .v4-add-tip, .v4-add-card:focus-visible .v4-add-tip { display: block; }

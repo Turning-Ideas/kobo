@@ -1,0 +1,90 @@
+/* v4/props.css : 右の欄の共通の見た目(設計書 第 4 版 1-2・1-4。単位 W13)
+   字は 14px 以上・押す所は 44px 以上・字と地の色の差は 4.5:1 以上。色は editor.css の変数を使う(無い時のための値も書く)。
+   props-place.js(位置と大きさ)も、同じ pp- のクラスを使う。 */
+.pp-look, .pp-root { --pp-ink: var(--ink, #1a1f2b); --pp-muted: var(--muted, #475063); --pp-line: var(--line, #b9c0cf); --pp-accent: var(--accent, #1d4ed8);
+  --pp-error: var(--error, #a4001c); --pp-error-bg: var(--error-bg, #fdecee); --pp-focus: var(--focus, #b45309); --pp-warn-bg: var(--warn-bg, #fff7e0);
+  font-size: 14px; line-height: 1.5; color: var(--pp-ink); min-width: 0; }
+.pp-look *, .pp-root * { box-sizing: border-box; }
+.pp-look [hidden], .pp-root [hidden] { display: none !important; }
+.pp-look p, .pp-root p { margin: 0; }
+
+/* 文(空・エラー・ヒント) */
+.pp-empty, .pp-hint { font-size: 14px; color: var(--pp-muted); padding: 6px 2px; }
+.pp-error { font-size: 14px; color: var(--pp-error); padding: 6px 2px; }
+.pp-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+
+/* 組(見出し + 欄の並び) */
+.pp-group { border-top: 1px solid var(--pp-line); }
+.pp-group-title { display: flex; align-items: center; min-height: 44px; padding: 4px 2px; font-size: 14px; font-weight: 700; cursor: pointer; }
+.pp-group-title:focus-visible { outline: 3px solid var(--pp-focus); outline-offset: 2px; }
+.pp-group-body { padding: 0 2px 10px; display: grid; gap: 10px; }
+
+/* 1 つの欄。props-look の欄は「名前+点」の上と、下の入れもの(縦並び)。props-place の欄は 1 行(名前・入れもの・戻す) */
+.pp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.pp-row > .pp-label { flex: 0 0 56px; margin: 0; }
+.pp-row > .pp-num { flex: 1 1 72px; width: auto; min-width: 0; }
+.pp-look .pp-row { display: block; }
+.pp-look .pp-row > .pp-label { flex: none; }
+.pp-row-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: 24px; }
+.pp-label { display: block; font-size: 14px; margin-bottom: 4px; }
+.pp-num, .pp-select, .pp-textarea { display: block; width: 100%; min-height: 44px; padding: 8px 10px; font: inherit; font-size: 14px; color: var(--pp-ink); background: #fff; border: 1px solid var(--pp-line); border-radius: 6px; }
+.pp-textarea { min-height: 88px; resize: vertical; }
+.pp-num:focus-visible, .pp-select:focus-visible, .pp-color:focus-visible, .pp-btn:focus-visible, .pp-dot:focus-visible { outline: 3px solid var(--pp-focus); outline-offset: 2px; }
+.pp-num:disabled, .pp-select:disabled { color: #5d6678; background: #e9ecf2; }
+.pp-pair { display: grid; grid-template-columns: minmax(0, 1fr) 56px; gap: 8px; align-items: center; }
+.pp-color { width: 56px; min-width: 44px; height: 44px; padding: 2px; background: #fff; border: 1px solid var(--pp-line); border-radius: 6px; cursor: pointer; }
+.pp-stack { display: grid; gap: 8px; }
+.pp-edges { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.pp-edge-cell { display: grid; gap: 2px; min-width: 0; }
+.pp-edge-name { font-size: 14px; color: var(--pp-muted); text-align: center; }
+.pp-edge { padding: 8px 4px; text-align: center; }
+
+/* 押す所 */
+.pp-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 8px 12px; font: inherit; font-size: 14px; color: var(--pp-ink); background: #fff; border: 1px solid var(--pp-line); border-radius: 6px; cursor: pointer; text-align: center; }
+.pp-btn:hover:not(:disabled) { background: #e8edf7; }
+.pp-btn:disabled { color: #5d6678; background: #e9ecf2; cursor: not-allowed; }
+.pp-btnrow { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* 幅の差分の点: 当たる所は 44px・見える点は 12px。色だけに頼らず、塗りと輪(塗り=この幅だけ別・輪=下の幅に別の値)でも見せる */
+.pp-dot { position: relative; flex: none; width: 44px; height: 44px; margin: -10px -8px -10px 0; padding: 0; background: transparent; border: 0; cursor: pointer; }
+.pp-dot::before { content: ""; position: absolute; top: 50%; left: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; border: 2px solid var(--pp-accent); background: transparent; }
+.pp-dot[data-state="diff"]::before { background: var(--pp-accent); }
+.pp-diff { border-left: 4px solid var(--pp-accent); padding-left: 8px; }
+.pp-pop { display: grid; gap: 4px; justify-items: start; margin-top: 4px; padding: 6px; background: #eef2fb; border: 1px solid var(--pp-line); border-radius: 6px; }
+.pp-pop .pp-reset, .pp-pop .pp-same { justify-content: flex-start; }
+.pp-ic { display: inline-flex; width: 24px; height: 24px; align-items: center; justify-content: center; }
+
+/* 断る文・目安 */
+.pp-msg { font-size: 14px; color: var(--pp-error); background: var(--pp-error-bg); padding: 4px 8px; border-radius: 4px; margin-top: 4px; }
+.pp-warn { font-size: 14px; color: var(--pp-ink); background: var(--pp-warn-bg); padding: 4px 8px; border-radius: 4px; margin-top: 4px; }
+
+/* props-place.js(右の欄の頭と位置と大きさ)が使う物 */
+.pp-root { padding: 0 2px 8px; }
+.pp-head { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.pp-kind { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; flex: none; }
+.pp-name { flex: 1 1 auto; min-width: 0; font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-close { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0; font: inherit; font-size: 14px; color: var(--pp-ink); background: transparent; border: 0; border-radius: 6px; cursor: pointer; }
+.pp-title { margin: 0; padding: 8px 2px 4px; font-size: 14px; font-weight: 700; }
+.pp-root > .pp-group { display: grid; gap: 8px; padding-bottom: 10px; }
+.pp-unit { flex: 0 0 auto; min-height: 44px; padding: 8px 6px; font: inherit; font-size: 14px; color: var(--pp-ink); background: #fff; border: 1px solid var(--pp-line); border-radius: 6px; }
+.pp-seg { display: inline-flex; border: 1px solid var(--pp-line); border-radius: 6px; overflow: hidden; }
+.pp-seg-btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 44px; min-height: 44px; padding: 4px 10px; font: inherit; font-size: 14px; color: var(--pp-ink); background: #fff; border: 0; cursor: pointer; }
+.pp-seg-btn[aria-pressed="true"] { background: var(--pp-accent); color: #fff; }
+.pp-reset { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 8px; font: inherit; font-size: 14px; color: var(--pp-ink); background: #fff; border: 1px solid var(--pp-line); border-radius: 6px; cursor: pointer; }
+.pp-close:focus-visible, .pp-seg-btn:focus-visible, .pp-reset:focus-visible, .pp-unit:focus-visible { outline: 3px solid var(--pp-focus); outline-offset: 2px; }
+.pp-close:disabled, .pp-seg-btn:disabled, .pp-reset:disabled, .pp-unit:disabled { color: #5d6678; background: #e9ecf2; cursor: not-allowed; }
+.pp-host { display: block; min-width: 0; }
+
+/* 区切り B の直し: 組の見出しの「値が入っている」点・位置の切りかえが欄の右端で切れないように */
+.pp-group-title { gap: 8px; }
+.pp-group-mark { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--pp-accent); }
+.pp-row > .pp-seg { flex: 1 1 0; min-width: 0; }
+.pp-seg .pp-seg-btn { flex: 1 1 0; min-width: 44px; gap: 4px; padding: 4px 6px; white-space: nowrap; }
+.pp-seg .pp-btn-name { min-width: 0; }
+/* 選ぶ欄と短い数の欄は「名前 | 欄」の 1 行にして、「指定なし」が縦にずらっと並ばないようにする(中身の組の字の欄は、長い字が入るので縦のまま) */
+.pp-look [data-group]:not([data-group="content"]) .pp-group-body > .pp-row:has(> .pp-select), .pp-look [data-group]:not([data-group="content"]) .pp-group-body > .pp-row:has(> .pp-num) { display: grid; grid-template-columns: 108px minmax(0, 1fr); align-items: center; gap: 2px 8px; }
+.pp-look [data-group]:not([data-group="content"]) .pp-group-body > .pp-row:has(> .pp-select) > .pp-row-head, .pp-look [data-group]:not([data-group="content"]) .pp-group-body > .pp-row:has(> .pp-num) > .pp-row-head { grid-column: 1; margin: 0; }
+.pp-look [data-group]:not([data-group="content"]) .pp-group-body > .pp-row:has(> .pp-select) > .pp-select, .pp-look [data-group]:not([data-group="content"]) .pp-group-body > .pp-row:has(> .pp-num) > .pp-num { grid-column: 2; }
+.pp-look [data-group]:not([data-group="content"]) .pp-group-body > .pp-row:has(> .pp-select) > .pp-pop, .pp-look [data-group]:not([data-group="content"]) .pp-group-body > .pp-row:has(> .pp-select) > .pp-msg,
+.pp-look [data-group]:not([data-group="content"]) .pp-group-body > .pp-row:has(> .pp-num) > .pp-pop, .pp-look [data-group]:not([data-group="content"]) .pp-group-body > .pp-row:has(> .pp-num) > .pp-msg { grid-column: 1 / -1; }
+.pp-look [data-group]:not([data-group="content"]) .pp-group-body > .pp-row:has(> .pp-select) .pp-label, .pp-look [data-group]:not([data-group="content"]) .pp-group-body > .pp-row:has(> .pp-num) .pp-label { margin: 0; }

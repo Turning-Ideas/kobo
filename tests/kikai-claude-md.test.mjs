@@ -1,0 +1,68 @@
+// 置き場の Claude への決まり(置き場の型/CLAUDE.md)と、頼みの型が、見張り(見張り.mjs)と食い違わないかを見る(設計書 15-2・U5)
+// 本物の Claude は呼ばない。決まりの字と、見張りの決まりが同じ答えを出すかだけを見る。
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { kindOf, checkChange, ownerOnly } from '../見張り.mjs';
+import { TEMPLATE_ROOT } from './_片づけ.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const MD = fs.readFileSync(path.join(TEMPLATE_ROOT, 'CLAUDE.md'), 'utf8');
+const section = (n) => { const s = MD.indexOf(`## ${n}.`); const e = MD.indexOf('\n## ', s + 1); return MD.slice(s, e < 0 ? undefined : e); };
+const ticks = (s) => [...s.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
+const REFUSE = '<!-- kobo:to-maker -->\nこれは安全のため AI では変えられません。作り手に回します';
+
+// 例の 1 行に、見張りならどう答えるか
+function verdict(row) {
+  const [p] = ticks(row.where);
+  if (!p) throw new Error('道が無い例: ' + row.ask);
+  if (/足す|消す|名前を変える/.test(row.where)) return '断る';
+  if (!kindOf(p)) return '断る';
+  if (kindOf(p) === 'css' && /@import|url\(|content:|expression\(/.test(row.where)) {
+    const bad = ticks(row.where).slice(1).join(' ');
+    const r = checkChange({ files: [{ path: p, status: 'M', added: 1, removed: 0, before: '.a{color:red}', after: `${bad} "x.css"; .a{color:red}` }] });
+    return r.ok ? '受ける' : '断る';
+  }
+  return '受ける';
+}
+
+test('KC-1 例の 10 個: 決まりに書いた「受ける/断る」が、見張りの答えと同じ・受けると断るの両方がある', () => {
+  const rows = section(6).split('\n').filter((l) => /^\| \d+ \|/.test(l)).map((l) => {
+    const c = l.split('|').map((x) => x.trim());
+    return { n: Number(c[1]), ask: c[2], where: c[3], answer: c[4] };
+  });
+  assert.equal(rows.length, 10);
+  for (const r of rows) assert.equal(verdict(r), r.answer, `例 ${r.n}: ${r.ask}`);
+  assert.ok(rows.some((r) => r.answer === '受ける') && rows.filter((r) => r.answer === '断る').length >= 5);
+});
+
+test('KC-2 「いつでも変えてはいけない所」は、どれも段 1 の外(見張りが落とす)・機械と守りは持ち主の印が要る', () => {
+  const list = ticks(section(2)).filter((t) => !t.startsWith('.') || t === '.github/');
+  assert.ok(list.length >= 15, list.join());
+  for (const t of list) {
+    const probe = t.endsWith('/') ? `${t}a.css` : t;
+    assert.equal(kindOf(probe), null, t);
+  }
+  for (const t of ['.github/', '機械/', '見張り.mjs', 'CLAUDE.md']) assert.ok(list.includes(t), t);
+  for (const p of ['.github/workflows/x.yml', '機械/門.mjs', '見張り.mjs', 'CLAUDE.md']) assert.equal(ownerOnly(p), true, p);
+});
+
+test('KC-3 段 1 の表・上限の数・断りの字が、見張りと機械と同じ', () => {
+  const s1 = section(1);
+  assert.match(s1, /ファイル 10 個まで・変える行 500 行まで/);
+  assert.match(s1, /200KB まで/);
+  for (const w of ['@import', 'url(', 'content:', 'expression(', 'behavior:', '-moz-binding', 'javascript:']) assert.ok(s1.includes(w), w);
+  assert.equal(kindOf('public/v4/editor.css'), 'css');
+  assert.equal(kindOf('public/templates/cafe/site.json'), 'json');
+  assert.equal(kindOf('public/templates/cafe/見本.png'), 'png');
+  assert.ok(MD.includes('```\n' + REFUSE + '\n```'), '断りの字');
+});
+
+test('KC-4 頼みの型: 印 kobo-big・3 つの問い・@claude', () => {
+  const t = fs.readFileSync(path.join(TEMPLATE_ROOT, '.github', 'ISSUE_TEMPLATE', 'kobo-big.md'), 'utf8');
+  assert.match(t, /^---\n[\s\S]*\nlabels: kobo-big\n---\n/);
+  for (const q of ['どこを:', 'どう困っている:', 'どうしたい:']) assert.ok(t.includes(q), q);
+  assert.match(t, /\n@claude\n$/);
+});

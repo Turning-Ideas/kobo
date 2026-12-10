@@ -1,0 +1,99 @@
+# ① AI が直しを作る(設計書_使いながら直すAI 13・15-2・15-5 の 3・5・6)
+# 頼みの欄の「@claude」で動く。先に門(AI なし・入れるアプリの鍵)が、権限・印・上限・混み具合を見る。
+# 門と Claude は別の job。鍵は Environment で分ける(門と後片づけ = kobo-main / Claude = kobo-claude)。
+# 頼みの欄・書きこみの字は run: に入れない(番号や字は、機械のプログラムが出来事のファイルから読む)。
+name: kobo-claude
+
+on:
+  issue_comment:
+    types: [created]
+  issues:
+    types: [opened]
+
+permissions: {}
+
+jobs:
+  gate:
+    # 人の書きこみで @claude がある時だけ(機械の書きこみでむだに動かない。安全点検 中-2・軽-4)。字は if: の式で見るだけで、run: には入れない
+    if: ${{ !github.event.issue.pull_request && ((github.event_name == 'issue_comment' && github.event.comment.user.type == 'User' && contains(github.event.comment.body, '@claude')) || (github.event_name == 'issues' && github.event.issue.user.type == 'User' && contains(github.event.issue.body, '@claude'))) }}
+    runs-on: ubuntu-latest
+    environment: kobo-main
+    timeout-minutes: 5
+    concurrency:
+      group: kobo-gate
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    outputs:
+      go: ${{ steps.gate.outputs.go }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - id: token
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ vars.KOBO_IRERU_APP_ID }}
+          private-key: ${{ secrets.KOBO_IRERU_KEY }}
+      - id: gate
+        run: node 機械/門.mjs 前
+        env:
+          KOBO_TOKEN: ${{ steps.token.outputs.token }}
+
+  claude:
+    needs: gate
+    if: ${{ needs.gate.outputs.go == 'true' }}
+    runs-on: ubuntu-latest
+    environment: kobo-claude
+    timeout-minutes: 30
+    concurrency:
+      group: kobo-claude
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - id: token
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ vars.KOBO_TSUKURU_APP_ID }}
+          private-key: ${{ secrets.KOBO_TSUKURU_KEY }}
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ steps.token.outputs.token }}
+          claude_args: --model claude-sonnet-5-5 --max-turns 30 --disallowedTools "Bash,WebFetch,WebSearch"
+
+  after:
+    needs: [gate, claude]
+    if: ${{ always() && needs.gate.outputs.go == 'true' }}
+    runs-on: ubuntu-latest
+    environment: kobo-main
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - id: token
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ vars.KOBO_IRERU_APP_ID }}
+          private-key: ${{ secrets.KOBO_IRERU_KEY }}
+      - run: node 機械/門.mjs 後 --結果 "$CLAUDE_RESULT"
+        env:
+          KOBO_TOKEN: ${{ steps.token.outputs.token }}
+          CLAUDE_RESULT: ${{ needs.claude.result }}
