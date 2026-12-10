@@ -44,7 +44,8 @@ test('GM-3 置き場の外へ行けるのは決まった /user だけ・名前�
 });
 
 test('GM-4 置き場の設定は、持ち主の準備までは空(空なら頼まない)', () => {
-  assert.equal(REPO, '');
-  assert.deepEqual([...BOTS], []);
+  // 工房では空。置き場 kobo では、持ち主の準備の手順 8 で入れたちょうどの値だけ(形が合うだけの別の名前は通さない。批判係 2026-12-10)
+  if (REPO === '') assert.deepEqual([...BOTS], []);
+  else { assert.equal(REPO, 'Turning-Ideas/kobo'); assert.deepEqual([...BOTS], ['kobo-ireru[bot]']); }
   assert.equal(TRIAL_HOST, 'no-ko-do.pages.dev');
 });

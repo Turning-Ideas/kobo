@@ -71,7 +71,19 @@ export function listSource(root = ROOT) {
   return [...new Set(out.split('\0').filter(Boolean))].filter((f) => { try { return fs.lstatSync(path.join(root, f)).isFile(); } catch { return false; } }).sort();
 }
 
+// 機械/作り手.json の「持ち主」は、入れる係が持ち主の印を見分けるために要る(持ち主の準備の手順 8)。
+// その値がちょうど GitHub の名前の形の時だけ、その値を外して当てる。ほかの欄・ほかのファイルでは許さない(批判係 2026-12-10)
+function withoutOwner(rel, text) {
+  if (rel !== '機械/作り手.json') return text;
+  try {
+    const j = JSON.parse(text);
+    if (typeof j.持ち主 === 'string' && /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(j.持ち主)) { j.持ち主 = ''; return JSON.stringify(j); }
+  } catch { /* 形が違えばそのまま当てる */ }
+  return text;
+}
+
 export function scanText(rel, text) {
+  text = withoutOwner(rel, text);
   const ok = (l) => ALLOW.some(([f, w]) => f === rel && (w === '*' || l.includes(w)));
   const hits = [];
   for (const [re, l] of WORDS) if (re.test(text) && !ok(l)) hits.push(l);
