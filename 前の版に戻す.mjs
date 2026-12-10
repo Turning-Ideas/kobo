@@ -9,11 +9,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { listBans, revertPlan, revertDo, LIST_NAME } from './版の道具.mjs';
+import { listBans, revertPlan, revertDo, LIST_NAME, findRoot } from './版の道具.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const ROOT = path.resolve(HERE, '..', '..', '..');
-const KOBO = path.relative(ROOT, HERE).split(path.sep).join('/');
+// git の置き場の一番上と工房の道は、決め打ちせずに求める(設計書 改善を集めるAI 第 3 稿の直し)
+let ROOT, KOBO;
+try { ({ root: ROOT, kobo: KOBO } = findRoot(HERE)); } catch (e) { console.log('止めました: ' + e.message); process.exit(1); }
 const args = process.argv.slice(2);
 const ban = args.find((a) => !a.startsWith('--'));
 
@@ -25,7 +26,7 @@ if (!ban) {
 }
 if (!args.includes('--本当に')) {
   const p = revertPlan({ root: ROOT, kobo: KOBO, ban });
-  if (!p.ok) { console.log('その名札の版はありません: ' + ban); process.exit(1); }
+  if (!p.ok) { console.log(p.reason === 'empty' ? '止めました: その版には、戻す物(public/ の中)がありません: ' + ban : 'その名札の版はありません: ' + ban); process.exit(1); }
   console.log(`版 ${ban} に戻すと(まだ何も書いていません):\n  書きかえる ${p.write.length} 個\n  いらないファイル/ へ移す ${p.move.length} 個\n  形の版: 今 ${p.sigCur} / その版 ${p.sigOld}${p.sameSig ? '(同じ)' : '(違う!戻すと、新しい版で保存した作業が開けない事があります)'}`);
   for (const w of p.write.slice(0, 30)) console.log('  書く ' + w.rel);
   for (const m of p.move.slice(0, 30)) console.log('  移す ' + m);
@@ -36,6 +37,7 @@ const r = revertDo({ root: ROOT, kobo: KOBO, ban, allowSig: args.includes('--形
 if (!r.ok) {
   if (r.reason === 'dirty') console.log('止めました: 工房に commit していない変更があります。先に commit してください。\n' + r.files.slice(0, 20).map((f) => '  ' + f).join('\n'));
   else if (r.reason === 'sig') console.log(`止めました: 保存の形の版が違います(今 ${r.sigCur} / その版 ${r.sigOld})。戻すと、新しい版で保存した作業が開けない事があります。持ち主に聞いてください。`);
+  else if (r.reason === 'empty') console.log('止めました: その版には、戻す物(public/ の中)がありません: ' + ban);
   else console.log('止めました: その名札の版はありません: ' + ban);
   process.exit(1);
 }

@@ -5,11 +5,12 @@
 //   - 名札を GitHub に上げるのは、ふだんの流れ(git push origin <名札>)
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { leaveBan } from './版の道具.mjs';
+import { leaveBan, findRoot } from './版の道具.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const ROOT = path.resolve(HERE, '..', '..', '..');
-const KOBO = path.relative(ROOT, HERE).split(path.sep).join('/');
+// git の置き場の一番上と工房の道は、決め打ちせずに求める(設計書 改善を集めるAI 第 3 稿の直し)
+let ROOT, KOBO;
+try { ({ root: ROOT, kobo: KOBO } = findRoot(HERE)); } catch (e) { console.log('止めました: ' + e.message); process.exit(1); }
 
 const i = process.argv.indexOf('--何を');
 const what = i >= 0 ? process.argv[i + 1] : '';
