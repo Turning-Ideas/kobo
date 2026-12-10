@@ -77,7 +77,13 @@ function withoutOwner(rel, text) {
   if (rel !== '機械/作り手.json') return text;
   try {
     const j = JSON.parse(text);
-    if (typeof j.持ち主 === 'string' && /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(j.持ち主)) { j.持ち主 = ''; return JSON.stringify(j); }
+    if (typeof j.持ち主 === 'string' && /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(j.持ち主)) {
+      // 作り手の欄は、持ち主とちょうど同じ名前だけ許す(決定事項 2026-12-11 / 3。ほかの名前は止めたまま)
+      const owner = j.持ち主;
+      if (Array.isArray(j.作り手)) j.作り手 = j.作り手.filter((x) => x !== owner);
+      j.持ち主 = '';
+      return JSON.stringify(j);
+    }
   } catch { /* 形が違えばそのまま当てる */ }
   return text;
 }

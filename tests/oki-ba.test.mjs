@@ -166,7 +166,9 @@ test('OK-13 アカウント名は、機械/作り手.json の「持ち主」の�
   const ok = JSON.stringify({ 説明: 'x', 持ち主: who, 作り手: [] });
   assert.ok(!scanText('機械/作り手.json', ok).includes('アカウント名'));
   assert.ok(scanText('機械/作り手.json', JSON.stringify({ 説明: who, 持ち主: '', 作り手: [] })).includes('アカウント名'), '説明の欄は止める');
-  assert.ok(scanText('機械/作り手.json', JSON.stringify({ 説明: 'x', 持ち主: who, 作り手: [who] })).includes('アカウント名'), '作り手の欄は止める');
-  assert.ok(scanText('機械/設定.json', ok).includes('アカウント名'), 'ほかのファイルは止める');
+  // 作り手の欄: 持ち主とちょうど同じ名前だけ許す(決定事項 2026-12-11 / 3)。ほかの名前・持ち主が空の時は止める
+  assert.ok(!scanText('機械/作り手.json', JSON.stringify({ 説明: 'x', 持ち主: who, 作り手: [who] })).includes('アカウント名'), '持ち主と同じ作り手は許す');
+  assert.ok(scanText('機械/作り手.json', JSON.stringify({ 説明: 'x', 持ち主: who, 作り手: [who, who + '-2'] })).includes('アカウント名'), 'ほかの名前の作り手は止める');
+  assert.ok(scanText('機械/作り手.json', JSON.stringify({ 説明: 'x', 持ち主: '', 作り手: [who] })).includes('アカウント名'), '持ち主が空なら作り手の名前は止める');  assert.ok(scanText('機械/設定.json', ok).includes('アカウント名'), 'ほかのファイルは止める');
   assert.ok(scanText('機械/作り手.json', '{ 持ち主: ' + who).includes('アカウント名'), '形の違う JSON は止める');
 });
