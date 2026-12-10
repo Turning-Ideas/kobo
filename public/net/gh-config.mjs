@@ -4,6 +4,6 @@
 //   REPO: '持ち主/置き場'(例 'kobo-org/kobo-site')
 //   BOTS: 段の行を書いてよい機械の名前(例 'kobo-iru-kakari[bot]')。この名前の行だけ段に使う
 //   TRIAL_HOST: 試しの工房の名前の後ろ(pr-<番号>. の後ろ)
-export const REPO = '';
-export const BOTS = Object.freeze([]);
+export const REPO = 'Turning-Ideas/kobo';
+export const BOTS = Object.freeze(['kobo-ireru[bot]']);
 export const TRIAL_HOST = 'no-ko-do.pages.dev';

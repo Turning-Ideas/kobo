@@ -90,8 +90,7 @@ test('K-2 日と版の名前は日本時間', () => {
 });
 
 test('K-3 機械/設定.json が空のあいだは、どの係も何もしない(準備中)', async () => {
-  const cfg = loadConfig();
-  assert.equal(cfg.makeApp, ''); assert.equal(cfg.putApp, '');
+  const cfg = { ...loadConfig(), makeApp: '', putApp: '' }; // 置き場では設定.json に名前が入るので、空の設定をここで作る(批判係 2026-12-10)
   const g = fakeGh();
   assert.equal((await gateBefore({ event: {}, gh: g, cfg })).why, 'notReady');
   assert.equal((await runPut({ event: {}, gh: g, cfg })).did, 'notReady');

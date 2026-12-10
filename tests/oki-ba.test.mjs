@@ -7,7 +7,8 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { safeCleanTmp } from './_片づけ.mjs';
-import { mapPath, plan, copyOut, scanText, MARKER } from '../置き場へ移す.mjs';
+import { mapPath, plan, copyOut, scanText, MARKER, isSkipped } from '../置き場へ移す.mjs';
+import { W } from '../外に出さない言葉.mjs';
 import { backPath, compare, bringBack } from '../工房を取り込む.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -143,4 +144,29 @@ test('OK-9 取り込み: 書く先の道がファイル・フォルダの食い�
   fs.writeFileSync(path.join(kobo, 'public', 'v4', 'a.css.d'), 'ファイル\n'); // 工房ではファイル・置き場ではフォルダ
   assert.throws(() => bringBack(out, kobo), /途中がファイル/);
   assert.ok(!fs.existsSync(path.join(kobo, 'aaa.txt')), '止まる前に書いていない');
+});
+
+// ミスの記録 A-23: 置き場に写さない物を読む試験が写ると、置き場の確かめ tests がずっと落ちて、どの申し出も入らない
+test('OK-12 写す試験が、写さない物(持ち主の道具など)を読むなら、置き場の中では飛ばす印(置き場.json)を見ている', () => {
+  const heads = ['持ち主の道具/'];
+  for (const f of plan().files.map((x) => x.to).filter((t) => /^tests\/.*\.mjs$/.test(t))) {
+    const text = fs.readFileSync(path.join(ROOT, f), 'utf8');
+    for (const h of heads) {
+      const name = h.replace(/\/$/, '');
+      if (!text.includes("'" + name + "'") && !text.includes(h)) continue;
+      if (f === 'tests/oki-ba.test.mjs') continue;
+      assert.ok(isSkipped(h + 'x'), h + ' は写さない物のはず');
+      assert.match(text, /置き場\.json/, f + ' は ' + h + ' を読むのに、置き場の中で飛ばす印を見ていない');
+    }
+  }
+});
+
+test('OK-13 アカウント名は、機械/作り手.json の「持ち主」のちょうどの値だけ許す(ほかの欄・ほかのファイルは止める)', () => {
+  const who = W.account;
+  const ok = JSON.stringify({ 説明: 'x', 持ち主: who, 作り手: [] });
+  assert.ok(!scanText('機械/作り手.json', ok).includes('アカウント名'));
+  assert.ok(scanText('機械/作り手.json', JSON.stringify({ 説明: who, 持ち主: '', 作り手: [] })).includes('アカウント名'), '説明の欄は止める');
+  assert.ok(scanText('機械/作り手.json', JSON.stringify({ 説明: 'x', 持ち主: who, 作り手: [who] })).includes('アカウント名'), '作り手の欄は止める');
+  assert.ok(scanText('機械/設定.json', ok).includes('アカウント名'), 'ほかのファイルは止める');
+  assert.ok(scanText('機械/作り手.json', '{ 持ち主: ' + who).includes('アカウント名'), '形の違う JSON は止める');
 });
