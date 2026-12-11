@@ -177,6 +177,11 @@ export function mountNetPanel({ kuchi, studio = null, doc, win, startup = null, 
     const line = make('p', 'np-result-line');
     line.appendChild(make('span', 'np-result-text', NOTICES.npSavedDone));
     line.appendChild(make('span', 'np-result-name', dl.名前));
+    const now = new Date();
+    const two = (n) => String(n).padStart(2, '0');
+    const when = make('span', 'np-result-time', `${two(now.getHours())}:${two(now.getMinutes())} に保存しました`);
+    when.setAttribute('data-np', 'saved-at');
+    line.appendChild(when);
     result.appendChild(line);
     result.appendChild(button('np-btn np-btn-sub', NOTICES.npSaveTrouble, async () => {
       let r;
