@@ -60,6 +60,15 @@ test('TB-5 持ち主の準備: 大きい直しの回数の上限は、機械の�
   const t = readFileSync(ownerPath, 'utf8');
   const limits = JSON.parse(readFileSync(join(top, '機械', '設定.json'), 'utf8'))['上限'];
   assert.ok(t.includes(`1 つの頼みで ${limits['頼み1つ']} 回まで`), '1 つの頼みの回数');
-  assert.ok(t.includes(`1 日では、全体で ${limits['1日の全体']} 回までです`), '1 日の全体の回数');
-  assert.doesNotMatch(t, /1 日の回数の上限はありません/);
+  // 1 回のお金は 作る.mjs の MAX_BUDGET_USD と同じ・「仮」と書かない(費用点検 2026-12-11 の 4・5)
+  const usd = Number(/MAX_BUDGET_USD = (\d+(?:\.\d+)?)/.exec(readFileSync(join(top, '機械', '作る係', '作る.mjs'), 'utf8'))[1]);
+  assert.ok(t.includes(`1 回で使ったお金が ${usd} ドルを超えると止まります`), '1 回のお金');
+  assert.doesNotMatch(t, /ドルは仮/);
+  if (limits['1日の全体'] === null) {
+    assert.match(t, /1 日の回数の上限はありません/, '設定が null の時は「上限なし」と書く(決定事項 2026-12-11 / 30)');
+    assert.doesNotMatch(t, /1 日では、全体で \d+ 回まで/);
+  } else {
+    assert.ok(t.includes(`1 日では、全体で ${limits['1日の全体']} 回までです`), '1 日の全体の回数');
+    assert.doesNotMatch(t, /1 日の回数の上限はありません/);
+  }
 });
