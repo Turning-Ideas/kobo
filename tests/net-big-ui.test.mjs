@@ -1,7 +1,7 @@
 // 大きい直しの画面(public/net/ai-big-ui.js)の、通信しない部品の試験。安全点検(2026-12-10)の 中-1・軽-3・軽-4 を直した事を確かめる
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanPublic, requestText, trialUrl, viewOf, ghWord, verLabel, mountBig, POLL_MS } from '../public/net/ai-big-ui.js';
+import { cleanPublic, requestText, trialUrl, viewOf, ghWord, verLabel, mountBig, POLL_MS, REQ_STORE_NAME } from '../public/net/ai-big-ui.js';
 import { listRequests, sayAgain } from '../public/net/gh-call.mjs';
 import { saveGhKey } from '../public/net/gh-key.mjs';
 import { NAMES, NOTICES } from '../public/v4/words.mjs';
@@ -298,4 +298,140 @@ test('UI-12 戻す見張りは、歴史の紙を閉じた時・画面を閉じ�
   assert.equal(env.timers.size, 1);
   ui.destroy();
   assert.equal(env.timers.size, 0);
+});
+
+// 頼みのカードを出し、頼むまで進める(本物の試し 2026-12-11 の見つけた事 3 つの試験に使う)
+async function startBigRun(env, api) {
+  const ui = mountBig({ ...env, repo: 'kobo-org/kobo-site', gh: api });
+  ui.show(true); // 画面を開いた形(見張りの時計が動く)
+  const box = ui.card({ title: '本文の字', idea: '本文の字を 18 に' }, 'look');
+  await env.byAi(box, 'big-ask')[0].click();
+  const bodySheet = ui.sheets.find((s) => s.getAttribute('data-ai') === 'big-body');
+  await env.byAi(bodySheet, 'big-body-send')[0].click();
+  const confirmSheet = ui.sheets.find((s) => s.getAttribute('data-ai') === 'big-confirm');
+  const run = env.byAi(env.log, 'big-run').pop();
+  return { ui, box, run, confirmSheet, one: (name) => env.byAi(run, name)[0] };
+}
+const SHA = 'a'.repeat(40);
+
+test('UI-13 「やめる」の確かめは「全員に効きます」を出さない。入れる・戻すの確かめは出す(本物の試し 2026-12-11)', async () => {
+  const env = makeFakeEnv();
+  const api = { parseRepo: () => ({ owner: 'kobo-org', repo: 'kobo-site' }), createRequest: async () => ({ ok: true, issue: 50 }), readComments: async () => ({ ok: true, comments: [{ state: 'passed', pr: 51, sha: SHA }] }), readState: (c) => c[0] || null, askClose: async () => ({ ok: true }), askMerge: async () => ({ ok: true }) };
+  const { confirmSheet, one } = await startBigRun(env, api);
+  const sub = env.byAi(confirmSheet, 'big-confirm-sub')[0];
+  one('big-stop').click();
+  assert.equal(sub.textContent, NOTICES.bigStopWho);
+  assert.doesNotMatch(sub.textContent, /全員に効きます/);
+  env.byAi(confirmSheet, 'big-confirm-no')[0].click();
+  one('big-trial').click();
+  one('big-merge').click();
+  assert.equal(sub.textContent, NOTICES.bigWho, '入れる時は全員に効く事を出す');
+});
+
+test('UI-14 やめる頼みを出したら、閉じたと分かる前でも新しい頼みを出せる・やめた頼みは開き直しで戻らない(本物の試し 2026-12-11)', async () => {
+  const env = makeFakeEnv();
+  let made = 60;
+  const api = { parseRepo: () => ({ owner: 'kobo-org', repo: 'kobo-site' }), createRequest: async () => ({ ok: true, issue: made++ }), readComments: async () => ({ ok: true, comments: [{ state: 'working' }] }), readState: (c) => c[0] || null, askClose: async () => ({ ok: true }) };
+  const { ui, confirmSheet, one } = await startBigRun(env, api);
+  // やめる前は、新しいカードの「頼む」は前の頼みへ案内する
+  const box2 = ui.card({ title: '別の頼み', idea: '別' }, 'look');
+  await env.byAi(box2, 'big-ask')[0].click();
+  assert.equal(env.findAll(box2, (e) => e.className === 'ai-card-state')[0].textContent, NOTICES.bigResume);
+  one('big-stop').click();
+  await env.byAi(confirmSheet, 'big-confirm-yes')[0].click();
+  assert.equal(env.store.getItem(REQ_STORE_NAME), 'null', 'やめた頼みの番号を残さない');
+  assert.equal(one('big-stop').hidden, true, 'やめたあとは、やめるを出さない');
+  // やめたあとは、閉じたと分かる前でも新しい頼みを出せる
+  const box3 = ui.card({ title: '新しい頼み', idea: '新' }, 'look');
+  await env.byAi(box3, 'big-ask')[0].click();
+  const bodySheet = ui.sheets.find((s) => s.getAttribute('data-ai') === 'big-body');
+  assert.equal(bodySheet.hidden, false, '本文の確かめが出る');
+  assert.notEqual(env.findAll(box3, (e) => e.className === 'ai-card-state')[0].textContent, NOTICES.bigResume);
+});
+
+test('UI-15 入れる頼みを出したら、見張りが同じ段を読んでも「全員に入れる」は押せないまま。言葉は 1 分ほどかかる事を言う(本物の試し 2026-12-11)', async () => {
+  const env = makeFakeEnv();
+  let merges = 0;
+  let st = { state: 'passed', pr: 71, sha: SHA };
+  const api = { parseRepo: () => ({ owner: 'kobo-org', repo: 'kobo-site' }), createRequest: async () => ({ ok: true, issue: 70 }), readComments: async () => ({ ok: true, comments: [st] }), readState: (c) => c[0] || null, askMerge: async () => { merges++; return { ok: true }; } };
+  const { confirmSheet, one } = await startBigRun(env, api);
+  one('big-trial').click();
+  one('big-merge').click();
+  await env.byAi(confirmSheet, 'big-confirm-yes')[0].click();
+  assert.equal(merges, 1);
+  assert.equal(one('big-merge').disabled, true);
+  assert.equal(one('big-status').textContent, NOTICES.bigMergeAsked);
+  assert.match(NOTICES.bigMergeAsked, /1 分ほど/);
+  await env.tickAll();
+  await env.tickAll();
+  assert.equal(one('big-merge').disabled, true, '見張りの書き直しで押せる形に戻らない');
+  await one('big-merge').click();
+  assert.equal(merges, 1, '二度目の入れる頼みは出ない');
+  // 入れられなかった(同じ版のまま failed → 確かめ直して passed)時は、もう一度押せる
+  st = { state: 'failed', pr: 71, sha: SHA };
+  await env.tickAll();
+  st = { state: 'passed', pr: 71, sha: SHA };
+  await env.tickAll();
+  assert.equal(one('big-merge').disabled, false, '同じ版で passed に戻ったら、もう一度入れられる');
+  // 入れる頼み → 言い直す → 見張りがすぐ新しい passed を読む → 開けば押せる(コード点検 2026-12-11 中)
+  await env.byAi(confirmSheet, 'big-confirm-no')[0].click();
+  one('big-trial').click();
+  one('big-merge').click();
+  await env.byAi(confirmSheet, 'big-confirm-yes')[0].click();
+  assert.equal(merges, 2);
+  assert.equal(one('big-merge').disabled, true);
+  api.sayAgain = async () => ({ ok: true });
+  one('big-again').click();
+  one('big-again-input').value = '字をもう少し小さく';
+  await one('big-again-send').click();
+  st = { state: 'passed', pr: 71, sha: 'c'.repeat(40) };
+  await env.tickAll();
+  one('big-trial').click();
+  assert.equal(one('big-merge').disabled, false, '言い直したあとの新しい版は入れられる');
+  // 段が変わって(言い直しで新しい版)passed に戻ったら、開き直してから押せる
+  st = { state: 'checking', pr: 72, sha: 'b'.repeat(40) };
+  await env.tickAll();
+  st = { state: 'passed', pr: 72, sha: 'b'.repeat(40) };
+  await env.tickAll();
+  one('big-trial').click();
+  assert.equal(one('big-merge').disabled, false);
+});
+
+test('UI-16 試しができた(passed)時にやめたら、試し・入れる・言い直す・やめるを全部隠す・待つ間に替わった頼みに前の返事を書かない(コード点検 2026-12-11)', async () => {
+  const env = makeFakeEnv();
+  let made = 90;
+  const pend = [];
+  const api = { parseRepo: () => ({ owner: 'kobo-org', repo: 'kobo-site' }), createRequest: async () => ({ ok: true, issue: made++ }), readComments: async () => ({ ok: true, comments: [{ state: 'passed', pr: 95, sha: SHA }] }), readState: (c) => c[0] || null, askClose: async () => ({ ok: true }) };
+  const { ui, confirmSheet, one } = await startBigRun(env, api);
+  assert.equal(one('big-trial').hidden, false);
+  one('big-stop').click();
+  await env.byAi(confirmSheet, 'big-confirm-yes')[0].click();
+  for (const n of ['big-trial', 'big-merge', 'big-again', 'big-stop']) assert.equal(one(n).hidden, true, n);
+  // やめるに失敗した時は、何も隠さない(もう一度押せる)
+  const env2 = makeFakeEnv();
+  const r2 = await startBigRun(env2, { ...api, askClose: async () => ({ ok: false, kind: 'net' }) });
+  r2.one('big-stop').click();
+  await env2.byAi(r2.confirmSheet, 'big-confirm-yes')[0].click();
+  assert.equal(r2.one('big-stop').hidden, false);
+  assert.equal(r2.one('big-trial').hidden, false);
+  // 待つ間に頼みが替わったら、前の頼みの返事は新しいカードに書かない
+  const env3 = makeFakeEnv();
+  let slow = null;
+  const api3 = { ...api, readComments: ({ issue }) => issue === 90 && slow ? new Promise((res) => { pend.push(() => res({ ok: true, comments: [{ state: 'failed', note: '前の頼み' }] })); }) : Promise.resolve({ ok: true, comments: [{ state: 'working' }] }) };
+  made = 90;
+  const r3 = await startBigRun(env3, api3);
+  slow = true;
+  const p = env3.tickAll();
+  const box = r3.ui.card({ title: '次', idea: '次' }, 'look');
+  slow = false;
+  await env3.byAi(box, 'big-ask')[0].click(); // 前の頼みは working のまま(やめていない)なので案内だけ
+  r3.one('big-stop').click();
+  await env3.byAi(r3.confirmSheet, 'big-confirm-yes')[0].click();
+  await env3.byAi(box, 'big-ask')[0].click();
+  await env3.byAi(r3.ui.sheets.find((s) => s.getAttribute('data-ai') === 'big-body'), 'big-body-send')[0].click();
+  const newRun = env3.byAi(env3.log, 'big-run').pop();
+  for (const f of pend) f();
+  await p;
+  assert.notEqual(env3.byAi(newRun, 'big-status')[0].textContent, '前の頼み');
+  assert.equal(env3.byAi(newRun, 'big-note')[0].hidden, true, '前の頼みの failed の字を新しいカードに出さない');
 });

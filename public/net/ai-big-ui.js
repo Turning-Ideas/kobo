@@ -134,10 +134,14 @@ export function mountBig({ doc, make, button, store, win, log, fetchFn, repo = c
   const confirmYes = button('ai-btn ai-btn-main', NAMES.aiApply, () => { const f = onYes; onYes = null; confirmSheet.hidden = true; if (f) return f(); });
   confirmYes.setAttribute('data-ai', 'big-confirm-yes');
   confirmActs.append(confirmNo, confirmYes);
-  confirmSheet.append(confirmText, make('p', 'ai-key-line', NOTICES.bigWho), confirmActs);
+  const confirmSub = make('p', 'ai-key-line', NOTICES.bigWho);
+  confirmSub.setAttribute('data-ai', 'big-confirm-sub');
+  confirmSheet.append(confirmText, confirmSub, confirmActs);
   let onYes = null;
-  function ask(text, yesName, f) {
+  // sub: 確かめの下の行(入れる・戻す=全員に効く事。やめる=何も入らない事)
+  function ask(text, yesName, f, sub = NOTICES.bigWho) {
     confirmText.textContent = text;
+    confirmSub.textContent = sub;
     confirmYes.textContent = yesName;
     onYes = f;
     confirmSheet.hidden = false;
@@ -215,7 +219,7 @@ export function mountBig({ doc, make, button, store, win, log, fetchFn, repo = c
     state.setAttribute('aria-live', 'polite');
     const askB = button('ai-btn ai-btn-big', NAMES.bigAsk, () => {
       if (!ready) { state.textContent = NOTICES.bigNotReady; return; }
-      if (run && !run.done) { state.textContent = NOTICES.bigResume; run.box.scrollIntoView({ block: 'nearest' }); return; }
+      if (run && !run.done && !run.stopAsked) { state.textContent = NOTICES.bigResume; run.box.scrollIntoView({ block: 'nearest' }); return; }
       const go = () => { pending = { ...req, card: box, state }; bodyText.textContent = `${req.title}\n\n${req.body}`; bodyMsg.hidden = true; bodySheet.hidden = false; bodySend.focus(); };
       if (!loadGhKey(store)) needKey(go); else go();
     });
@@ -267,7 +271,7 @@ export function mountBig({ doc, make, button, store, win, log, fetchFn, repo = c
     mergeB.setAttribute('data-ai', 'big-merge');
     const againB = button('ai-btn', NAMES.bigSayAgain, () => { againBox.hidden = !againBox.hidden; if (!againBox.hidden) againIn.focus(); });
     againB.setAttribute('data-ai', 'big-again');
-    const stopB = button('ai-btn', NAMES.bigStop, () => ask(NOTICES.bigStopQ, NAMES.bigStop, () => stop()));
+    const stopB = button('ai-btn', NAMES.bigStop, () => ask(NOTICES.bigStopQ, NAMES.bigStop, () => stop(), NOTICES.bigStopWho));
     stopB.setAttribute('data-ai', 'big-stop');
     acts.append(trialB, mergeB, againB, stopB);
     const againBox = make('div', 'ai-form ai-big-again');
@@ -301,9 +305,11 @@ export function mountBig({ doc, make, button, store, win, log, fetchFn, repo = c
     const st = run.st ? run.st.state : null;
     run.trialB.hidden = st !== 'passed';
     run.mergeB.hidden = st !== 'passed';
-    run.mergeB.disabled = !run.seenSha;
+    run.mergeB.disabled = !run.seenSha || !!run.mergeAsked;
     run.againB.hidden = !(st === 'failed' || st === 'passed' || st === 'timeout' || st === 'busy');
     run.stopB.hidden = !!v.done;
+    // やめる頼みを出したら、試し・入れる・言い直す・やめるは出さない(閉じるのを待つだけ)
+    if (run.stopAsked) { run.trialB.hidden = true; run.mergeB.hidden = true; run.againB.hidden = true; run.stopB.hidden = true; }
     if (run.againB.hidden) run.againBox.hidden = true;
     run.done = !!v.done;
     // 段が変わった時だけ、カードの下端(押す所)が窓の中に見えるまで送る。読んでいる途中では動かさない(画面点検 2026-12-10)
@@ -316,14 +322,16 @@ export function mountBig({ doc, make, button, store, win, log, fetchFn, repo = c
 
   async function poll() {
     if (!run || run.done) return;
+    const mine = run;
     const r = await call(gh.readComments, { issue: run.issue });
-    if (!run) return;
+    if (run !== mine) return; // 待つ間に頼みが替わったら、前の頼みの返事は捨てる(コード点検 2026-12-11 低)
     if (!r.ok) { run.msg = ghWord(r.kind); render(); if (KEY_TROUBLE.includes(r.kind)) stopPoll(); return; }
     const st = gh.readState(r.comments, bots);
     const changed = !run.st || !st || run.st.state !== st.state || run.st.sha !== st.sha;
     run.st = st;
     if (changed) run.msg = '';
-    if (st && run.seenSha && st.sha !== run.seenSha && st.state === 'passed') { run.seenSha = null; run.msg = NOTICES.bigReopen; }
+    if (st && run.seenSha && st.sha !== run.seenSha && st.state === 'passed') { run.seenSha = null; run.mergeAsked = false; run.msg = NOTICES.bigReopen; }
+    if (changed && st && st.state !== 'passed') run.mergeAsked = false;
     render();
     if (run.done) { stopPoll(); writeReq(store, null); }
   }
@@ -347,15 +355,15 @@ export function mountBig({ doc, make, button, store, win, log, fetchFn, repo = c
       const sha = run.seenSha;
       const r = await call(gh.askMerge, { issue: run.issue, seenSha: sha });
       run.msg = r.ok ? NOTICES.bigMergeAsked : ghWord(r.kind);
-      if (r.ok) run.mergeB.disabled = true;
+      run.mergeAsked = !!r.ok;
       render();
-      if (r.ok) run.mergeB.disabled = true;
     });
   }
   async function stop() {
     if (!run) return;
     const r = await call(gh.askClose, { issue: run.issue });
     run.msg = r.ok ? NOTICES.bigStopAsked : ghWord(r.kind);
+    if (r.ok) { run.stopAsked = true; writeReq(store, null); } // 開き直しで、やめた頼みを戻さない
     render();
   }
   async function sayAgain() {
@@ -370,6 +378,7 @@ export function mountBig({ doc, make, button, store, win, log, fetchFn, repo = c
     run.againIn.value = '';
     run.againBox.hidden = true;
     run.seenSha = null;
+    run.mergeAsked = false; // 言い直したら、新しい版を開いて入れられる(コード点検 2026-12-11 中)
     run.st = { state: 'working', pr: null, sha: null, ver: null, note: '' };
     run.msg = NOTICES.bigSaidAgain;
     render();
