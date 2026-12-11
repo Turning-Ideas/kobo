@@ -359,7 +359,7 @@ test('同じ入力なら同じ出力・入れた木を書きかえない', () =>
 test('R1: 見出しの既定は、物ごとのクラスより強くない(字の大きさが出る)', () => {
   const site = withRoot([T('e2', '大きい見出し', 'h1', { 見た目: { pc: { 字の大きさ: 44 } } })]);
   ok(site);
-  const css = renderCss(site);
+  const css = withHajime(HAJIME_DEFAULTS, () => renderCss(site));
   // 既定の決まりに、要素の名前とクラスを足した強い形(h1.txt など)が無い
   assert.equal(count(css, /(^|[},])h[123]\.txt\{/g), 0);
   assert.equal(count(css, /:where\(h1\)\.txt\{font-size:32px/g), 1);
@@ -404,7 +404,8 @@ function sampleF() { // 「強さ」だけの動き(区切り C のコード点�
 }
 
 test('W2-0 版 1 のサイトの書き出しは 1 バイトも変わらない(見本 6 つの全ファイルの指紋。作り直し前の版 3652c06 と同じ)', () => {
-  const got = [sampleA(), sampleB(), sampleC(), sampleD(), sampleE(), sampleF()].map((s) => sha(renderSite(s).files));
+  // 指紋は、決まった元の値で取る(初めの見た目 hajime.mjs は AI の大きい直しで変わる。ミスの記録 B-9)
+  const got = withHajime(HAJIME_DEFAULTS, () => [sampleA(), sampleB(), sampleC(), sampleD(), sampleE(), sampleF()].map((s) => sha(renderSite(s).files)));
   assert.deepEqual(got, ['56ebfd3a407e229f6ca4a8f27cc35448852820f8af6d1d707f3a6d502ac0f13c', 'ccace60754b6e9bad6a23ef10852a58a70fb04a54a40721668b8a62d5b7d8fa2', '338ba8551a936500009108e9a8c12d8a83857d11613821f136f1e7c3a07f59c4', 'cb974c288d3588b60dd3e500aadf739cfc9c82aaf4dcab5d48333f39a72241e1', '94f56cd37f1adb4338bcfa8c6510d09d01e74ff2b09167d125aefa89721301a5', '4626b74c4fa955822365b397212b3eca0dbe1f7a468470953c95400c46bc71f2']);
 });
 
@@ -540,7 +541,8 @@ test('W2-4b(中 4) qa の問い・答えに 10 種の悪い字を入れても、
 });
 
 // ---------- 初めの見た目 hajime.mjs(設計書_使いながら直すAI 17 章 17-7 の表) ----------
-import { withHajime, HAJIME_DEFAULTS } from '../public/shared/render.mjs';
+import { withHajime, hajimeValues, HAJIME_DEFAULTS } from '../public/shared/render.mjs';
+import HAJIME from '../public/shared/hajime.mjs';
 
 // 項目 -> 変わってよい CSS の行(行の頭)と、そこに出る字。本文の字の大きさは body と .txt の 2 行・ボタンの物は .btn の 1 行
 const H_MAP = [
@@ -566,8 +568,8 @@ test('R17-1 項目を 1 つ変えると、表の行だけが変わる(ほかの�
   assert.deepEqual(H_MAP.map((r) => r[0]), Object.keys(HAJIME_DEFAULTS));
   const site = H_SITE();
   ok(site);
-  const base = renderCss(site).split('\n');
-  assert.deepEqual(withHajime(HAJIME_DEFAULTS, () => renderCss(site)).split('\n'), base, '今の値なら同じ');
+  const now = renderCss(site);
+  const base = withHajime(HAJIME_DEFAULTS, () => renderCss(site)).split('\n');
   for (const [k, v, heads, decl] of H_MAP) {
     const after = withHajime({ ...HAJIME_DEFAULTS, [k]: v }, () => renderCss(site)).split('\n');
     assert.equal(after.length, base.length, k);
@@ -575,12 +577,18 @@ test('R17-1 項目を 1 つ変えると、表の行だけが変わる(ほかの�
     assert.deepEqual(changed.map((i) => heads.find((h) => base[i].startsWith(h))), heads, `${k}: 変わった行 ${changed.map((i) => base[i].slice(0, 20)).join(' / ')}`);
     for (const i of changed) assert.ok(after[i].includes(decl), `${k}: ${after[i]}`);
   }
-  assert.equal(renderCss(site).split('\n').join('\n'), base.join('\n'), '終わると必ず戻る');
+  assert.equal(renderCss(site), now, '終わると必ず戻る');
 });
 
-test('R17-2 表の外の値・読めない組は CSS に出ない(今の値に戻る)', () => {
+test('R17-1b 今の hajime.mjs の値が、そのまま CSS になる(元の値に勝手に戻らない)', () => {
+  assert.deepEqual({ ...hajimeValues(HAJIME) }, HAJIME);
   const site = H_SITE();
-  const base = renderCss(site);
+  assert.equal(renderCss(site), withHajime(HAJIME, () => renderCss(site)));
+});
+
+test('R17-2 表の外の値・読めない組は CSS に出ない(元の値に戻る)', () => {
+  const site = H_SITE();
+  const base = withHajime(HAJIME_DEFAULTS, () => renderCss(site));
   for (const bad of [{ 本文の字の大きさ: '16px;}body{display:none' }, { 地の色: 'url(https://evil.example/a.png)' }, { 字の色: '#eeeeee' }, { 見出し1の大きさ: 10 },
     { ボタンの色: '#f0f0f0', ボタンの字の色: '#111111' }, { 見出し2の大きさ: 90 }, { 本文の行の高さ: 9 },
     // 端: 見出し3 > 見出し2 だけ(見出し1 はいちばん大きいまま)・濃さの差がわずかに足りない組(4.5・4.5・3)

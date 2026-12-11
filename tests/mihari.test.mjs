@@ -135,10 +135,13 @@ test('U1-12 作り手の形: 段 1 の外も通る・機械と守りを変える
 
 // ---- 設計書_使いながら直すAI 17 章: 初めの見た目 public/shared/hajime.mjs(決定事項 2026-12-11 / 4・5・6) ----
 import { HAJIME_PATH, HAJIME_HEADER, HAJIME_KEYS, HAJIME_RULES, checkHajimeText } from '../見張り.mjs';
+import { HAJIME_DEFAULTS } from '../public/shared/render.mjs';
 
-const H_TEXT = fs.readFileSync(path.join(ROOT, 'public', 'shared', 'hajime.mjs'), 'utf8');
-const H_NOW = JSON.parse(H_TEXT.slice(H_TEXT.indexOf('\n') + 1).replace(/^export default /, '').replace(/;\n$/, ''));
 const hText = (o) => `${HAJIME_HEADER}\nexport default ${JSON.stringify(o, null, 2)};\n`;
+// すり抜けと正しい直しの例は、決まった元の値から作る。今の hajime.mjs は AI の大きい直しで変わるので、例の元にしない(ミスの記録 B-9)
+const H_NOW = { ...HAJIME_DEFAULTS };
+const H_TEXT = hText(H_NOW);
+const H_FILE_TEXT = fs.readFileSync(path.join(ROOT, 'public', 'shared', 'hajime.mjs'), 'utf8');
 const hWith = (patch) => hText({ ...H_NOW, ...patch });
 const hFile = (after, status = 'M') => ({ path: HAJIME_PATH, status, added: 1, removed: 1, before: H_TEXT, after });
 // すり抜けの例。[名前, 字]。どれも落ちる事・決まりを 1 つ外すと少なくとも 1 つが通る事を見る
@@ -212,10 +215,12 @@ test('U17-1 hajime.mjs の道は、字で全部一致する 1 つだけが段 1(
 });
 
 test('U17-2 今の hajime.mjs は決まりの形そのもの(11 項目・決まった 1 行目・LF だけ)', () => {
-  assert.equal(H_TEXT, hText(H_NOW));
+  const values = JSON.parse(H_FILE_TEXT.slice(H_FILE_TEXT.indexOf('\n') + 1).replace(/^export default /, '').replace(/;\n$/, ''));
+  assert.equal(H_FILE_TEXT, hText(values));
+  assert.deepEqual(Object.keys(values), [...HAJIME_KEYS]);
   assert.deepEqual(Object.keys(H_NOW), [...HAJIME_KEYS]);
   assert.equal(HAJIME_KEYS.length, 11);
-  assert.deepEqual(checkHajimeText(H_TEXT), []);
+  assert.deepEqual(checkHajimeText(H_FILE_TEXT), []);
 });
 
 test('U17-3 すり抜けの例(15 個以上)は全部落ちる(見張りの checkChange でも)', () => {

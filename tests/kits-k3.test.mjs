@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { newSite, checkSite, STYLE_NAMES, MOTION_NAMES } from '../public/shared/model.mjs';
-import { renderSite, renderCss, renderPage } from '../public/shared/render.mjs';
+import { renderSite, renderCss, renderPage, withHajime, HAJIME_DEFAULTS } from '../public/shared/render.mjs';
 import { KIT_ROWS, resolveValues } from '../public/shared/kits.mjs'; // kits.mjs から先に読む
 import { KITS_C } from '../public/shared/kits-js-c.mjs';
 
@@ -160,7 +160,7 @@ test('K3-2f この 2 つを使わない版 1 のサイトの書き出しは 1 �
   s.ページ[0].中身 = BOX('e1', [T('e9', '見出し', undefined, 'h1'), T('e2', '字\n二行', { 字の色: '#336699' }),
     { ...BOX('e3', [T('e4', '字', { 字の色: '#336699' })], { 背景: '#eeeeee' }), 動き: { 出てくる: '下から' } }]);
   s.形の版 = 1; // 版 1 のサイトとして確かめる(newSite は版 2 で作る)
-  const f = renderSite(s).files;
+  const f = withHajime(HAJIME_DEFAULTS, () => renderSite(s).files); // 指紋は元の値で取る(ミスの記録 B-9)
   assert.equal(crypto.createHash('sha256').update(JSON.stringify(f)).digest('hex'), 'c3f582f077b945152a31614d7a5768a366f2dfdbd3fc57ae47f9bd2b8038bd1f');
   assert.equal(count(f['index.html'], /data-count|data-type|<span/g), 0);
   assert.equal(count(f['style.css'], /k3-|tabular/g), 0);
