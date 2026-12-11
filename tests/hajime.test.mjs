@@ -125,7 +125,9 @@ test('HJ-8 render.mjs の CSS は hajime.mjs の値で組まれる(今の値の 
   fs.mkdirSync(dir, { recursive: true });
   const src = path.join(ROOT, 'public', 'shared');
   for (const f of fs.readdirSync(src)) if (/\.(mjs|js)$/.test(f)) fs.copyFileSync(path.join(src, f), path.join(dir, f));
-  const other = { ...HAJIME, 本文の字の大きさ: 19, ボタンの色: '#1d4ed8', 見出し1の大きさ: 41 };
+  // 今の値は混ぜない(暗い地や大きい見出しの直しで、混ぜた値が決まりに外れる。ミスの記録 B-9)。本文の字は、今の値と必ず違う方
+  const body = HAJIME.本文の字の大きさ === 19 ? 17 : 19;
+  const other = { ...HAJIME_DEFAULTS, 本文の字の大きさ: body, ボタンの色: '#1d4ed8', 見出し1の大きさ: 41 };
   const text = `${HAJIME_HEADER}\nexport default ${JSON.stringify(other, null, 2)};\n`;
   assert.deepEqual(checkHajimeText(text), []);
   fs.writeFileSync(path.join(dir, 'hajime.mjs'), text);
@@ -133,7 +135,7 @@ test('HJ-8 render.mjs の CSS は hajime.mjs の値で組まれる(今の値の 
   const css2 = r2.renderCss(site);
   assert.notEqual(css2, css);
   assert.equal(css2, withHajime(other, () => renderCss(site)));
-  assert.ok(css2.includes('font-size:19px'));
+  assert.ok(css2.includes(`font-size:${body}px`));
   assert.ok(css2.includes('background-color:#1d4ed8'));
   assert.ok(css2.includes(':where(h1).txt{font-size:41px'));
 });
