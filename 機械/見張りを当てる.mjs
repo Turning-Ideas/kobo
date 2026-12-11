@@ -26,14 +26,14 @@ export async function watchAt({ base, head, mode = 'stage1', cwd = ROOT }) {
   return { ...r, files: change.files };
 }
 
-export const modeFor = (cfg, author) => (cfg.makers.includes(author) ? 'maker' : 'stage1');
+export const modeFor = (cfg, author) => (cfg.makers.includes(author) ? 'maker' : author && author === cfg.makeApp && cfg.stage === 'all' ? 'all' : 'stage1');
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const a = process.argv.slice(2);
   const at = (k) => { const i = a.indexOf(k); return i >= 0 ? a[i + 1] : ''; };
   const author = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(?:\[bot\])?$/.test(at('--作者')) ? at('--作者') : '';
   watchAt({ base: at('--基'), head: at('--先'), mode: modeFor(loadConfig(), author) }).then((r) => {
-    if (r.ok) { console.log(r.needOwner ? '通りました(機械か守りを変えるので、持ち主が GitHub の画面で入れます)' : '通りました'); process.exitCode = 0; return; }
+    if (r.ok) { console.log(r.needOwner ? '通りました(持ち主が GitHub の画面で中身を見て入れる直しです)' : '通りました'); process.exitCode = 0; return; }
     console.log('落ちました:'); for (const x of r.reasons) console.log('- ' + x);
     process.exitCode = 1;
   }, (e) => { console.log('見張りが止まりました: ' + String(e.message).slice(0, 200)); process.exitCode = 1; });

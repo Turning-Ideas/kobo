@@ -6,7 +6,7 @@
 //   - 申し出の番号と指紋は、入れるアプリの段の行(passed)から取る。見た指紋 = 段の指紋 = 申し出の今の指紋
 //   - 申し出の作り手が作るアプリ・戻す係・作り手の一覧の人。行き先が main・同じ置き場(fork は断る)
 //   - その指紋の確かめ(kobo-check.yml)が ✓。main の見張りを、その指紋に当て直して通る
-//   - 機械と守りを変える申し出は、印では入れない(持ち主が GitHub の画面で入れる。設計書 16-2 の 1)
+//   - 機械と守りを変える申し出と、段「全部」で段 1 の外にかかる申し出は、印では入れない(持ち主が GitHub の画面で入れる。設計書 16-2 の 1・19-2)
 //   - main が試しの時(段の base=)から進んでいたら Merge せず、枝を最新にする(AI なし)。ぶつかれば failed
 // 使い方(機械の決まりから): node 機械/入れる係.mjs
 import path from 'node:path';
@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { readState, BIG_LABEL, ACTION_LABELS } from '../public/net/gh-call.mjs';
 import { makeGh } from './gh.mjs';
 import { stateLine } from './段の行.mjs';
-import { loadConfig, ready, readEvent, isWriter, banName, authorKind, sameRepoToMain } from './共通.mjs';
+import { loadConfig, ready, readEvent, isWriter, banName, authorKind, sameRepoToMain, modeOf } from './共通.mjs';
 import { watchAt } from './見張りを当てる.mjs';
 
 const SEEN = /<!-- kobo:seen sha=([0-9a-f]{40}) -->/;
@@ -35,7 +35,7 @@ export async function mergeChecked({ gh, cfg, issue, pr, sha, base, labeler, wat
   if (!kind) return { ok: false, why: 'author' };
   if (pull.head.sha !== sha) return { ok: false, why: 'stale' };
   if (!(await checkPassed(gh, sha))) return { ok: false, why: 'check', note: 'testFail' };
-  const w = await watch({ base, head: sha, mode: kind === 'maker' ? 'maker' : 'stage1' });
+  const w = await watch({ base, head: sha, mode: modeOf(kind, cfg) });
   if (!w.ok) return { ok: false, why: 'watch', note: 'watchFail', reasons: w.reasons };
   // 機械と守りを変える申し出は、印では入れない(だれの印でも。持ち主が GitHub の画面で自分で入れる)。
   // デザイナーの鍵は持ち主が作るので、GitHub からは持ち主の印と見分けられない(設計書 16-2 の 1・決定事項 2026-12-10 / 19)

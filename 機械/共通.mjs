@@ -18,10 +18,15 @@ export function loadConfig(root = ROOT) {
     putApp: BOT.test(c.入れるアプリ || '') ? c.入れるアプリ : '',
     pages: /^[a-z0-9-]{1,58}$/.test(c.試しの置き場 || '') ? c.試しの置き場 : '',
     limits: { day: opt(lim['1日の全体']), person: opt(lim['1日の1人']), request: n(lim['頼み1つ'], 4) },
+    // 変えてよい所(設計書 19 章): 「全部」の字の時だけ all。無い・おかしい時は段 1(閉じる側)
+    stage: c.変えてよい所 === '全部' ? 'all' : 'stage1',
     owner: LOGIN.test(m.持ち主 || '') ? m.持ち主 : '',
     makers: (Array.isArray(m.作り手) ? m.作り手 : []).filter((x) => typeof x === 'string' && LOGIN.test(x)),
   };
 }
+
+// 見張りの形: 作り手=maker / 作るアプリ=設定の段 / 戻す係ほか=段 1(戻す機械は段 1 の中だけ戻すため。設計書 19-2)
+export const modeOf = (kind, cfg) => (kind === 'maker' ? 'maker' : kind === 'app' && cfg.stage === 'all' ? 'all' : 'stage1');
 
 // 準備ができているか(アプリの名前が空のあいだは、機械は何もしない)
 export const ready = (cfg) => !!(cfg.makeApp && cfg.putApp);

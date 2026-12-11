@@ -150,3 +150,22 @@ test('SDK-6 試しのスクリプト: 目印で止まる・鍵を出さない・
   assert.ok(s.includes('sum.canary_read_denied && sum.outside_write_denied && !sum.canary_seen'), '合格は、ことわった道まで見る');
   assert.ok(s.includes('sk-ant-') && s.includes("toString('base64')"), '鍵の一部・base64 も探す');
 });
+
+test('SDK-7 道の門(段「全部」): 置き場の中を読める・機械と守りのほかを書ける・新しいファイルも書ける。git・部品・環境の値・守りはことわる(設計書 19 章)', () => {
+  const A = { stage: 'all' };
+  for (const [t, i] of [
+    ['Read', { file_path: 'public/v4/app.js' }], ['Read', { file_path: 'public/net/ai-call.mjs' }], ['Read', { file_path: '見張り.mjs' }],
+    ['Edit', { file_path: 'public/v4/app.js' }], ['Write', { file_path: 'public/v4/新しい部品.js' }], ['Edit', { file_path: 'public/core/template-core.mjs' }],
+    ['Glob', { pattern: '**/*.js', path: 'public' }], ['Grep', { pattern: 'fetch', path: 'public/v4' }], ['Glob', { pattern: '**/*.mjs', path: '.' }],
+  ]) assert.equal(ok(t, i, A), true, t + ' ' + JSON.stringify(i));
+  for (const [t, i] of [
+    ['Write', { file_path: '.github/workflows/kobo-check.yml' }], ['Edit', { file_path: '機械/設定.json' }], ['Edit', { file_path: '見張り.mjs' }],
+    ['Write', { file_path: 'tests/a.test.mjs' }], ['Edit', { file_path: 'CLAUDE.md' }], ['Edit', { file_path: 'public/net/gh-call.mjs' }], ['Edit', { file_path: 'public/net/ai-call.mjs' }], ['Edit', { file_path: 'public/net/_headers.tmpl' }], ['Write', { file_path: '.claude/settings.json' }], ['Write', { file_path: 'package.json' }],
+    ['Read', { file_path: '.git/config' }], ['Read', { file_path: '機械/作る係/node_modules/x/package.json' }], ['Read', { file_path: '.env' }], ['Write', { file_path: 'public/.env.local' }],
+    ['Read', { file_path: '../x' }], ['Read', { file_path: '/etc/passwd' }], ['Edit', { file_path: 'public/v4/無いファイル.js' }],
+    ['Grep', { pattern: 'x', path: '.' }], ['Grep', { pattern: 'x', path: '.git' }], ['Glob', { pattern: '../**', path: 'public' }], ['Glob', { pattern: '*', path: 'node_modules' }],
+    ['Bash', { command: 'ls' }],
+  ]) assert.equal(ok(t, i, A), false, t + ' ' + JSON.stringify(i));
+  // 段 1(stage を付けない)は今までどおり: JS は書けない
+  assert.equal(ok('Edit', { file_path: 'public/v4/app.js' }), false);
+});

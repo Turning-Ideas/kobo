@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { checkChange, kindOf, LIMITS } from '../見張り.mjs';
+import { checkChange, kindOf, LIMITS, LIMITS_ALL } from '../見張り.mjs';
 import { makeGh } from './gh.mjs';
 import { cleanReasons } from './段の行.mjs';
 import { ensureCommit } from './見張りを当てる.mjs';
@@ -50,13 +50,13 @@ function readSmall(file, max, what) {
 }
 
 // 包みの files/ の下の全部の道。リンクやほかの種類の物があれば止まる
-function walk(dir, prefix = '', out = []) {
+function walk(dir, prefix = '', out = [], max = LIMITS.files) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const rel = prefix ? `${prefix}/${e.name}` : e.name;
-    if (e.isDirectory()) walk(path.join(dir, e.name), rel, out);
+    if (e.isDirectory()) walk(path.join(dir, e.name), rel, out, max);
     else if (e.isFile()) out.push(rel);
     else throw new Stop(1, '包みの形が違います(リンク)');
-    if (out.length > LIMITS.files) throw new Stop(1, '包みの形が違います(多すぎる)');
+    if (out.length > max) throw new Stop(1, '包みの形が違います(多すぎる)');
   }
   return out;
 }
@@ -64,7 +64,7 @@ function walk(dir, prefix = '', out = []) {
 const badPath = (p) => typeof p !== 'string' || !p || p.length > 200 || p.includes('\\') || p.startsWith('/') || /^[A-Za-z]:/.test(p)
   || /[\u0000-\u001f]/.test(p) || p.split('/').some((s) => s === '' || s === '.' || s === '..');
 
-export function readBundle(dir) {
+export function readBundle(dir, max = LIMITS.files) {
   if (!dir || !fs.lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()) throw new Stop(1, '包みがありません');
   const an = readSmall(path.join(dir, '案.md'), MEMO_MAX, '案').toString('utf8');
   const mo = readSmall(path.join(dir, '申し出.md'), MEMO_MAX, '申し出').toString('utf8');
@@ -73,13 +73,13 @@ export function readBundle(dir) {
     if (e instanceof Stop) throw e;
     throw new Stop(1, '包みの形が違います(一覧)');
   }
-  if (!Array.isArray(list) || list.length > LIMITS.files) throw new Stop(1, '包みの形が違います(一覧)');
+  if (!Array.isArray(list) || list.length > max) throw new Stop(1, '包みの形が違います(一覧)');
   for (const c of list) if (!c || badPath(c.path) || !KINDS.includes(c.kind)) throw new Stop(1, '包みの道の形が違います');
   if (new Set(list.map((c) => c.path)).size !== list.length) throw new Stop(1, '包みの道が重なっています');
   const filesDir = path.join(dir, 'files');
   const st = fs.lstatSync(filesDir, { throwIfNoEntry: false });
   if (st && !st.isDirectory()) throw new Stop(1, '包みの形が違います(files)');
-  const inside = st ? walk(filesDir) : [];
+  const inside = st ? walk(filesDir, '', [], max) : [];
   const want = list.filter((c) => c.kind !== 'deleted').map((c) => c.path);
   if (inside.length !== want.length || inside.some((p) => !want.includes(p))) throw new Stop(1, '包みの中身と一覧が合いません');
   const files = want.map((p) => ({ path: p, data: readSmall(path.join(filesDir, p), FILE_MAX, 'ファイル') }));
@@ -104,7 +104,8 @@ export function gitCount(before, after, cwd = ROOT) {
 const ledger = (turns, cost) => `帳面: AI とのやりとり ${/^\d{1,3}$/.test(turns) ? turns : '?'} 回・見込みの値段 ${/^\d{1,3}(\.\d{1,4})?$/.test(cost) ? cost : '?'} ドル`;
 
 // 本体。戻り { did: 'pull' | 'refused' | 'nothing' | 'already', pr? }。止める時は Stop を投げる(その時は何も書いていない)
-export async function deliver({ gh, event, bundle, base, runId, refused, turns = '', cost = '', secrets = [], readBase, countLines, checkSite }) {
+export async function deliver({ gh, event, bundle, base, runId, refused, turns = '', cost = '', secrets = [], readBase, countLines, checkSite, stage = 'stage1' }) {
+  const all = stage === 'all';
   const issue = event?.issue?.number;
   if (!Number.isInteger(issue) || issue <= 0) throw new Stop(1, '頼みの欄がありません');
   if (!SHA.test(base || '')) throw new Stop(1, 'main の指紋の形が違います');
@@ -118,7 +119,7 @@ export async function deliver({ gh, event, bundle, base, runId, refused, turns =
     if (done) return { did: 'already', pr: done };
   }
 
-  const b = readBundle(bundle);
+  const b = readBundle(bundle, all ? LIMITS_ALL.files : LIMITS.files);
   const texts = [b.an, b.mo, JSON.stringify(b.list), ...b.files.map((f) => f.data.toString('utf8')), ...b.files.map((f) => f.data.toString('latin1'))];
   if (texts.some((t) => hasKey(t, secrets))) throw new Stop(4, '鍵の形があります');
 
@@ -128,7 +129,8 @@ export async function deliver({ gh, event, bundle, base, runId, refused, turns =
     await gh.comment(issue, ledger(turns, cost));
     return { did: 'refused' };
   }
-  if (b.list.some((c) => c.kind !== 'modified')) throw new Stop(1, '足した・消したファイルがあります(直すだけ)', [], true);
+  // 段 1 は直すだけ。全部の時は足すのも出せる(消すは作る係の道具に無いので、どちらでも断る)
+  if (b.list.some((c) => c.kind === 'deleted' || (c.kind === 'added' && !all))) throw new Stop(1, '足した・消したファイルがあります(直すだけ)', [], true);
   const plan = cleanText(b.an, 2800);
   if (!b.list.length) {
     if (plan) await gh.comment(issue, plan);
@@ -139,12 +141,13 @@ export async function deliver({ gh, event, bundle, base, runId, refused, turns =
   // main の見張り。比べる相手は、作る係が取り出した指紋の中身
   const change = b.files.map((f) => {
     const kind = kindOf(f.path);
-    const before = kind ? readBase(f.path) : null;
-    if (kind && before === null) throw new Stop(1, '前に無かったファイルがあります', [], true);
-    const n = kind && kind !== 'png' ? countLines(before, f.data) : { added: 0, removed: 0 };
-    return { path: f.path, status: 'M', added: n.added, removed: n.removed, before: kind === 'png' ? before : before?.toString('utf8'), after: kind === 'png' ? f.data : f.data.toString('utf8') };
+    const before = kind || all ? readBase(f.path) : null;
+    if (kind && before === null && !all) throw new Stop(1, '前に無かったファイルがあります', [], true);
+    const status = before === null ? 'A' : 'M';
+    const n = (kind && kind !== 'png') || (all && !kind) ? countLines(before || Buffer.alloc(0), f.data) : { added: 0, removed: 0 };
+    return { path: f.path, status, added: n.added, removed: n.removed, before: kind === 'png' ? before : before?.toString('utf8'), after: kind === 'png' ? f.data : f.data.toString('utf8') };
   });
-  const watch = checkChange({ files: change }, { checkSite });
+  const watch = checkChange({ files: change }, { checkSite, mode: all ? 'all' : 'stage1' });
   if (!watch.ok) throw new Stop(1, '見張りで落ちました', watch.reasons, true);
 
   const title = `大きい直し: 頼み ${issue}`;
@@ -154,7 +157,7 @@ export async function deliver({ gh, event, bundle, base, runId, refused, turns =
     const tree = [];
     for (const f of b.files) tree.push({ path: f.path, sha: await gh.createBlob(f.data) });
     // commit は作る係が取り出した指紋の上に作る(main が進んでいても、ほかの直しは消えない)
-    const commit = await gh.createCommit({ message: title, tree: await gh.createTree(await gh.treeOf(base), tree), parent: base });
+    const commit = await gh.createCommit({ message: title, tree: await gh.createTree(await gh.treeOf(base), tree, all), parent: base });
     await gh.createBranch(branch, commit);
   }
   const body = `頼みの欄 ${issue} 番の直しです(AI が作りました)。\n\n${cleanText(b.mo, 1800)}`;
@@ -197,7 +200,7 @@ async function main() {
   return run({
     gh, event: readEvent(), bundle: env.KOBO_BUNDLE, base, runId: env.GITHUB_RUN_ID, refused: env.KOBO_REFUSED,
     turns: env.KOBO_TURNS, cost: env.KOBO_COST, secrets: [env.KOBO_TOKEN],
-    readBase: (p) => gitShow(base, p), countLines: (a, b) => gitCount(a, b), checkSite,
+    readBase: (p) => gitShow(base, p), countLines: (a, b) => gitCount(a, b), checkSite, stage: cfg.stage,
   });
 }
 

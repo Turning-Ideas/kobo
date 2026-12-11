@@ -2,7 +2,10 @@
 // - 行き先は https://api.github.com/repos/<この置き場>/ の下だけ(ほかの道は作れない)
 // - 鍵は呼ぶ側が環境の値から渡す。字に出さない。送り直しはしない(1 回だけ)
 // - 戻りは決まった形だけ(GitHub の返事をそのまま外に出さない)
-import { kindOf } from '../見張り.mjs';
+import { kindOf, ownerOnly } from '../見張り.mjs';
+
+// 段「全部」で書いてよい道(見張りの checkAll の守りと同じ)
+const allPathOk = (p) => typeof p === 'string' && p !== '' && !p.includes('..') && !p.includes('\\') && !p.startsWith('/') && !/^[A-Za-z]:/.test(p) && !p.includes('\0') && !ownerOnly(p) && !/(^|\/)\.git(\/|$)/.test(p) && !/(^|\/)node_modules\//.test(p) && !/(^|\/)\.env/.test(p);
 
 const API = 'https://api.github.com';
 const REPO = /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/;
@@ -149,9 +152,10 @@ export function makeGh({ token, repo, fetchFn = globalThis.fetch, timeoutMs = 20
       if (!Buffer.isBuffer(buf) || buf.length > 400 * 1024) throw new Error('中身の形');
       return shaOf((await call('POST', '/git/blobs', { content: buf.toString('base64'), encoding: 'base64' })).data);
     },
-    // 書ける道は段 1 の形だけ(呼ぶ側が見張りに当てたあとでも、ここでもう一度見る)
-    async createTree(baseTree, files) {
-      if (!SHA.test(baseTree) || !Array.isArray(files) || files.length < 1 || files.length > 10 || files.some((f) => !kindOf(f?.path) || !SHA.test(f?.sha))) throw new Error('形');
+    // 書ける道は段 1 の形だけ。段「全部」(all)の時は、機械と守り・git・部品・環境の値のほか(呼ぶ側が見張りに当てたあとでも、ここでもう一度見る)
+    async createTree(baseTree, files, all = false) {
+      const okPath = (p) => (all ? allPathOk(p) : Boolean(kindOf(p)));
+      if (!SHA.test(baseTree) || !Array.isArray(files) || files.length < 1 || files.length > (all ? 20 : 10) || files.some((f) => !okPath(f?.path) || !SHA.test(f?.sha))) throw new Error('形');
       const tree = files.map((f) => ({ path: f.path, mode: '100644', type: 'blob', sha: f.sha }));
       return shaOf((await call('POST', '/git/trees', { base_tree: baseTree, tree })).data);
     },

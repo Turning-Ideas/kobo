@@ -14,7 +14,7 @@ export const NOTES = Object.freeze({
   watchFail: '見張りで落ちました。言い直してください',
   buildFail: '試しの工房を作れませんでした。作り手に知らせてください',
   conflict: 'ほかの直しとぶつかりました。言い直してください',
-  ownerOnly: '機械を変える直しは、持ち主が GitHub で入れます',
+  ownerOnly: 'この直しは、持ち主が GitHub で中身を見て入れます',
   notReady: 'まだ全員に入れられる段ではありません',
   rebasing: '全員の工房が先に進んでいました。合わせ直しています',
   merged: '全員の工房に入りました',

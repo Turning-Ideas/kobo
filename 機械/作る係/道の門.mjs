@@ -3,7 +3,7 @@
 // ほかは全部ことわる(置き場の外・/proc・環境の値・.github・機械 など)。道具は Read・Glob・Grep・Edit・Write だけ。
 import fs from 'node:fs';
 import path from 'node:path';
-import { kindOf } from '../../見張り.mjs';
+import { kindOf, ownerOnly } from '../../見張り.mjs';
 
 export const TOOLS = Object.freeze(['Read', 'Glob', 'Grep', 'Edit', 'Write']);
 const SEARCH_ROOTS = ['public/v4', 'public/templates'];
@@ -36,9 +36,40 @@ const sameFile = (root, p, list) => { const a = realOf(path.resolve(root, String
 const GREP_GLOBS = Object.freeze(['*.css', '**/*.css', 'site.json', '**/site.json']);
 const badPattern = (s) => typeof s !== 'string' || s.includes('..') || s.includes('\\') || s.includes('\0') || s.startsWith('/') || /^[A-Za-z]:/.test(s) || s.startsWith('~');
 
-export function decide(tool, input, { root, memo = [] } = {}) {
+// 段「全部」(設計書_使いながら直すAI 19 章)で、読むのも探すのもいけない所(git の中身・部品・環境の値のファイル)
+const HIDDEN = (rel) => rel === '.git' || rel.startsWith('.git/') || /(^|\/)node_modules(\/|$)/.test(rel) || /(^|\/)\.env/.test(rel) || /(^|\/)\.npmrc$/.test(rel);
+
+function decideAll(tool, input, { root, memo }) {
+  if (tool === 'Read' || tool === 'Edit' || tool === 'Write') {
+    const p = input.file_path;
+    if (tool === 'Write' && typeof p === 'string' && sameFile(root, p, memo)) return yes();
+    const rel = relOf(root, p);
+    if (rel === null) return no('置き場の外です');
+    if (HIDDEN(rel)) return no('ここは読めません');
+    if (tool === 'Read') return yes();
+    // 機械と守り(見張りの OWNER_ONLY)は書けない。書けば確かめそのものが弱くなる
+    if (ownerOnly(rel)) return no('機械と守りのファイルは変えられません');
+    if (tool === 'Edit' && !fs.existsSync(path.resolve(root, p))) return no('そのファイルはありません');
+    return yes();
+  }
+  if (tool === 'Glob' && badPattern(input.pattern)) return no('さがす形がちがいます');
+  if (tool === 'Grep' && (typeof input.pattern !== 'string' || input.pattern.includes('\0'))) return no('さがす形がちがいます');
+  if (tool === 'Grep' && input.glob !== undefined && badPattern(input.glob)) return no('glob の形がちがいます');
+  const rel = typeof input.path === 'string' && input.path !== '' && path.resolve(root, input.path) === path.resolve(root) ? '' : relOf(root, input.path);
+  if (rel === null) return no('さがす場所(path)を、置き場の中で決めてください');
+  if (rel === '') {
+    // 置き場の全体を探す時は、git の中身と部品をよけられないので、Grep は使わせない(Glob は道の名前だけ)
+    if (tool === 'Grep') return no('Grep は、public などのフォルダを path に決めてください');
+    return yes();
+  }
+  if (HIDDEN(rel)) return no('ここは探せません');
+  return yes();
+}
+
+export function decide(tool, input, { root, memo = [], stage = 'stage1' } = {}) {
   if (!TOOLS.includes(tool)) return no('この道具は使えません');
   if (!root || !input || typeof input !== 'object') return no('形がちがいます');
+  if (stage === 'all') return decideAll(tool, input, { root, memo });
   if (tool === 'Read' || tool === 'Edit' || tool === 'Write') {
     const p = input.file_path;
     if (tool === 'Write' && typeof p === 'string' && sameFile(root, p, memo)) return yes();

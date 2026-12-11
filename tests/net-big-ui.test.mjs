@@ -1,7 +1,7 @@
 // 大きい直しの画面(public/net/ai-big-ui.js)の、通信しない部品の試験。安全点検(2026-12-10)の 中-1・軽-3・軽-4 を直した事を確かめる
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanPublic, requestText, trialUrl, viewOf, ghWord, verLabel, mountBig, POLL_MS, REQ_STORE_NAME } from '../public/net/ai-big-ui.js';
+import { cleanPublic, requestText, trialUrl, viewOf, ghWord, verLabel, mountBig, POLL_MS, REQ_STORE_NAME, showCard, whereName } from '../public/net/ai-big-ui.js';
 import { listRequests, sayAgain } from '../public/net/gh-call.mjs';
 import { saveGhKey } from '../public/net/gh-key.mjs';
 import { NAMES, NOTICES } from '../public/v4/words.mjs';
@@ -434,4 +434,25 @@ test('UI-16 試しができた(passed)時にやめたら、試し・入れる・
   await p;
   assert.notEqual(env3.byAi(newRun, 'big-status')[0].textContent, '前の頼み');
   assert.equal(env3.byAi(newRun, 'big-note')[0].hidden, true, '前の頼みの failed の字を新しいカードに出さない');
+});
+
+test('UI-17 段「全部」: メモがある全部の要望に紫のカード(変える所は「工房の動き」)。段 1 は見た目・テンプレートだけ(設計書 19 章)', async () => {
+  assert.equal(showCard('none', 'all'), true); assert.equal(showCard('none', 'stage1'), false); assert.equal(showCard('look', 'stage1'), true);
+  assert.equal(whereName('none'), NAMES.bigWork); assert.equal(whereName('look'), NAMES.bigLook); assert.equal(whereName('template'), NAMES.bigTemplate);
+  const api = { parseRepo: () => ({ owner: 'kobo-org', repo: 'kobo-site' }) };
+  const memo = { title: '保存を速く', idea: '保存を速くしたい' };
+  const envA = makeFakeEnv();
+  const box = mountBig({ ...envA, repo: 'kobo-org/kobo-site', gh: api, stage: 'all' }).card(memo, 'none');
+  assert.ok(box);
+  assert.ok(envA.findAll(box, (e) => e.textContent === NAMES.bigWhere + ': ' + NAMES.bigWork).length === 1);
+  const envB = makeFakeEnv();
+  assert.equal(mountBig({ ...envB, repo: 'kobo-org/kobo-site', gh: api, stage: 'stage1' }).card(memo, 'none'), null);
+  assert.equal(requestText(memo, 'none').body.split('\n').pop(), NAMES.bigWhere + ': ' + NAMES.bigWork);
+});
+
+test('UI-18 画面の段(gh-config の STAGE)と機械の段(機械/設定.json の「変えてよい所」)は同じ(批判 8)', async () => {
+  const cfg = await import('../public/net/gh-config.mjs');
+  const { loadConfig } = await import('../機械/共通.mjs');
+  assert.ok(['all', 'stage1'].includes(cfg.STAGE));
+  assert.equal(cfg.STAGE, loadConfig().stage);
 });
