@@ -1,0 +1,41 @@
+# U0: Agent SDK の小さい本物の試し(設計書_使いながら直すAI 18-12)。手で動かす時だけ動く。
+# Action(anthropics/claude-code-action)は使わない。GitHub の鍵は渡さない(Anthropic の鍵だけ)。置き場には何も書かない。
+# 部品を入れる手順には鍵を渡さない。入れる時の台本は動かさない(--ignore-scripts)。
+name: kobo-sdk-tameshi
+
+on:
+  workflow_dispatch:
+    inputs:
+      kai:
+        description: 1 = pong / 2 = 道の門
+        required: true
+        default: '1'
+        type: choice
+        options: ['1', '2']
+
+permissions: {}
+
+jobs:
+  tameshi:
+    runs-on: ubuntu-latest
+    environment: kobo-claude
+    timeout-minutes: 10
+    concurrency:
+      group: kobo-sdk-tameshi
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+        working-directory: 機械/作る係
+      - run: node 機械/作る係/試し.mjs
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          KOBO_KAI: ${{ inputs.kai }}

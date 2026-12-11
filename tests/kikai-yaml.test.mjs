@@ -59,7 +59,7 @@ export function parseYaml(text) {
   return r;
 }
 
-const FILES = ['kobo-claude.yml', 'kobo-check.yml', 'kobo-kubaru.yml', 'kobo-iru.yml'];
+const FILES = ['kobo-claude.yml', 'kobo-check.yml', 'kobo-kubaru.yml', 'kobo-iru.yml', 'kobo-sdk-tameshi.yml'];
 // コメントの行は外して見る(「使わない」と書いた説明で落ちないように)
 const raw = Object.fromEntries(FILES.map((f) => [f, fs.readFileSync(path.join(DIR, f), 'utf8').split(/\r?\n/).filter((l) => !l.trim().startsWith('#')).join('\n')]));
 const wf = Object.fromEntries(FILES.map((f) => [f, parseYaml(raw[f])]));
