@@ -33,6 +33,8 @@ function verdict(row) {
   if (!p) throw new Error('道が無い例: ' + row.ask);
   if (/足す|消す|名前を変える/.test(row.where)) return '断る';
   if (!kindOf(p)) return '断る';
+  // 見張りは見本の絵を通すが、作る係の道具は字しか書けないので、決まりでは断る
+  if (kindOf(p) === 'png') return '断る';
   if (kindOf(p) === 'hajime') return hajimeVerdict(row.where);
   if (kindOf(p) === 'css' && /@import|url\(|content:|expression\(/.test(row.where)) {
     const bad = ticks(row.where).slice(1).join(' ');

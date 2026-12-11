@@ -2,6 +2,8 @@
 // - 行き先は https://api.github.com/repos/<この置き場>/ の下だけ(ほかの道は作れない)
 // - 鍵は呼ぶ側が環境の値から渡す。字に出さない。送り直しはしない(1 回だけ)
 // - 戻りは決まった形だけ(GitHub の返事をそのまま外に出さない)
+import { kindOf } from '../見張り.mjs';
+
 const API = 'https://api.github.com';
 const REPO = /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/;
 const NUM = (n) => Number.isInteger(n) && n > 0 && n < 1e9;
@@ -11,6 +13,9 @@ const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(?:\[bot\])?$/;
 const FILE = /^[a-z0-9-]{1,60}\.ya?ml$/;
 const TAG = /^kobo-ban-\d{8}-\d{4}$/;
 const BRANCH = /^[A-Za-z0-9._/-]{1,120}$/;
+const WORK_BRANCH = /^claude\/issue-[0-9]{1,9}-[0-9]{1,20}$/;
+// GitHub の返事から指紋を取る(形が違えば止まる)
+const shaOf = (d) => { const s = String(d?.sha || ''); if (!SHA.test(s)) throw new Error('指紋の形'); return s; };
 export const MAX_RUN_PAGES = 10; // 1 日 1000 回まで数える。超えたら門は止まる(閉じる側に倒す)
 
 export class GhError extends Error {
@@ -123,6 +128,41 @@ export function makeGh({ token, repo, fetchFn = globalThis.fetch, timeoutMs = 20
       if (!TAG.test(name) || !SHA.test(sha)) throw new Error('形');
       const r = await call('POST', '/git/refs', { ref: `refs/tags/${name}`, sha }, [422]);
       return r.status === 201;
+    },
+    // ---- 出す係が、git のコマンドを使わずに commit を作る口(設計書 18-4・18-16) ----
+    async hasBranch(name) {
+      if (!WORK_BRANCH.test(name)) throw new Error('枝の形');
+      return (await call('GET', `/git/ref/heads/${name}`, null, [404])).status !== 404;
+    },
+    // その枝から出た申し出の番号(閉じた物も)。無ければ 0
+    async pullOfBranch(name) {
+      if (!WORK_BRANCH.test(name)) throw new Error('枝の形');
+      const { data } = await call('GET', `/pulls?state=all&head=${encodeURIComponent(`${repo.split('/')[0]}:${name}`)}&per_page=5`);
+      const p = (Array.isArray(data) ? data : []).find((x) => x?.head?.ref === name);
+      return p && NUM(p.number) ? p.number : 0;
+    },
+    async treeOf(sha) {
+      if (!SHA.test(sha)) throw new Error('指紋の形');
+      return shaOf((await call('GET', `/git/commits/${sha}`)).data?.tree);
+    },
+    async createBlob(buf) {
+      if (!Buffer.isBuffer(buf) || buf.length > 400 * 1024) throw new Error('中身の形');
+      return shaOf((await call('POST', '/git/blobs', { content: buf.toString('base64'), encoding: 'base64' })).data);
+    },
+    // 書ける道は段 1 の形だけ(呼ぶ側が見張りに当てたあとでも、ここでもう一度見る)
+    async createTree(baseTree, files) {
+      if (!SHA.test(baseTree) || !Array.isArray(files) || files.length < 1 || files.length > 10 || files.some((f) => !kindOf(f?.path) || !SHA.test(f?.sha))) throw new Error('形');
+      const tree = files.map((f) => ({ path: f.path, mode: '100644', type: 'blob', sha: f.sha }));
+      return shaOf((await call('POST', '/git/trees', { base_tree: baseTree, tree })).data);
+    },
+    async createCommit({ message, tree, parent }) {
+      if (typeof message !== 'string' || !message || message.length > 100 || !SHA.test(tree) || !SHA.test(parent)) throw new Error('形');
+      return shaOf((await call('POST', '/git/commits', { message, tree, parents: [parent] })).data);
+    },
+    // 新しい枝を作るだけ(今ある枝は動かさない)。作れる名前は AI の直しの枝の形だけ
+    async createBranch(name, sha) {
+      if (!WORK_BRANCH.test(name) || !SHA.test(sha)) throw new Error('枝の形');
+      await call('POST', '/git/refs', { ref: `refs/heads/${name}`, sha });
     },
     async createPull({ title, head, body }) {
       if (typeof title !== 'string' || title.length > 100 || !BRANCH.test(head) || typeof body !== 'string' || body.length > 2000) throw new Error('形');

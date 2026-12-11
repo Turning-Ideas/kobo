@@ -2,8 +2,9 @@
 //   前: 頼みの欄の「@claude」で、Claude を動かしてよいかを決める(go=true/false を返す)。
 //       見る物: 頼みの欄(PR でない・開いている・印 kobo-big)・書いた人(人・書く権限)・混み具合(ほかの Claude が動いていない)・
 //               頼み 1 つで 4 回(入れるアプリの working の行の数)・1 日の上限(今は無し。決定事項 2026-12-10 / 14。設定に数を入れた時だけ Actions の記録で数える)
-//   後: Claude の job の結果で段の行を書く(checking / stopped / timeout)。Claude の job が動かなかった時は何もしない
-// 使い方(機械の決まりから): node 機械/門.mjs 前   /   node 機械/門.mjs 後 --結果 <success|failure|cancelled|skipped>
+//   後: 作る係(job claude)と出す係(job dasu)の結果で段の行を書く(checking / stopped / timeout)。作る係が動かなかった時は何もしない
+// 使い方(機械の決まりから): node 機械/門.mjs 前   /   node 機械/門.mjs 後 --作る <結果> --出す <結果> --断り <true|false|空>
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readState, BIG_LABEL } from '../public/net/gh-call.mjs';
@@ -13,6 +14,9 @@ import { loadConfig, ready, readEvent, setOutput, isWriter, jstDayStart } from '
 
 export const CLAUDE_FILE = 'kobo-claude.yml';
 export const CLAUDE_JOB = 'claude';
+// 混み具合を見る job。AI が動いている間と、その直しを申し出にしている間は、次を始めない
+const WORK_JOBS = [CLAUDE_JOB, 'dasu'];
+const MOVING = ['queued', 'in_progress', 'waiting'];
 const TRIGGER = /(^|\s)@claude(\s|$)/;
 
 // 出来事から、頼みの欄の番号と書いた人を取る(字は読まない。@claude があるかだけ)
@@ -44,10 +48,9 @@ export async function gateBefore({ event, gh, cfg, now = Date.now(), runId = 0 }
 
   // 混み具合(動いている実行だけを聞く。きのうから続く物も入る)
   let busy = false;
-  for (const status of ['queued', 'in_progress', 'waiting']) {
+  for (const status of MOVING) {
     for (const r of (await gh.runs(CLAUDE_FILE, { status })).filter((x) => x.id !== runId && x.status === status)) {
-      const job = (await gh.jobs(r.id)).find((j) => j.name === CLAUDE_JOB);
-      if (job && (job.status === 'queued' || job.status === 'in_progress' || job.status === 'waiting')) busy = true;
+      if ((await gh.jobs(r.id)).some((j) => WORK_JOBS.includes(j.name) && MOVING.includes(j.status))) busy = true;
     }
   }
   if (busy) { await gh.comment(t.issue, stateLine({ state: 'busy' }, 'busy')); return { go: false, why: 'busy' }; }
@@ -72,29 +75,34 @@ export async function gateBefore({ event, gh, cfg, now = Date.now(), runId = 0 }
   if (cfg.limits.person !== null && mine >= cfg.limits.person) { await gh.comment(t.issue, stateLine({ state: 'limit' }, 'limitPerson')); return { go: false, why: 'limitPerson' }; }
   }
 
+  const history = await historyOf({ event, gh, comments });
   await gh.comment(t.issue, stateLine({ state: 'working' }, 'working'));
-  return { go: true, why: 'ok', issue: t.issue };
+  return { go: true, why: 'ok', issue: t.issue, history };
 }
 
-// 後。result は機械の決まりの needs.claude.result(決まった 4 つの字)
-export async function gateAfter({ event, gh, cfg, result }) {
+// 後。claude と dasu は機械の決まりの needs.<job>.result(決まった 4 つの字)。refused は作る係が返した 'true' / 'false'(動かなかった時は空)
+// redo は、出す係が「直しが決まりの外」で止めた時の理由(ほかは空)。画面が理由と[言い直す]を出す段にする
+export async function gateAfter({ event, gh, cfg, claude, dasu, refused, redo = '', runId }) {
   if (!ready(cfg)) return { wrote: null };
   const t = triggerOf(event);
-  if (!t || result === 'skipped') return { wrote: null };
-  if (result === 'success') {
-    const mine = (await gh.pulls()).filter((p) => p.user.type === 'Bot' && p.user.login === cfg.makeApp && new RegExp(`^claude/issue-${t.issue}(?:-|$)`).test(p.head.ref));
-    const pull = mine.sort((a, b) => b.number - a.number)[0];
-    if (pull && /^[0-9a-f]{40}$/.test(pull.head.sha)) {
-      await gh.comment(t.issue, stateLine({ state: 'checking', pr: pull.number, sha: pull.head.sha }, 'checking'));
-      return { wrote: 'checking', pr: pull.number };
-    }
-    await gh.comment(t.issue, stateLine({ state: 'stopped' }, 'noPull'));
-    return { wrote: 'stopped' };
-  }
+  if (!t || claude === 'skipped') return { wrote: null };
+  const say = async (state, note) => { await gh.comment(t.issue, stateLine({ state }, note)); return { wrote: state }; };
   // 時間切れは cancelled として届く【本物の 1 回の試しで確かめる】
-  if (result === 'cancelled') { await gh.comment(t.issue, stateLine({ state: 'timeout' }, 'timeout')); return { wrote: 'timeout' }; }
-  await gh.comment(t.issue, stateLine({ state: 'stopped' }, 'stopped'));
-  return { wrote: 'stopped' };
+  if (claude === 'cancelled') return say('timeout', 'timeout');
+  if (claude === 'success' && dasu === 'failure' && redo) {
+    await gh.comment(t.issue, stateLine({ state: 'failed' }, 'watchFail', [redo]));
+    return { wrote: 'failed' };
+  }
+  if (claude !== 'success' || dasu !== 'success') return say('stopped', 'stopped');
+  if (refused === 'true') return say('stopped', 'noPull');
+  // この回の枝の申し出だけを見る(前の回の申し出を、今回の直しと取り違えない)
+  const branch = `claude/issue-${t.issue}-${runId}`;
+  const pull = (await gh.pulls()).find((p) => p.user.type === 'Bot' && p.user.login === cfg.makeApp && p.head.ref === branch);
+  if (pull && /^[0-9a-f]{40}$/.test(pull.head.sha)) {
+    await gh.comment(t.issue, stateLine({ state: 'checking', pr: pull.number, sha: pull.head.sha }, 'checking'));
+    return { wrote: 'checking', pr: pull.number };
+  }
+  return say('stopped', 'noPull');
 }
 
 async function main(argv) {
@@ -105,19 +113,46 @@ async function main(argv) {
   if (argv[0] === '前') {
     const r = await gateBefore({ event, gh, cfg, runId: Number(process.env.GITHUB_RUN_ID) || 0 });
     console.log('門: ' + r.why);
+    if (r.go && process.env.KOBO_HISTORY) {
+      fs.mkdirSync(path.dirname(process.env.KOBO_HISTORY), { recursive: true });
+      fs.writeFileSync(process.env.KOBO_HISTORY, JSON.stringify(r.history));
+    }
     setOutput('go', r.go ? 'true' : 'false');
     return 0;
   }
   if (argv[0] === '後') {
-    const i = argv.indexOf('--結果');
-    const result = i >= 0 ? argv[i + 1] : '';
-    if (!['success', 'failure', 'cancelled', 'skipped'].includes(result)) { console.log('結果の形が違います'); return 2; }
-    const r = await gateAfter({ event, gh, cfg, result });
+    const a = afterArgs(argv);
+    if (!a) { console.log('結果の形が違います'); return 2; }
+    const r = await gateAfter({ event, gh, cfg, ...a, runId: Number(process.env.GITHUB_RUN_ID) || 0 });
     console.log('門(後): ' + (r.wrote || '書かない'));
     return 0;
   }
-  console.log('使い方: node 機械/門.mjs 前 | 後 --結果 <success|failure|cancelled|skipped>');
+  console.log('使い方: node 機械/門.mjs 前 | 後 --作る <結果> --出す <結果> --断り <true|false|空> --理由 <字|空>');
   return 2;
+}
+
+const RESULTS = ['success', 'failure', 'cancelled', 'skipped'];
+
+// 「後」の値を読む。形が違えば null
+export function afterArgs(argv) {
+  const at = (k) => { const i = argv.indexOf(k); return i >= 0 ? String(argv[i + 1] ?? '') : null; };
+  const claude = at('--作る'); const dasu = at('--出す'); const refused = at('--断り'); const redo = at('--理由');
+  if (!RESULTS.includes(claude) || !RESULTS.includes(dasu) || !['true', 'false', ''].includes(refused) || redo === null || redo.length > 200) return null;
+  return { claude, dasu, refused, redo };
+}
+
+// 言い直しの時に AI に渡す、前の書きこみ(書く権限のある人の @claude だけ。今回の分は入れない。古い順に 5 つまで)
+export async function historyOf({ event, gh, comments }) {
+  const now = event?.comment?.id;
+  const allowed = new Map();
+  const out = [];
+  for (const c of [...comments].reverse()) {
+    if (out.length >= 5) break;
+    if (c.id === now || c.user.type !== 'User' || !TRIGGER.test(c.body)) continue;
+    if (!allowed.has(c.user.login)) allowed.set(c.user.login, isWriter(await gh.permission(c.user.login)));
+    if (allowed.get(c.user.login)) out.unshift(c.body.slice(0, 2000));
+  }
+  return out;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

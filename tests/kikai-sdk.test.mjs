@@ -25,6 +25,9 @@ test('SDK-1 道の門: 許す例(段 1 の読み書き・CLAUDE.md・決まっ�
     ['Glob', { pattern: '**/*.css', path: 'public/v4' }],
     ['Grep', { pattern: 'color', path: 'public/templates', glob: '**/site.json' }],
     ['Grep', { pattern: 'color', path: 'public/v4', glob: '*.css' }],
+    ['Grep', { pattern: '\\.memo-panel', path: 'public/v4', glob: '*.css' }],
+    ['Grep', { pattern: 'font-size:\\s*12px', path: 'public/v4/editor.css', glob: '*.css' }],
+    ['Grep', { pattern: '/\\* ..', path: 'public/v4', glob: '*.css' }],
     ['Grep', { pattern: '字', path: 'public/shared/hajime.mjs' }],
   ];
   for (const [t, i] of yes) assert.equal(ok(t, i), true, t + ' ' + JSON.stringify(i));
@@ -62,6 +65,9 @@ test('SDK-2 道の門: ことわる例(外・鍵のありか・機械・足す�
     ['Grep', { pattern: 'KEY', path: '/proc' }],
     ['Grep', { pattern: 'x', path: 'public/v4', glob: '../../*' }],
     ['Grep', { pattern: 'x', path: 'public/v4' }],
+    ['Grep', { pattern: '.', path: 'public/v4/app.js', glob: '*.css' }],
+    ['Grep', { pattern: '.', path: 'public/v4/index.html', glob: '*.css' }],
+    ['Grep', { pattern: '.', path: 'public/v4/no-such', glob: '*.css' }],
     ['Grep', { pattern: 'x', path: 'public/v4', glob: '*.js' }],
     ['Grep', { pattern: 'x', path: 'public/v4', glob: '*.css', type: 'js' }],
     ['Write', { file_path: '案.md', content: 'x' }],
