@@ -70,7 +70,7 @@ jobs:
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           github_token: ${{ steps.token.outputs.token }}
-          claude_args: --model claude-sonnet-5-5 --max-turns 30 --disallowedTools "Bash,WebFetch,WebSearch"
+          claude_args: --model claude-sonnet-5-5 --max-turns 30 --disallowedTools "Bash,WebFetch,WebSearch" --allowedTools "Edit,MultiEdit,Write"
 
   after:
     needs: [gate, claude]

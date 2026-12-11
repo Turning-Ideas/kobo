@@ -170,6 +170,9 @@ test('KY-6 Claude の job: 門と別・モデル固定・回数 30・30 分・�
   assert.match(args, /--model claude-sonnet-5-5(\s|$)/);
   assert.match(args, /--max-turns 30(\s|$)/);
   assert.match(args, /--disallowedTools "Bash,WebFetch,WebSearch"/);
+  // ファイルを直す道具を許す(許さないと、機械の Claude は読むだけで終わる。2026-12-11 の初めての本物の試しで分かった)。Bash は止めたまま
+  assert.match(args, /--allowedTools "Edit,MultiEdit,Write"(\s|$)/);
+  assert.doesNotMatch(args, /--allowedTools "[^"]*Bash/);
   assert.equal(act.with.prompt, undefined, '頼みの欄の字を prompt に入れない');
   assert.ok(!Object.keys(act.with).some((k) => /allowed_non_write|allowed_bots/.test(k)));
   assert.match(after.if, /always\(\)/);
