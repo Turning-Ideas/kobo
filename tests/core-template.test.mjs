@@ -15,6 +15,8 @@ import { createTemplates, TEMPLATE_NAMES } from '../lib/templates.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..');
 const TPL_DIR = path.join(ROOT, 'public', 'templates');
+// 指紋と見本の元は、固定の写し(本物の public/templates/ は AI の大きい直しで変わる。ミスの記録 B-9)。本物は N4-17 が見る
+const FIXED_TPL = path.join(HERE, 'fixtures', 'templates');
 const CORE_FILE = path.join(ROOT, 'public', 'core', 'template-core.mjs');
 const TMP = path.join(ROOT, '出力', '_tmp', `core-template-${process.pid}`);
 fs.mkdirSync(TMP, { recursive: true });
@@ -51,7 +53,7 @@ function png({ w = 2, h = 2 } = {}) {
 }
 
 // ---- 見本のテンプレート(置き場の写しを出力/_tmp に作る) ----
-const baseSite = JSON.parse(fs.readFileSync(path.join(TPL_DIR, 'cafe', 'site.json'), 'utf8'));
+const baseSite = JSON.parse(fs.readFileSync(path.join(FIXED_TPL, 'cafe', 'site.json'), 'utf8'));
 const rec = (id, ext, extra = {}) => ({ id, ファイル: `${id}.${ext}`, 種類: ext === 'png' ? 'image/png' : 'image/jpeg', 横: 100, 縦: 50, バイト: 10, 元の名前: `${id}.${ext}`, 隠す: false, 向き: 1, ...extra });
 let caseNo = 0;
 // 1 つの見本 = 置き場 <TMP>/tplN/<名前>/site.json と 絵/。files は { '絵/a1.png': Buffer }、siteText はそのまま書く文字列
@@ -66,8 +68,8 @@ function mk(name, { site = null, siteText = null, files = {}, noSite = false } =
 const two = { 絵: [rec('a1', 'png'), rec('a2', 'jpg', { 隠す: true })] };
 const twoFiles = () => ({ '絵/a1.png': png(), '絵/a2.jpg': jpeg() });
 const CASES = [
-  ['本物 cafe(絵 0 枚)', () => ({ dir: TPL_DIR, name: 'cafe' })],
-  ['本物 event・長い名前', () => ({ dir: TPL_DIR, name: 'event', nn: 'あ'.repeat(150) })],
+  ['本物 cafe(絵 0 枚)', () => ({ dir: FIXED_TPL, name: 'cafe' })],
+  ['本物 event・長い名前', () => ({ dir: FIXED_TPL, name: 'event', nn: 'あ'.repeat(150) })],
   ['絵 2 枚', () => ({ dir: mk('shop', { site: two, files: twoFiles() }), name: 'shop' })],
   ['絵 2 枚・名前の前後の空白', () => ({ dir: mk('shop', { site: two, files: twoFiles() }), name: 'shop', nn: '  みせ  ' })],
   ['空の名前は元の名前', () => ({ dir: mk('product', { site: two, files: twoFiles() }), name: 'product', nn: '   ' })],

@@ -7,16 +7,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { kindOf, checkChange, ownerOnly, checkHajimeText, HAJIME_HEADER, HAJIME_KEYS, HAJIME_PATH } from '../見張り.mjs';
 import { TEMPLATE_ROOT } from './_片づけ.mjs';
+import { HAJIME_DEFAULTS } from '../public/shared/render.mjs';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MD = fs.readFileSync(path.join(TEMPLATE_ROOT, 'CLAUDE.md'), 'utf8');
 const section = (n) => { const s = MD.indexOf(`## ${n}.`); const e = MD.indexOf('\n## ', s + 1); return MD.slice(s, e < 0 ? undefined : e); };
 const ticks = (s) => [...s.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
-// 初めの見た目(hajime.mjs)の例: 今の値に「項目=値」を重ねた字を、見張りの形で見る(設計書_使いながら直すAI 17 章)
-const H_TEXT = fs.readFileSync(path.join(ROOT, 'public', 'shared', 'hajime.mjs'), 'utf8');
-const H_NOW = JSON.parse(H_TEXT.slice(H_TEXT.indexOf('\n') + 1).replace(/^export default /, '').replace(/;\n$/, ''));
+// 初めの見た目(hajime.mjs)の例: 元の値に「項目=値」を重ねた字を、見張りの形で見る(設計書_使いながら直すAI 17 章)
+// 今の値は使わない(AI の大きい直しで変わると、例の答えが変わる。ミスの記録 B-9)
 function hajimeVerdict(where) {
-  const o = { ...H_NOW };
+  const o = { ...HAJIME_DEFAULTS };
   for (const t of ticks(where).slice(1)) {
     const m = /^([^=]+)=(.+)$/.exec(t);
     if (!m) throw new Error('項目=値 の形でない: ' + t);

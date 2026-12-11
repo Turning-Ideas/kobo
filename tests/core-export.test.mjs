@@ -19,7 +19,7 @@ import { stripMeta } from '../lib/strip-meta.mjs';
 import { safeJoin } from '../lib/mamori.mjs';
 import { safeCleanTmp } from './_片づけ.mjs';
 import { planExport } from '../public/core/export-core.mjs';
-import { renderSite, RenderError } from '../public/shared/render.mjs';
+import { renderSite, RenderError, withHajime, HAJIME_DEFAULTS } from '../public/shared/render.mjs';
 import { newSite } from '../public/shared/model.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -85,7 +85,8 @@ function sample(kind) {
   return { site: s, imgs };
 }
 function template(name) {
-  const dir = path.join(ROOT, 'public', 'templates', name);
+  // 指紋は、固定の写しで取る(本物の public/templates/ は AI の大きい直しで変わる。ミスの記録 B-9)
+  const dir = path.join(ROOT, 'tests', 'fixtures', 'templates', name);
   const site = JSON.parse(fs.readFileSync(path.join(dir, 'site.json'), 'utf8'));
   const imgs = {};
   for (const a of site.絵 || []) imgs[a.ファイル] = fs.readFileSync(path.join(dir, a.ファイル));
@@ -148,7 +149,8 @@ for (const [n, o] of Object.entries(edge)) cases[n] = { build: () => place(sampl
 const exportOld = process.env.CORE_EXPORT_GOLDEN ? (await import(pathToFileURL(process.env.CORE_EXPORT_GOLDEN).href)).exportSite : exportSite;
 function runCase(c) {
   const p = c.build();
-  const r = exportOld({ store: p.store, backup: null, id: p.id, ...(c.opts || {}) });
+  // 指紋は、決まった元の値で取る(初めの見た目 hajime.mjs は AI の大きい直しで変わる。ミスの記録 B-9)
+  const r = withHajime(HAJIME_DEFAULTS, () => exportOld({ store: p.store, backup: null, id: p.id, ...(c.opts || {}) }));
   return { p, r, print: resultPrint(r, p.dest) };
 }
 

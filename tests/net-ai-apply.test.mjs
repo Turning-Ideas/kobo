@@ -9,7 +9,8 @@ import { checkSite } from '../public/shared/model.mjs';
 import { applyFix, applyAll, stateOf, fixFits, contrast } from '../public/net/ai-apply.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const cafe = () => JSON.parse(readFileSync(join(ROOT, 'public/templates/cafe/site.json'), 'utf8'));
+// 固定の写しを読む(本物の public/templates/ は AI の大きい直しで字の大きさや色が変わる。ミスの記録 B-9)
+const cafe = () => JSON.parse(readFileSync(join(ROOT, 'tests/fixtures/templates/cafe/site.json'), 'utf8'));
 
 // app.js の studio.change と同じ作り(checkSite を通らない形は積まない・投げたら何も積まない)
 function makeStudio(site, { readOnly = false } = {}) {

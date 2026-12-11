@@ -55,3 +55,11 @@ test('TB-4 持ち主の準備: 手順 9 の 3 種の鍵も AI に見せない(�
   const rule = t.slice(t.indexOf('**大事な決まり**'), t.indexOf('## '));
   assert.match(rule, /手順 9 で作る鍵\(GitHub の鍵・Claude の鍵・工房の鍵\)も、AI に見せない/);
 });
+
+test('TB-5 持ち主の準備: 大きい直しの回数の上限は、機械の設定の数と同じ(ミスの記録 B-8)', { skip: !existsSync(ownerPath) }, () => {
+  const t = readFileSync(ownerPath, 'utf8');
+  const limits = JSON.parse(readFileSync(join(top, '機械', '設定.json'), 'utf8'))['上限'];
+  assert.ok(t.includes(`1 つの頼みで ${limits['頼み1つ']} 回まで`), '1 つの頼みの回数');
+  assert.ok(t.includes(`1 日では、全体で ${limits['1日の全体']} 回までです`), '1 日の全体の回数');
+  assert.doesNotMatch(t, /1 日の回数の上限はありません/);
+});

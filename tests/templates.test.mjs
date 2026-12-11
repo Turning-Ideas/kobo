@@ -24,19 +24,20 @@ fs.mkdirSync(TMP, { recursive: true });
 after(() => { try { safeCleanTmp(TMP, { workDir: ROOT, maxEntries: 5000 }); } catch { /* 次の回で掃除 */ } });
 
 const names = fs.readdirSync(TPL_DIR, { withFileTypes: true }).filter((e) => e.isDirectory() && fs.existsSync(path.join(TPL_DIR, e.name, 'site.json'))).map((e) => e.name).sort();
-const readSite = (name) => JSON.parse(fs.readFileSync(path.join(TPL_DIR, name, 'site.json'), 'utf8'));
+const readSite = (name, from = TPL_DIR) => JSON.parse(fs.readFileSync(path.join(from, name, 'site.json'), 'utf8'));
+const FIXED_TPL = path.join(ROOT, 'tests', 'fixtures', 'templates'); // 固定の写し(ミスの記録 B-9)
 const count = (s, re) => (s.match(re) || []).length;
 let seq = 0;
 
 // テンプレートの写しを作って書き出す。口は lib/templates.mjs。
 // 既知の穴(報告済み): 絵が 0 枚のテンプレートは、lib/templates.mjs が新しいサイトのフォルダを作らず 500 になる。その時だけ store の口で写す
-function copyAndExport(name, mutate) {
+function copyAndExport(name, mutate, from = TPL_DIR) {
   const store = createStore({ outDir: path.join(TMP, `o${++seq}`) });
-  const tpl = createTemplates({ store, templatesDir: TPL_DIR });
+  const tpl = createTemplates({ store, templatesDir: from });
   let o = tpl.open(name);
   let viaTemplates = o.ok;
   if (!o.ok) {
-    const base = readSite(name);
+    const base = readSite(name, from);
     assert.equal(o.status, 500, JSON.stringify(o));
     assert.equal(base.絵.length, 0, '絵があるのに開けない');
     const made = store.createSite(name).site;
@@ -141,19 +142,19 @@ for (const n of names) {
 
 // ---------- 外すと落ちる ----------
 test('W21-1x 外すと落ちる: 空の絵に「絵の id」を入れた写し・字に「、」を足した写し・style 属性を足した書き出しは、確かめが見つける', () => {
-  const n = names[0];
+  const n = 'cafe'; // 絵の物がある固定の写し。本物のテンプレートは、写真を全部消す直しもある
   // 1. 絵の id が名簿に無い絵 → 「絵の入っていない絵」以外の知らせが出る
   const a = copyAndExport(n, (s) => {
     let done = false;
     for (const pg of s.ページ) walkElements(pg.中身, (el) => { if (!done && el.種類 === 'image') { el.中身.絵 = 'a9'; done = true; } });
-  });
+  }, FIXED_TPL);
   assert.equal(a.ex.ok, true, JSON.stringify(a.ex));
   assert.ok(a.ex.知らせ.some((x) => x.コード !== '絵が空'), '絵の id を入れた写しに、ほかの知らせが出る');
   // 2. 「、」が 3 つの文 → 文を確かめる.mjs が落ちる
   const b = copyAndExport(n, (s) => {
     let done = false;
     for (const pg of s.ページ) walkElements(pg.中身, (el) => { if (!done && el.種類 === 'text' && el.中身.見出しの段 === 'p') { el.中身.字 = '店で焙煎した豆を、注文ごとにひいて、香りを確かめて、お出しします。'; done = true; } });
-  });
+  }, FIXED_TPL);
   const files = fs.readdirSync(b.dir).filter((f) => f.endsWith('.html')).map((f) => path.join(b.dir, f));
   if (!IN_REPO) { // 文の決まりは作り手の PC にだけある
     const r = spawnSync(process.execPath, [path.join(KAISHA, 'ルール', '文を確かめる.mjs'), ...files], { encoding: 'utf8' });
@@ -163,10 +164,10 @@ test('W21-1x 外すと落ちる: 空の絵に「絵の id」を入れた写し�
   const c = copyAndExport(n, (s) => {
     let done = false;
     for (const pg of s.ページ) walkElements(pg.中身, (el) => { if (!done && el.種類 === 'image') { el.中身.説明 = ''; done = true; } });
-  });
+  }, FIXED_TPL);
   assert.ok(気をつける事(c.site).length >= 1, '説明の無い絵を見つける');
   // 4. 知らない見た目の名前 → checkSite が断る
-  const d = readSite(n);
+  const d = readSite(n, FIXED_TPL);
   d.ページ[0].中身.見た目 = { pc: { 知らない名前: 1 } };
   assert.equal(checkSite(d).ok, false);
 });
