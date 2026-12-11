@@ -63,6 +63,7 @@ export async function deliverBefore({ event, gh, cfg, mainSha, watch = watchAt, 
 export async function deliverAfter({ gh, cfg, pr, sha, base, issue, watch = watchAt, now = Date.now() }) {
   const pull = await gh.pull(pr);
   if (pull.head.sha !== sha) return { did: 'stale' };
+  if (pull.state !== 'open') return { did: 'closedPull' }; // 作っている間に新しい申し出が出て閉じた(設計書 18-20 の 1)
   if (!issue) return { did: 'noIssue' }; // 作り手の申し出: 段の行は書かない(試しの工房だけ)
   await gh.comment(issue, stateLine({ state: 'passed', pr, sha, base }, 'passed'));
   if (authorKind(pull, cfg) !== 'revert') return { did: 'passed' };

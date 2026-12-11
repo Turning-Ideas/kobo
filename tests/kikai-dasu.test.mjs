@@ -86,6 +86,7 @@ test('DS-2 断り: 決まった字と帳面だけ。印と変更が両方あっ�
     assert.equal(r.code, 0);
     assert.deepEqual(r.gh.writes().map((c) => c[0]), ['comment', 'comment']);
     assert.equal(r.gh.of('comment')[0][2], REFUSE_TEXT);
+    assert.deepEqual(r.outputs, { refused: 'true' }, '印だけの断りも門に返す(設計書 18-20 の 2)');
   }
   const rules = fs.readFileSync(path.join(TEMPLATE_ROOT, 'CLAUDE.md'), 'utf8').replace(/\r\n/g, '\n');
   assert.ok(rules.includes('```\n' + REFUSE_TEXT + '\n```'), '決まりの断りの字と同じ');
@@ -210,6 +211,14 @@ test('DS-9 AI の字は整えてから書く(印・@・#番号・URL をなく�
   }
   for (const link of ['[ここ](//evil.example/a)', '[ここ](https:\\/\\/evil.example/a)', '![](//evil.example/a.png)']) assert.ok(!/\]\(/.test(cleanText(link, 500)), link);
   assert.ok(!cleanText('GH-5 を閉じる', 100).includes('GH-5'));
+  // # は数字の前だけ消す。見出しの ## は残す(設計書 18-20 の 3)
+  assert.equal(cleanText('## 変えた所\n- 字を 20 に', 100), '## 変えた所\n- 字を 20 に');
+  assert.equal(cleanText('## 3 つ確かめる\n### 1. 見た目 #4', 100), '## 3 つ確かめる\n### 1. 見た目 ＃4');
+  for (const ch of ['\u200b', '\u200f', '\u202e', '\u2066', '\ufeff', '\u00ad', '\u2060']) assert.equal(cleanText('a' + ch + 'b', 10), 'a b', ch.codePointAt(0).toString(16));
+  for (const bad of ['fixes #5', 'repo#5', 'closes # 5', 'x#\u20605', 'x#\u00ad5', 'x#\u180e5', 'x#\u20645', 'x#\u30005', 'x#５']) {
+    const out = cleanText(bad, 100);
+    assert.ok(!out.includes('#') && out.includes('＃'), bad + ' / ' + out);
+  }
   assert.ok(cleanText('a'.repeat(9000), 2800).length === 2800);
 });
 

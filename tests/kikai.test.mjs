@@ -185,7 +185,7 @@ test('K-7b 門(後): 作る係と出す係の組み合わせ 5 つ・作る係�
     [{ claude: 'cancelled', dasu: 'skipped', refused: '' }, 'timeout', NOTES.timeout],
     [{ claude: 'failure', dasu: 'skipped', refused: '' }, 'stopped', NOTES.stopped],
     [{ dasu: 'failure' }, 'stopped', NOTES.stopped],
-    [{ refused: 'true' }, 'stopped', NOTES.noPull],
+    [{ refused: 'true' }, 'stopped', NOTES.toMaker],
     [{}, 'checking', NOTES.checking],
   ];
   for (const [o, wrote, note] of cases) {
@@ -196,6 +196,39 @@ test('K-7b 門(後): 作る係と出す係の組み合わせ 5 つ・作る係�
   const g = fakeGh();
   assert.equal((await afterOf(g, { claude: 'skipped', dasu: 'skipped' })).wrote, null);
   assert.equal(g.written.length, 0);
+});
+
+test('K-7f 門(後): 同じ頼みの前の申し出だけを閉じる(checking の時だけ・番号の小さい物だけ)', async () => {
+  const mk = (n, o = {}) => appPull({ number: n, head: { sha: S('a'), ref: 'claude/issue-7-' + (4870000000 + n), repo: REPO }, ...o });
+  const pulls = {
+    5: mk(5), 6: mk(6),
+    8: mk(8, { user: human('designer') }), // 人の申し出
+    9: mk(9, { head: { sha: S('a'), ref: 'claude/issue-70-1', repo: REPO } }), // ほかの頼み(70)
+    10: mk(10, { head: { sha: S('a'), ref: 'claude/issue-7-x', repo: REPO } }), // 形の違う枝
+    11: mk(11, { state: 'closed' }),
+    12: runPull(),
+    13: mk(13), // 後から出た申し出
+    4: mk(4, { user: bot('other-app[bot]') }), // ほかのアプリの申し出
+  };
+  let g = fakeGh({ pulls });
+  const r = await afterOf(g);
+  assert.equal(r.wrote, 'checking');
+  assert.deepEqual(r.closed, [5, 6]);
+  assert.deepEqual(g.closed, [['pull', 5], ['pull', 6]]);
+  // 落ちた・止まった・出なかった・断った時は、前のよい申し出を閉じない
+  for (const o of [{ dasu: 'failure', redo: 'x' }, { claude: 'failure', dasu: 'skipped' }, { refused: 'true' }, { claude: 'cancelled' }]) {
+    g = fakeGh({ pulls: { 5: mk(5), 12: runPull() } });
+    await afterOf(g, o);
+    assert.deepEqual(g.closed, [], JSON.stringify(o));
+  }
+  g = fakeGh({ pulls: { 5: mk(5) } }); // 今回の申し出が無い
+  await afterOf(g);
+  assert.deepEqual(g.closed, []);
+  // 閉じられなくても checking は書いてあり、失敗にしない
+  g = fakeGh({ pulls: { 5: mk(5), 12: runPull() } });
+  g.closePull = async () => { throw new Error('403'); };
+  const r2 = await afterOf(g);
+  assert.equal(r2.wrote, 'checking'); assert.deepEqual(r2.closed, []);
 });
 
 test('K-7c 門(後)の値の読み方: 4 つそろって決まった形の時だけ', () => {
@@ -359,6 +392,10 @@ test('K-12 配る係(後): passed に base を付ける・指紋が変わった�
   assert.deepEqual([lastState(g, 7).state, lastState(g, 7).base], ['passed', S('b')]);
   g = fakeGh({ pulls: { 12: appPull() } });
   assert.equal((await deliverAfter({ gh: g, cfg: CFG, pr: 12, sha: S('c'), base: S('b'), issue: 7, watch: okWatch, now: NOW })).did, 'stale');
+  // 作っている間に閉じた申し出は「できました」を書かない(設計書 18-20 の 1)
+  const gc = fakeGh({ pulls: { 12: appPull({ state: 'closed' }) } });
+  assert.equal((await deliverAfter({ gh: gc, cfg: CFG, pr: 12, sha: S('a'), base: S('b'), issue: 7, watch: okWatch, now: NOW })).did, 'closedPull');
+  assert.equal(gc.written.length, 0);
   assert.equal(g.written.length, 0);
   const rp = appPull({ number: 30, user: bot(PUT), head: { sha: S('e'), ref: 'kobo-revert/kobo-ban-20261209-1000', repo: REPO }, body: '<!-- kobo:revert-issue=9 -->' });
   g = fakeGh({ pulls: { 30: rp }, issues: { 9: { number: 9, state: 'open', user: human('designer'), body: '', isPull: false, labels: ['kobo:revert'] } } });

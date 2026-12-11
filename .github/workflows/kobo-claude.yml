@@ -115,6 +115,7 @@ jobs:
       contents: read
     outputs:
       redo: ${{ steps.put.outputs.redo }}
+      refused: ${{ steps.put.outputs.refused }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -168,5 +169,5 @@ jobs:
           KOBO_TOKEN: ${{ steps.token.outputs.token }}
           CLAUDE_RESULT: ${{ needs.claude.result }}
           DASU_RESULT: ${{ needs.dasu.result }}
-          REFUSED: ${{ needs.claude.outputs.refused }}
+          REFUSED: ${{ needs.dasu.outputs.refused || needs.claude.outputs.refused }}
           REDO: ${{ needs.dasu.outputs.redo }}

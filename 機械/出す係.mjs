@@ -32,10 +32,12 @@ class Stop extends Error {
 export function cleanText(s, max) {
   return String(s)
     .replace(/\r\n?/g, '\n')
-    .replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩﻿]/g, ' ')
+    .replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u00ad\u180e\u2060-\u2064\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, ' ')
     .replace(/(?:[a-z][a-z0-9+.-]*:\/\/|www\.)[^\s)\]>]*/gi, '(URL は消しました)')
+    // # は数字の前だけ全角にする(#5・repo#5 で頼みの欄を閉じさせない。見出しの ## は残す。設計書 18-20 の 3)
     // [ ] と逆スラッシュも全角にする(「[ここ](//ほかの所)」の形のリンクを作らせない)。GH-5 の形の番号の参照も切る
-    .replace(/</g, '＜').replace(/>/g, '＞').replace(/@/g, '＠').replace(/#/g, '＃').replace(/&/g, '＆')
+    .replace(/</g, '＜').replace(/>/g, '＞').replace(/@/g, '＠').replace(/&/g, '＆')
+    .split('\n').map((l) => { const h = /^#{1,6}[ \t]+/.exec(l)?.[0] || ''; return h + l.slice(h.length).replace(/#(?=[\s\u3000]*[0-9０-９])/g, '＃'); }).join('\n')
     .replace(/\[/g, '［').replace(/\]/g, '］').replace(/\\/g, '＼').replace(/\bGH-(?=\d)/gi, 'GH－')
     .trim()
     .slice(0, max);
@@ -168,6 +170,7 @@ export async function run(args, { log = (s) => console.log(s), output = setOutpu
   try {
     const r = await deliver(args);
     if (r.pr) output('pr', String(r.pr));
+    if (r.did === 'refused') output('refused', 'true'); // 印だけの断りも、門が「作り手に」と書く
     log('出す係: ' + r.did + (r.pr ? ` ${r.pr}` : '') + (r.noLedger ? '(帳面の 1 行は書けませんでした: ' + ledger(args.turns, args.cost) + ')' : ''));
     return 0;
   } catch (e) {
