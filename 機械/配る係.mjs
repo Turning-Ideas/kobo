@@ -76,6 +76,7 @@ export async function deliverAfter({ gh, cfg, pr, sha, base, issue, watch = watc
     return { did: 'reverted', ver: r.ver };
   }
   if (r.note) await gh.comment(issue, stateLine({ state: 'failed', pr, sha }, r.note, r.reasons || []));
+  await gh.closeIssue(issue).catch(() => {}); // 戻せなかった頼みの欄は残さない(決定事項 2026-12-11 / 24)
   return { did: r.why };
 }
 

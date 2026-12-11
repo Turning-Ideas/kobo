@@ -139,7 +139,7 @@ export async function askClose({ key, repo, issue, fetchFn, timeoutMs } = {}) {
 // [この前の版に戻す]: 版の名前を書いた頼みの欄を作り、印 kobo:revert を付ける(AI は呼ばない。@claude を書かない)
 export async function askRevert({ key, repo, version, fetchFn, timeoutMs } = {}) {
   if (typeof version !== 'string' || !VERSION.test(version)) return { ok: false, kind: 'input', status: 0 };
-  const r = await send({ key, url: repoUrl(repo, '/issues'), method: 'POST', body: { title: `版を戻す: ${version}`, body: `<!-- kobo:revert-to=${version} -->\nこの版の前に戻してください`, labels: [ACTION_LABELS.revert] }, fetchFn, timeoutMs });
+  const r = await send({ key, url: repoUrl(repo, '/issues'), method: 'POST', body: { title: `版を戻す: ${version}`, body: `<!-- kobo:revert-to=${version} -->\nこの版の前に戻してください`, labels: [ACTION_LABELS.revert, BIG_LABEL] }, fetchFn, timeoutMs });
   return r.ok ? { ok: true, issue: r.data && r.data.number } : r;
 }
 

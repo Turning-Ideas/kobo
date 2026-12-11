@@ -215,7 +215,7 @@ test('DS-9 AI の字は整えてから書く(印・@・#番号・URL をなく�
   assert.equal(cleanText('## 変えた所\n- 字を 20 に', 100), '## 変えた所\n- 字を 20 に');
   assert.equal(cleanText('## 3 つ確かめる\n### 1. 見た目 #4', 100), '## 3 つ確かめる\n### 1. 見た目 ＃4');
   for (const ch of ['\u200b', '\u200f', '\u202e', '\u2066', '\ufeff', '\u00ad', '\u2060']) assert.equal(cleanText('a' + ch + 'b', 10), 'a b', ch.codePointAt(0).toString(16));
-  for (const bad of ['fixes #5', 'repo#5', 'closes # 5', 'x#\u20605', 'x#\u00ad5', 'x#\u180e5', 'x#\u20645', 'x#\u30005', 'x#５']) {
+  for (const bad of ['fixes #5', 'repo#5', 'closes # 5', 'x#\u20605', 'x#\u00ad5', 'x#\u180e5', 'x#\u20645', 'x#\u061c5', 'x#\u034f5', 'x#\u30005', 'x#５']) {
     const out = cleanText(bad, 100);
     assert.ok(!out.includes('#') && out.includes('＃'), bad + ' / ' + out);
   }

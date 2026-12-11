@@ -97,7 +97,7 @@ export async function gateAfter({ event, gh, cfg, claude, dasu, refused, redo = 
   if (refused === 'true') return say('stopped', 'toMaker');
   // この回の枝の申し出だけを見る(前の回の申し出を、今回の直しと取り違えない)
   const branch = `claude/issue-${t.issue}-${runId}`;
-  const pull = (await gh.pulls()).find((p) => p.user.type === 'Bot' && p.user.login === cfg.makeApp && p.head.ref === branch);
+  const pull = (await gh.pulls()).find((p) => p.state === 'open' && p.user.type === 'Bot' && p.user.login === cfg.makeApp && p.head.ref === branch);
   if (pull && /^[0-9a-f]{40}$/.test(pull.head.sha)) {
     await gh.comment(t.issue, stateLine({ state: 'checking', pr: pull.number, sha: pull.head.sha }, 'checking'));
     const closed = await closeOlder({ gh, cfg, issue: t.issue, current: pull.number });
@@ -111,7 +111,9 @@ export async function gateAfter({ event, gh, cfg, claude, dasu, refused, redo = 
 // 閉じられなくても段の行はもう書いてあるので、失敗にしない
 export async function closeOlder({ gh, cfg, issue, current }) {
   const prefix = `claude/issue-${issue}-`;
-  const old = (await gh.pulls()).filter((p) => p.state === 'open' && p.user.type === 'Bot' && p.user.login === cfg.makeApp
+  let all = [];
+  try { all = await gh.pulls(); } catch { return []; } // 読めない時も失敗にしない(Gemini の点検 2026-12-11)
+  const old = all.filter((p) => p.state === 'open' && p.user.type === 'Bot' && p.user.login === cfg.makeApp
     && p.head.ref.startsWith(prefix) && /^\d+$/.test(p.head.ref.slice(prefix.length)) && p.number < current);
   const done = [];
   for (const p of old) { try { await gh.closePull(p.number); done.push(p.number); } catch { /* 次の回でまた閉じる */ } }

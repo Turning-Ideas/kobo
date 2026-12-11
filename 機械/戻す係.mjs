@@ -40,6 +40,12 @@ export async function runRevert({ event, gh, cfg, revert = (v) => doRevert({ ver
   }
 }
 
+// 戻せなかった: 段の行 failed を書き、頼みの欄を閉じる(残さない。閉じるのに落ちても止めない)
+export async function failRevert(gh, issueNo, reason) {
+  await gh.comment(issueNo, stateLine({ state: 'failed' }, 'revertNo', [reason]));
+  await gh.closeIssue(issueNo).catch(() => {});
+}
+
 async function revertInner({ event, gh, cfg, revert, push, issueNo }) {
   const sender = event.sender || {};
   if (sender.type !== 'User') return { did: 'notUser' };
@@ -47,10 +53,10 @@ async function revertInner({ event, gh, cfg, revert, push, issueNo }) {
   const issue = await gh.issue(issueNo);
   if (issue.isPull || issue.state !== 'open' || !issue.labels.includes(ACTION_LABELS.revert)) return { did: 'notRequest' };
   const m = REVERT_TO.exec(issue.body);
-  if (!m || !VERSION.test(m[1])) { await gh.comment(issueNo, stateLine({ state: 'failed' }, 'revertNo', ['版の名前の形が違います'])); return { did: 'badVersion' }; }
+  if (!m || !VERSION.test(m[1])) { await failRevert(gh, issueNo, '版の名前の形が違います'); return { did: 'badVersion' }; }
   const r = revert(m[1]);
-  if (!r.ok) { await gh.comment(issueNo, stateLine({ state: 'failed' }, 'revertNo', [r.reason])); return { did: 'refused', reason: r.reason }; }
-  try { push(r.branch); } catch (e) { await gh.comment(issueNo, stateLine({ state: 'failed' }, 'revertNo', ['枝を上げられませんでした'])); return { did: 'pushFailed' }; }
+  if (!r.ok) { await failRevert(gh, issueNo, r.reason); return { did: 'refused', reason: r.reason }; }
+  try { push(r.branch); } catch (e) { await failRevert(gh, issueNo, '枝を上げられませんでした'); return { did: 'pushFailed' }; }
   const pull = await gh.createPull({ title: `版を戻す: ${m[1]}`, head: r.branch, body: `<!-- kobo:revert-issue=${issueNo} -->\n版 ${m[1]} の前(${r.base})に戻します。確かめが通ったら、試しの工房を作ってから自動で入れます。` });
   await gh.comment(issueNo, stateLine({ state: 'checking', pr: pull.number, sha: pull.head.sha }, 'checking'));
   return { did: 'pulled', pr: pull.number };
