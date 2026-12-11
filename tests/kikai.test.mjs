@@ -229,6 +229,14 @@ test('K-7f 門(後): 同じ頼みの前の申し出だけを閉じる(checking �
   g.closePull = async () => { throw new Error('403'); };
   const r2 = await afterOf(g);
   assert.equal(r2.wrote, 'checking'); assert.deepEqual(r2.closed, []);
+  // 2 回目の一覧が読めなくても失敗にしない
+  g = fakeGh({ pulls: { 5: mk(5), 12: runPull() } });
+  let n = 0; const orig = g.pulls.bind(g); g.pulls = async () => { if (n++) throw new Error('502'); return orig(); };
+  const r3 = await afterOf(g);
+  assert.equal(r3.wrote, 'checking'); assert.deepEqual(r3.closed, []);
+  // 今回の枝の申し出がもう閉じていたら、選ばない(前の申し出も閉じない)
+  g = fakeGh({ pulls: { 5: mk(5), 12: runPull({ state: 'closed' }) } });
+  assert.equal((await afterOf(g)).wrote, 'stopped'); assert.deepEqual(g.closed, []);
 });
 
 test('K-7c 門(後)の値の読み方: 4 つそろって決まった形の時だけ', () => {
@@ -401,6 +409,10 @@ test('K-12 配る係(後): passed に base を付ける・指紋が変わった�
   g = fakeGh({ pulls: { 30: rp }, issues: { 9: { number: 9, state: 'open', user: human('designer'), body: '', isPull: false, labels: ['kobo:revert'] } } });
   const r = await deliverAfter({ gh: g, cfg: CFG, pr: 30, sha: S('e'), base: S('b'), issue: 9, watch: okWatch, now: NOW });
   assert.equal(r.did, 'reverted'); assert.deepEqual(g.merged, [[30, S('e')]]); assert.equal(lastState(g, 9).state, 'reverted');
+  // 戻す申し出が入れられなかった時は、failed を書いて頼みの欄を閉じる(決定事項 2026-12-11 / 24)
+  g = fakeGh({ pulls: { 30: rp }, issues: { 9: { number: 9, state: 'open', user: human('designer'), body: '', isPull: false, labels: ['kobo:revert'] } } });
+  const rf = await deliverAfter({ gh: g, cfg: CFG, pr: 30, sha: S('e'), base: S('b'), issue: 9, watch: async () => ({ ok: false, reasons: ['だめ'] }), now: NOW });
+  assert.notEqual(rf.did, 'reverted'); assert.deepEqual(g.merged, []); assert.deepEqual(g.closed, [['issue', 9]]);
 });
 
 test('K-13 重ねる: 段 1 の直すだけの物だけ・外へは書かない', () => {
@@ -438,6 +450,7 @@ test('K-14 戻す係: 書く権限・版の名前の形を見て、枝を作り�
   g = fakeGh({ issues: issue9('<!-- kobo:revert-to=kobo-ban-20261209-1000 -->') });
   const r2 = await runRevert({ event: ev(), gh: g, cfg: CFG, revert: () => ({ ok: false, reason: 'あとの版の直しとぶつかるので、自動では戻せません' }), push: () => { throw new Error('上げない'); } });
   assert.equal(r2.did, 'refused'); assert.match(lastState(g, 9).note, /ぶつかる/);
+  assert.deepEqual(g.closed, [['issue', 9]], '戻せなかった頼みの欄は閉じる');
   assert.equal(called, 0);
 });
 
@@ -471,6 +484,7 @@ test('K-16 戻す係: 上げるのに落ちても、鍵の形を字に出さな�
     revert: (v) => ({ ok: true, branch: 'kobo-revert/' + v, base: 'kobo-ban-20261208-0900' }), push: () => { throw new Error('枝を上げられませんでした'); } });
   assert.equal(r.did, 'pushFailed');
   assert.equal(lastState(g, 9).state, 'failed');
+  assert.deepEqual(g.closed, [['issue', 9]], '戻せなかった頼みの欄は閉じる');
   assert.deepEqual(g.removed, [[9, 'kobo:revert']]);
   const src = fs.readFileSync(path.join(ROOT, '機械', '戻す係.mjs'), 'utf8');
   assert.match(src, /catch \{\n\s*\/\/[^\n]*\n\s*throw new Error\('枝を上げられませんでした'\)/, 'push の失敗は決まった字で投げ直す');

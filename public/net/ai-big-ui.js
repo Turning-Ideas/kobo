@@ -10,7 +10,7 @@ import { NAMES, NOTICES } from '../v4/words.mjs';
 import { saveGhKey, loadGhKey, checkGhKeyShape, hideGh } from './gh-key.mjs';
 import { looksKobo, parseKoboKey, saveKoboKey, loadName } from './kobo-key.mjs';
 import { maskText, hasKeyLoose } from './ai-page-data.mjs';
-import * as gh from './gh-call.mjs';
+import * as ghCall from './gh-call.mjs';
 import * as cfg from './gh-config.mjs';
 
 export const REQ_STORE_NAME = 'nocode-koubou-gh-req';
@@ -82,7 +82,7 @@ const readReq = (store) => {
 const writeReq = (store, v) => { try { if (store) store.setItem(REQ_STORE_NAME, v ? JSON.stringify(v) : 'null'); } catch { /* none */ } };
 const readLogin = (store) => { try { const v = store ? store.getItem(LOGIN_STORE_NAME) : null; return typeof v === 'string' && /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(v) ? v : ''; } catch { return ''; } };
 
-export function mountBig({ doc, make, button, store, win, log, fetchFn, repo = cfg.REPO, bots = cfg.BOTS, pollMs = POLL_MS }) {
+export function mountBig({ doc, make, button, store, win, log, fetchFn, repo = cfg.REPO, bots = cfg.BOTS, pollMs = POLL_MS, gh = ghCall }) {
   const ready = !!gh.parseRepo(repo);
   const call = (fn, args) => fn({ key: loadGhKey(store), repo, fetchFn, ...args });
   const scrollDown = () => { log.scrollTop = log.scrollHeight; };
@@ -131,7 +131,7 @@ export function mountBig({ doc, make, button, store, win, log, fetchFn, repo = c
   const confirmActs = make('div', 'ai-key-acts');
   const confirmNo = button('ai-btn', NAMES.cancel, () => { confirmSheet.hidden = true; onYes = null; });
   confirmNo.setAttribute('data-ai', 'big-confirm-no');
-  const confirmYes = button('ai-btn ai-btn-main', NAMES.aiApply, () => { const f = onYes; onYes = null; confirmSheet.hidden = true; if (f) f(); });
+  const confirmYes = button('ai-btn ai-btn-main', NAMES.aiApply, () => { const f = onYes; onYes = null; confirmSheet.hidden = true; if (f) return f(); });
   confirmYes.setAttribute('data-ai', 'big-confirm-yes');
   confirmActs.append(confirmNo, confirmYes);
   confirmSheet.append(confirmText, make('p', 'ai-key-line', NOTICES.bigWho), confirmActs);
@@ -149,7 +149,7 @@ export function mountBig({ doc, make, button, store, win, log, fetchFn, repo = c
   histList.setAttribute('data-ai', 'big-hist-list');
   histList.setAttribute('aria-live', 'polite');
   const histActs = make('div', 'ai-key-acts');
-  const histBack = button('ai-btn', NOTICES.bigHistClose, () => { histSheet.hidden = true; }); // 「前の版に戻す」と紛れないよう「閉じる」(画面点検 2026-12-10)
+  const histBack = button('ai-btn', NOTICES.bigHistClose, () => { histSheet.hidden = true; stopRevertPolls(); }); // 「前の版に戻す」と紛れないよう「閉じる」(画面点検 2026-12-10)
   histBack.setAttribute('data-ai', 'big-hist-back');
   histActs.appendChild(histBack);
   histSheet.append(make('p', 'ai-key-title', NAMES.bigHist), histList, histActs);
@@ -163,6 +163,8 @@ export function mountBig({ doc, make, button, store, win, log, fetchFn, repo = c
   let run = null;            // 動いている頼みの画面 { issue, box, ... }
   let visible = false;
   let timer = null;
+  let histGen = 0;           // 歴史の面を開き直した・閉じた回数(古い非同期を捨てる)
+  const revertWatches = new Set(); // 戻す頼みの見張り { issue, msg, timer, done, busy }
 
   // ---- 鍵 ----
   function needKey(then) {
@@ -374,19 +376,80 @@ export function mountBig({ doc, make, button, store, win, log, fetchFn, repo = c
   }
 
   // ---- 歴史と戻す ----
+  function finishRevert(w) {
+    w.done = true;
+    if (w.timer) { win.clearInterval(w.timer); w.timer = null; }
+    revertWatches.delete(w);
+  }
+  function pauseRevertPolls() {
+    for (const w of revertWatches) {
+      if (w.timer) { win.clearInterval(w.timer); w.timer = null; }
+    }
+  }
+  function stopRevertPolls() {
+    histGen++;
+    for (const w of [...revertWatches]) finishRevert(w);
+  }
+  function startRevertTimer(w) {
+    if (!w.done && !w.timer) w.timer = win.setInterval(() => pollRevert(w), pollMs);
+  }
+  function resumeRevertPolls() {
+    if (histSheet.hidden) return;
+    for (const w of revertWatches) startRevertTimer(w);
+  }
+  async function pollRevert(w) {
+    if (w.done || w.busy) return;
+    w.busy = true;
+    try {
+      const r = await call(gh.readComments, { issue: w.issue });
+      if (w.done || !revertWatches.has(w)) return;
+      if (!r || !r.ok) {
+        w.msg.textContent = ghWord(r ? r.kind : 'server');
+        if (r && KEY_TROUBLE.includes(r.kind)) finishRevert(w);
+        return;
+      }
+      const st = gh.readState(r.comments, bots);
+      if (!st) { w.msg.textContent = NOTICES.bigRevertSent; return; }
+      if (st.state === 'reverted') {
+        w.msg.textContent = NOTICES.bigReverted;
+        finishRevert(w);
+      } else if (st.state === 'failed') {
+        const note = typeof st.note === 'string' ? st.note.trim() : '';
+        w.msg.textContent = note || NOTICES.bigRevertFailed;
+        finishRevert(w);
+      } else if (st.state === 'closed' || st.state === 'stopped' || st.state === 'limit' || st.state === 'timeout') {
+        w.msg.textContent = viewOf(st).msg;
+        finishRevert(w);
+      } else {
+        w.msg.textContent = NOTICES.bigRevertSent;
+      }
+    } finally {
+      w.busy = false;
+    }
+  }
+  function watchRevert(issue, msg) {
+    const w = { issue, msg, timer: null, done: false, busy: false };
+    revertWatches.add(w);
+    startRevertTimer(w);
+  }
+
   async function openHistory() {
+    stopRevertPolls();
+    const myGen = histGen;
     histList.replaceChildren(make('p', 'ai-key-line', ready ? NOTICES.bigHistLoading : NOTICES.bigNotReady));
     histSheet.hidden = false;
     histBack.focus();
     if (!ready) return;
     if (!loadGhKey(store)) { histSheet.hidden = true; needKey(() => openHistory()); return; }
     const r = await call(gh.listRequests, { state: 'closed', per: HIST_MAX });
+    if (myGen !== histGen || histSheet.hidden) return;
     if (!r.ok) { histList.replaceChildren(make('p', 'ai-key-err', ghWord(r.kind))); return; }
     const rows = [];
     for (const it of r.list) {
       const c = await call(gh.readComments, { issue: it.issue });
+      if (myGen !== histGen || histSheet.hidden) return;
       const st = c.ok ? gh.readState(c.comments, bots) : null;
-      if (st && st.state === 'merged' && st.ver) rows.push({ title: it.title, ver: st.ver });
+      if (st && (st.state === 'merged' || st.state === 'reverted') && st.ver) rows.push({ title: st.state === 'reverted' ? NOTICES.bigRevertedTitle : it.title, ver: st.ver });
     }
     if (!rows.length) { histList.replaceChildren(make('p', 'ai-key-line', NOTICES.bigHistEmpty)); return; }
     histList.replaceChildren();
@@ -399,9 +462,12 @@ export function mountBig({ doc, make, button, store, win, log, fetchFn, repo = c
       const msg = make('span', 'ai-card-state');
       msg.setAttribute('aria-live', 'polite');
       const b = button('ai-btn', NAMES.bigRevert, () => ask(NOTICES.bigRevertQ, NAMES.bigDoRevert, async () => {
+        b.disabled = true;
         const x = await call(gh.askRevert, { version: row.ver });
+        if (myGen !== histGen || histSheet.hidden) return;
         msg.textContent = x.ok ? NOTICES.bigRevertSent : ghWord(x.kind);
-        if (x.ok) b.disabled = true;
+        if (!x.ok) { b.disabled = false; return; }
+        if (Number.isInteger(x.issue) && x.issue > 0) watchRevert(x.issue, msg);
       }));
       b.setAttribute('data-ai', 'big-revert');
       const acts = make('div', 'ai-card-acts');
@@ -433,9 +499,10 @@ export function mountBig({ doc, make, button, store, win, log, fetchFn, repo = c
     card,
     show(on) {
       visible = !!on;
-      if (visible) { resume(); if (run && !run.done) { poll(); startPoll(); } } else stopPoll();
+      if (visible) { resume(); if (run && !run.done) { poll(); startPoll(); } resumeRevertPolls(); }
+      else { stopPoll(); pauseRevertPolls(); }
     },
-    closed() { visible = false; stopPoll(); for (const s of sheets) s.hidden = true; afterKey = null; onYes = null; },
-    destroy() { stopPoll(); },
+    closed() { visible = false; stopPoll(); stopRevertPolls(); for (const s of sheets) s.hidden = true; afterKey = null; onYes = null; },
+    destroy() { stopPoll(); stopRevertPolls(); },
   };
 }

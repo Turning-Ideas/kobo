@@ -174,7 +174,7 @@ test('U8-8 にせの GitHub で 頼む → 段 → 全員に入れる → 戻す
   // 戻す(AI を呼ばない: @claude を書かない)
   const rv = await askRevert({ key: KEY, repo: REPO, version: 'kobo-ban-20261210-1437', fetchFn: f });
   assert.deepEqual(rv, { ok: true, issue: 2 });
-  assert.deepEqual(g.issues[1].labels, [ACTION_LABELS.revert]);
+  assert.deepEqual(g.issues[1].labels, [ACTION_LABELS.revert, BIG_LABEL], '戻す頼みも kobo-big(付けないと戻した版が直しの歴史に出ない。決定事項 2026-12-11 / 24)');
   assert.equal(g.issues[1].body.includes('@claude'), false);
   assert.ok(g.issues[1].body.includes('kobo:revert-to=kobo-ban-20261210-1437'));
 });
