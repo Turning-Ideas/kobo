@@ -56,7 +56,16 @@ export async function deliverBefore({ event, gh, cfg, mainSha, watch = watchAt, 
   const issue = kind === 'maker' ? null : issueOfPull(pull, cfg);
   const line = (state, note, reasons) => (issue ? gh.comment(issue, stateLine({ state, pr: prNo, sha: wr.head_sha }, note, reasons)) : null);
   // 戻す申し出が落ちた時は、申し出と頼みの欄を閉じる(残すと、もう一度戻す時の邪魔になる。ミスの記録 B-13)
-  const shut = async () => { if (kind !== 'revert') return; await gh.closePull(prNo).catch(() => {}); if (issue) await gh.closeIssue(issue).catch(() => {}); };
+  const shut = async () => {
+    if (kind !== 'revert') return;
+    await gh.closePull(prNo).catch(() => {});
+    if (!issue) return;
+    // 閉じるのは、開いている戻す頼み(本文に版の印)の欄だけ(点検 2026-12-11 の中 2)
+    const it = await gh.issue(issue).catch(() => null);
+    if (it && !it.isPull && it.state === 'open' && /<!-- kobo:revert-to=kobo-ban-\d{8}-\d{4} -->/.test(it.body || '')) await gh.closeIssue(issue).catch(() => {});
+  };
+  // 戻す申し出の確かめが、取り消し・飛ばし(別の実行が来る)の時は、何も書かず閉じない(点検 2026-12-11 の中 1)
+  if (kind === 'revert' && (wr.conclusion === 'cancelled' || wr.conclusion === 'skipped' || wr.conclusion === 'stale')) return { go: false, why: 'notDone', issue };
   if (wr.conclusion !== 'success') { await line('failed', kind === 'revert' ? 'revertNo' : 'testFail', kind === 'revert' ? [NOTE_TEST] : undefined); await shut(); return { go: false, why: 'testFail', issue }; }
   const w = await watch({ base: mainSha, head: wr.head_sha, mode: kind === 'maker' ? 'maker' : 'stage1' });
   if (!w.ok) { await line('failed', kind === 'revert' ? 'revertNo' : 'watchFail', w.reasons); await shut(); return { go: false, why: 'watchFail', issue }; }

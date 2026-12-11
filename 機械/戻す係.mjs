@@ -2,7 +2,7 @@
 // 工房の [この前の版に戻す] が作った頼みの欄(印 kobo:revert・本文の機械の印に版の名前)で動く:
 //   1. 印を付けたのが人で、書く権限がある
 //   2. 本文の印 <!-- kobo:revert-to=kobo-ban-… --> から版の名前を取る(形を確かめる。字をそのまま命令に入れない)
-//   3. 戻す機械.mjs で枝 kobo-revert/<版> を作る(段 1 の外・ぶつかる時は断る)
+//   3. 戻す機械.mjs で枝 kobo-revert/<版>-<頼みの番号> を作る(段 1 の外・ぶつかる時は断る)
 //   4. 枝を上げ、申し出を出す(本文に頼みの欄の番号の印)。段の行 checking を書く
 //   確かめが ✓ になったら、配る係が試しの工房を作り、そのまま入れる(入れる係と同じ確かめ)
 // 使い方(機械の決まりから): node 機械/戻す係.mjs
@@ -13,13 +13,13 @@ import { ACTION_LABELS } from '../public/net/gh-call.mjs';
 import { doRevert, VERSION } from '../戻す機械.mjs';
 import { makeGh } from './gh.mjs';
 import { stateLine } from './段の行.mjs';
-import { ROOT, loadConfig, ready, readEvent, isWriter } from './共通.mjs';
+import { ROOT, loadConfig, ready, readEvent, isWriter, isRevertBranch } from './共通.mjs';
 
 const REVERT_TO = /<!-- kobo:revert-to=(kobo-ban-\d{8}-\d{4}) -->/;
 
 // 枝を上げる(鍵は git の見出しに入れ、URL や字に出さない)
 function pushBranch(branch, { token, repo, cwd = ROOT }) {
-  if (!/^kobo-revert\/kobo-ban-\d{8}-\d{4}(?:-\d{1,9})?$/.test(branch)) throw new Error('枝の形');
+  if (!isRevertBranch(branch)) throw new Error('枝の形');
   const auth = Buffer.from(`x-access-token:${token}`).toString('base64');
   try {
     execFileSync('git', ['-c', `http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth}`, 'push', `https://github.com/${repo}.git`, `refs/heads/${branch}:refs/heads/${branch}`], { cwd, stdio: ['ignore', 'ignore', 'ignore'] });
@@ -57,7 +57,7 @@ async function revertInner({ event, gh, cfg, revert, push, issueNo }) {
   const r = revert(m[1], issueNo); // 枝の名前に頼みの番号を付ける(同じ版をもう一度戻す時にぶつからない。ミスの記録 B-13)
   if (!r.ok) { await failRevert(gh, issueNo, r.reason); return { did: 'refused', reason: r.reason }; }
   try { push(r.branch); } catch (e) { await failRevert(gh, issueNo, '枝を上げられませんでした'); return { did: 'pushFailed' }; }
-  const pull = await gh.createPull({ title: `版を戻す: ${m[1]}`, head: r.branch, body: `<!-- kobo:revert-issue=${issueNo} -->\n版 ${m[1]} の前(${r.base})に戻します。確かめが通ったら、試しの工房を作ってから自動で入れます。` });
+  const pull = await gh.createPull({ title: `版を戻す: ${m[1]}`, head: r.branch, body: `<!-- kobo:revert-issue=${issueNo} -->\n版 ${m[1]} の変更を取り消します(そのあとの直しは残ります)。確かめが通ったら、試しの工房を作ってから自動で入れます。` });
   await gh.comment(issueNo, stateLine({ state: 'checking', pr: pull.number, sha: pull.head.sha }, 'checking'));
   return { did: 'pulled', pr: pull.number };
 }
