@@ -171,11 +171,17 @@ export function mountNetPanel({ kuchi, studio = null, doc, win, startup = null, 
     } catch { /* 出なければ「ファイルが出ない時」で代わりに保存する */ }
   }
 
+  function nowHm() {
+    const d = new Date();
+    const p = (n) => String(n).padStart(2, '0');
+    return `${p(d.getHours())}:${p(d.getMinutes())}`;
+  }
+
   function showResult(dl) {
     dropResult();
     lastDl = dl;
     const line = make('p', 'np-result-line');
-    line.appendChild(make('span', 'np-result-text', NOTICES.npSavedDone));
+    line.appendChild(make('span', 'np-result-text', `${nowHm()} ${NOTICES.npSavedAt}`));
     line.appendChild(make('span', 'np-result-name', dl.名前));
     result.appendChild(line);
     result.appendChild(button('np-btn np-btn-sub', NOTICES.npSaveTrouble, async () => {

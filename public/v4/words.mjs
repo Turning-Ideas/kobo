@@ -157,6 +157,7 @@ export const NOTICES = {
   npOpenFile: '保存したファイルを開く',
   npUnsavedMark: '保存していません',
   npSavedDone: 'HTMLを保存しました',
+  npSavedAt: 'に保存しました',
   npSaveTrouble: 'ファイルが出ない時は、ここを押す',
   npStopSaveHint: '作りかけの物は、HTML保存で残せます',
   npAltOk: 'ファイルを保存しました',
