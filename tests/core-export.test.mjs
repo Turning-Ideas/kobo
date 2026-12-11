@@ -85,7 +85,8 @@ function sample(kind) {
   return { site: s, imgs };
 }
 function template(name) {
-  const dir = path.join(ROOT, 'public', 'templates', name);
+  // 指紋は、固定の写しで取る(本物の public/templates/ は AI の大きい直しで変わる。ミスの記録 B-9)
+  const dir = path.join(ROOT, 'tests', 'fixtures', 'templates', name);
   const site = JSON.parse(fs.readFileSync(path.join(dir, 'site.json'), 'utf8'));
   const imgs = {};
   for (const a of site.絵 || []) imgs[a.ファイル] = fs.readFileSync(path.join(dir, a.ファイル));
