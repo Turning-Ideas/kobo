@@ -586,14 +586,14 @@ test('K-19 機械が読みこむ置き場の物(機械/ の外)は、どれも�
   for (const p of ['ネット用に作る.mjs', 'ネット用を確かめる.mjs', '確かめる.mjs', 'tests/a.test.mjs', 'package.json']) assert.equal(ownerOnly(p), true, p);
 });
 
-test('K-20 1 日の上限(決定事項 2026-12-10 / 14・19): 設定は全体 8・1 人は null。上限なしの時はきょう 20 回動いても止めない・頼み 1 つで 4 回と混み具合は残る', async () => {
+test('K-20 1 日の上限(決定事項 2026-12-10 / 14・19・2026-12-11 / 30): 設定は全体も 1 人も null。上限なしの時はきょう 20 回動いても止めない・頼み 1 つで 4 回と混み具合は残る', async () => {
   const cfg = loadConfig();
-  assert.equal(cfg.limits.day, 8, '全体の上限は戻した(Q25)'); assert.equal(cfg.limits.person, null, '1 人ごとは無し'); assert.equal(cfg.limits.request, 4);
+  assert.equal(cfg.limits.day, null, '全体の上限は無し(2026-12-11 / 30「上限なくして」)'); assert.equal(cfg.limits.person, null, '1 人ごとは無し'); assert.equal(cfg.limits.request, 4);
   {
     const rs8 = Array.from({ length: 8 }, (_, i) => ({ id: 700 + i, status: 'completed', conclusion: 'success', created_at: '2026-12-10T01:00:00Z', actor: 'designer' }));
     const j8 = Object.fromEntries(rs8.map((r) => [r.id, [{ name: 'claude', status: 'completed', conclusion: 'success' }]]));
-    const r8 = await gateBefore({ event: commentEv(), gh: fakeGh({ runs: rs8, jobs: j8 }), cfg: { ...CFG, limits: cfg.limits }, now: NOW });
-    assert.equal(r8.why, 'limitDay', '本物の設定では、きょう 8 回動いたら止める');
+    const r8 = await gateBefore({ event: commentEv(), gh: fakeGh({ runs: rs8, jobs: j8 }), cfg: { ...CFG, limits: { ...cfg.limits, day: 8 } }, now: NOW });
+    assert.equal(r8.why, 'limitDay', '設定に 8 を入れれば、きょう 8 回動いたら止める(数を戻せる事)');
   }
   const NOLIM = { ...CFG, limits: { day: null, person: null, request: 4 } };
   const rs = Array.from({ length: 20 }, (_, i) => ({ id: 500 + i, status: 'completed', conclusion: 'success', created_at: '2026-12-10T01:00:00Z', actor: 'designer' }));
