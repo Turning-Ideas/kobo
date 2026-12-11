@@ -12,7 +12,7 @@ import { gateBefore, gateAfter, afterArgs } from '../機械/門.mjs';
 import { runPut } from '../機械/入れる係.mjs';
 import { runRevert } from '../機械/戻す係.mjs';
 import { deliverBefore, deliverAfter, overlay, previewOrigin } from '../機械/配る係.mjs';
-import { jstDayStart, banName, loadConfig, isRevertBranch, issueOfPull } from '../機械/共通.mjs';
+import { jstDayStart, banName, loadConfig, isRevertBranch, issueOfPull, modeOf } from '../機械/共通.mjs';
 import { safeCleanTmp } from './_片づけ.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -341,7 +341,7 @@ test('K-9 入れる係: 止まる(Merge しない・印は外す)', async () => 
   r = await runPut({ event: labelEv('kobo:merge', human('mochinushi')), gh: g, cfg: CFG, watch: ownerWatch, now: NOW });
   // 設計書 16-2 の 1: デザイナーの鍵も持ち主の名前で動くので、持ち主の印でも入れない(持ち主が GitHub の画面で入れる)
   assert.equal(r.did, 'owner', '持ち主の名前の印でも、機械を変える申し出は入れない'); assert.equal(g.merged.length, 0);
-  assert.match(lastState(g, 7).note, /持ち主が GitHub で入れます/);
+  assert.match(lastState(g, 7).note, /持ち主が GitHub で中身を見て入れます/);
   assert.deepEqual(g.removed, [[7, 'kobo:merge']], '印は外す');
 });
 
@@ -631,4 +631,51 @@ test('K-22 本物の置き場では、機械の設定のアプリの名前が空
   assert.ok(cfg.makeApp, '作るアプリの名前が空です(作業場の型の設定を、そのまま写していないか)');
   assert.ok(cfg.putApp, '入れるアプリの名前が空です');
   assert.ok(cfg.pages, '試しの置き場の名前が空です');
+});
+
+test('K-23 段「全部」: 作るアプリの申し出は all で見る(戻す係は段 1・作り手は maker)。設定の字が「全部」の時だけ all', async () => {
+  const ALLCFG = { ...CFG, stage: 'all' };
+  assert.equal(modeOf('app', ALLCFG), 'all'); assert.equal(modeOf('app', CFG), 'stage1');
+  assert.equal(modeOf('revert', ALLCFG), 'stage1'); assert.equal(modeOf('maker', ALLCFG), 'maker'); assert.equal(modeOf(null, ALLCFG), 'stage1');
+  const tmp = path.join(TMP, 'stage');
+  for (const [v, want] of [['全部', 'all'], ['段1', 'stage1'], [undefined, 'stage1'], ['all', 'stage1'], [1, 'stage1']]) {
+    fs.mkdirSync(path.join(tmp, '機械'), { recursive: true });
+    fs.writeFileSync(path.join(tmp, '機械', '設定.json'), JSON.stringify(v === undefined ? {} : { 変えてよい所: v }));
+    fs.writeFileSync(path.join(tmp, '機械', '作り手.json'), '{}');
+    assert.equal(loadConfig(tmp).stage, want, String(v));
+  }
+  // 配る係: 全部で持ち主の道・重ねられない物がある時は、試しを作らず ownerOnly の段の行
+  const seen = [];
+  const g = fakeGh({ pulls: { 12: appPull() } });
+  const r = await deliverBefore({ event: wrEv(), gh: g, cfg: ALLCFG, mainSha: S('b'), watch: async (a) => { seen.push(a.mode); return { ok: true, reasons: [], needOwner: true, files: [{ path: 'public/net/ai-call.mjs', status: 'M', after: 'x' }] }; }, put: () => { throw new Error('重ねない'); } });
+  assert.deepEqual(seen, ['all']);
+  assert.equal(r.go, false); assert.equal(r.why, 'owner');
+  assert.match(lastState(g, 7).note, /持ち主が GitHub で中身を見て入れます/);
+  // 配る係: 持ち主の道なら、v4 の JS を直すだけでも試しを作らない(安全点検 1)
+  const g2 = fakeGh({ pulls: { 12: appPull() } });
+  const r2 = await deliverBefore({ event: wrEv(), gh: g2, cfg: ALLCFG, mainSha: S('b'), watch: async () => ({ ok: true, reasons: [], needOwner: true, files: [{ path: 'public/v4/app.js', status: 'M', after: 'x' }] }), put: () => { throw new Error('重ねない'); } });
+  assert.equal(r2.go, false); assert.equal(r2.why, 'owner');
+  // 全部でも、段 1 の中だけの申し出は今までどおり試しを作る
+  const g4 = fakeGh({ pulls: { 12: appPull() } });
+  const r4 = await deliverBefore({ event: wrEv(), gh: g4, cfg: ALLCFG, mainSha: S('b'), watch: async () => ({ ok: true, reasons: [], needOwner: false, files: [{ path: 'public/v4/editor.css', status: 'M', after: 'x' }] }), put: (f) => f.map((x) => x.path) });
+  assert.equal(r4.go, true); assert.deepEqual(r4.laid, ['public/v4/editor.css']);
+  // 入れる係: 全部で持ち主の道の申し出は、印では入れない
+  const g3 = fakeGh({ comments: { 7: passedComments() }, pulls: { 12: appPull() } });
+  const r3 = await runPut({ event: labelEv(), gh: g3, cfg: ALLCFG, watch: async (a) => { assert.equal(a.mode, 'all'); return { ok: true, reasons: [], needOwner: true }; }, now: NOW });
+  assert.equal(r3.did, 'owner'); assert.equal(g3.merged.length, 0);
+});
+
+test('K-24 重ねる: 段 1 の物だけ(v4 の JS・足す・外・守りは重ねない。安全点検 1)', () => {
+  const root = path.join(TMP, 'ov2');
+  fs.mkdirSync(path.join(root, 'public', 'v4'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'public', 'v4', 'app.js'), 'old');
+  const done = overlay([
+    { path: 'public/v4/app.js', status: 'M', after: 'new' },
+    { path: 'public/net/ai-call.mjs', status: 'M', after: 'evil' },
+    { path: 'public/v4/new.js', status: 'A', after: 'add' },
+    { path: '機械/設定.json', status: 'M', after: '{}' },
+  ], root);
+  assert.deepEqual(done, []);
+  assert.equal(fs.readFileSync(path.join(root, 'public', 'v4', 'app.js'), 'utf8'), 'old');
+  assert.ok(!fs.existsSync(path.join(root, 'public', 'net')) && !fs.existsSync(path.join(root, '機械')));
 });

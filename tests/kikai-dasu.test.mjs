@@ -12,7 +12,8 @@ import { run as tsukuru } from '../機械/作る係/作る.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TMP = path.join(ROOT, '出力', '_tmp', 'dasu-' + process.pid);
-after(() => { safeCleanTmp(TMP, { workDir: ROOT }); });
+// この試験の作業の場所は、包みが多く 500 を超える(DS-14 で足した。決まった場所 出力/_tmp/dasu-<番号> だけ)
+after(() => { safeCleanTmp(TMP, { workDir: ROOT, maxEntries: 1000 }); });
 
 const BASE = 'b'.repeat(40);
 const CSS = 'public/v4/a.css';
@@ -298,6 +299,12 @@ test('DS-12 gh: commit を作る口は決まった道にだけ送る・形の違
   assert.deepEqual(sent[3][2], { base_tree: S, tree: [{ path: CSS, mode: '100644', type: 'blob', sha: S }] });
   assert.deepEqual(sent[4][2], { message: 'm', tree: S, parents: [S] });
   assert.deepEqual(sent[5][2], { ref: 'refs/heads/claude/issue-5-1', sha: S });
+  // 段「全部」: 書く口は JS も足すも受けるが、機械と守り・git・部品・環境の値は断る(安全点検 2。2 重の守り)
+  await gh.createTree(S, [{ path: 'public/v4/新しい部品.js', sha: S }], true);
+  for (const p of ['sub/.git/x', '.git', 'public/v4/CLAUDE.md', '機械/設定.json', 'public/net/ai-call.mjs', '.github/x.yml', '.git/config', 'node_modules/a.js', '.env', '../x', 'tests/a.mjs']) await assert.rejects(gh.createTree(S, [{ path: p, sha: S }], true), /形/, p);
+  await assert.rejects(gh.createTree(S, [{ path: 'public/v4/app.js', sha: S }]), /形/, '段 1 のままなら JS は断る');
+  await assert.rejects(gh.createTree(S, Array.from({ length: 21 }, (_, i) => ({ path: 'public/v4/a' + i + '.js', sha: S })), true), /形/);
+  sent.length = 0;
   const gh2 = makeGh({ token: 'x'.repeat(30), repo: 'o/r', fetchFn: async (url) => { sent.push(['GET', url.split('/repos/o/r')[1]]); return { status: 200, json: async () => [{ number: 7, head: { ref: 'claude/issue-5-1' } }] }; } });
   assert.equal(await gh2.pullOfBranch('claude/issue-5-1'), 7);
   assert.equal(await gh2.pullOfBranch('claude/issue-5-2'), 0);
@@ -309,4 +316,22 @@ test('DS-12 gh: commit を作る口は決まった道にだけ送る・形の違
   await assert.rejects(gh.createTree(S, [{ path: '機械/gh.mjs', sha: S }]));
   await assert.rejects(gh.createCommit({ message: 'm', tree: 'x', parent: S }));
   assert.equal(sent.length, count, 'どれも送っていない');
+});
+
+test('DS-14 段「全部」: 足したファイル・JS の直しも申し出にする(見張りは全部の形)。消すは止まる。段 1 は今までどおり止まる', async () => {
+  const JS = 'public/v4/app.js';
+  const NEW = 'public/v4/新しい部品.js';
+  const o = { list: [{ path: JS, kind: 'modified' }, { path: NEW, kind: 'added' }], files: { [JS]: 'b();\n', [NEW]: 'c();\n' }, before: { [JS]: 'a();\n' } };
+  const r = await go(o, { stage: 'all' });
+  assert.equal(r.code, 0, r.logs.join('\n'));
+  assert.ok(r.gh.writes().length > 0);
+  assert.equal(r.gh.of('createTree')[0][3], true, '書く口にも全部の印を渡す(書く口の 2 重の守りが全部の形で効く)');
+  const r1 = await go(o);
+  assert.equal(r1.code, 1); assert.deepEqual(r1.gh.writes(), []);
+  assert.match(r1.logs.join('\n'), /足した・消した/, '段 1 では足したファイルを先に断る');
+  const r2 = await go({ list: [{ path: CSS, kind: 'deleted' }], files: {} }, { stage: 'all' });
+  assert.equal(r2.code, 1); assert.deepEqual(r2.gh.writes(), []);
+  // 全部でも、機械と守りの物は止まる
+  const r3 = await go({ list: [{ path: '機械/設定.json', kind: 'modified' }], files: { '機械/設定.json': '{}' }, before: { '機械/設定.json': '{"a":1}' } }, { stage: 'all' });
+  assert.equal(r3.code, 1); assert.deepEqual(r3.gh.writes(), []);
 });

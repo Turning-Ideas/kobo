@@ -11,10 +11,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { kindOf } from '../見張り.mjs';
+import { overlayOk } from '../見張り.mjs';
 import { makeGh } from './gh.mjs';
 import { stateLine } from './段の行.mjs';
-import { ROOT, loadConfig, ready, readEvent, setOutput, issueOfPull, authorKind, sameRepoToMain } from './共通.mjs';
+import { ROOT, loadConfig, ready, readEvent, setOutput, issueOfPull, authorKind, sameRepoToMain, modeOf } from './共通.mjs';
 import { watchAt } from './見張りを当てる.mjs';
 import { mergeChecked } from './入れる係.mjs';
 import { readState } from '../public/net/gh-call.mjs';
@@ -41,11 +41,11 @@ const SHA = /^[0-9a-f]{40}$/;
 export const previewOrigin = (cfg, pr) => `https://pr-${pr}.${cfg.pages}.pages.dev`;
 export const mainOrigin = (cfg) => `https://${cfg.pages}.pages.dev`;
 
-// 段 1 の直すだけの物を、作業場に重ねる(道は見張りが段 1 と言った物だけ。外へ書かない)
+// 段 1 の物を直すだけの物を、作業場に重ねる(見張りの overlayOk。JS は重ねない=安全点検 1。外へ書かない)
 export function overlay(files, root = ROOT) {
   const done = [];
   for (const f of files) {
-    if (f.status !== 'M' || !kindOf(f.path) || f.after === undefined) continue;
+    if (!overlayOk(f)) continue;
     const dest = path.resolve(root, ...f.path.split('/'));
     if (!dest.startsWith(path.resolve(root) + path.sep)) continue;
     fs.writeFileSync(dest, f.after);
@@ -83,8 +83,11 @@ export async function deliverBefore({ event, gh, cfg, mainSha, watch = watchAt, 
   // 戻す申し出の確かめが、取り消し・飛ばし(別の実行が来る)の時は、何も書かず閉じない(点検 2026-12-11 の中 1)
   if (kind === 'revert' && (wr.conclusion === 'cancelled' || wr.conclusion === 'skipped' || wr.conclusion === 'stale')) return { go: false, why: 'notDone', issue };
   if (wr.conclusion !== 'success') { await line('failed', kind === 'revert' ? 'revertNo' : 'testFail', kind === 'revert' ? [NOTE_TEST] : undefined); await shut(); return { go: false, why: 'testFail', issue }; }
-  const w = await watch({ base: mainSha, head: wr.head_sha, mode: kind === 'maker' ? 'maker' : 'stage1' });
+  const mode = modeOf(kind, cfg);
+  const w = await watch({ base: mainSha, head: wr.head_sha, mode });
   if (!w.ok) { await line('failed', kind === 'revert' ? 'revertNo' : 'watchFail', w.reasons); await shut(); return { go: false, why: 'watchFail', issue }; }
+  // 段「全部」で持ち主の確かめが要る申し出(段 1 の外にかかる)は、試しを作らず持ち主に回す(安全点検 1。設計書 19-2)
+  if (mode === 'all' && w.needOwner) { await line('failed', 'ownerOnly'); return { go: false, why: 'owner', issue }; }
   const laid = put(w.files);
   return { go: true, why: 'ok', issue, pr: prNo, sha: wr.head_sha, base: mainSha, origin: previewOrigin(cfg, prNo), laid };
 }

@@ -65,7 +65,14 @@ function newHits(re, before, after) {
 // 機械が鍵を持ったまま読みこむ物(gh-call・model)・試しの工房を作る道具・確かめの道具も入れる(安全点検 中-3)
 const OWNER_ONLY = [/^\.github\//, /^置き場の型\//, /^機械\//, /^見張り\.mjs$/, /^CLAUDE\.md$/,
   /^public\/net\/gh-call\.mjs$/, /^public\/shared\/model\.mjs$/, /^ネット用に作る\.mjs$/, /^ネット用を確かめる\.mjs$/, /^戻す機械\.mjs$/, /^版の道具\.mjs$/,
-  /^確かめる\.mjs$/, /^tests\//, /^package(-lock)?\.json$/, /^\.npmrc$/, /^\.gitattributes$/];
+  /^確かめる\.mjs$/, /^tests\//, /^package(-lock)?\.json$/, /^\.npmrc$/, /^\.gitattributes$/,
+  // 段「全部」の安全点検 3: 試しの工房を作る job(Cloudflare の鍵がある)が読みこむ物・CSP の札・配る名簿・版の道具
+  /^public\/net\/(fuda-check|ai-call|ai-schema|ai-prompt|ai-budget)\.mjs$/, /^public\/net\/_headers\.tmpl$/, /^public\/net\/名簿\.json$/,
+  /^public\/core\/(zip|strip-meta)\.mjs$/, /^外に出さない言葉\.mjs$/, /^版を残す\.mjs$/, /^前の版に戻す\.mjs$/, /^版の一覧\.md$/,
+  // 安全点検 6: git の決まりと Claude の設定
+  /^\.gitmodules$/, /^\.gitignore$/, /^\.claude\//,
+  // 安全点検 N1: どの階層でも、Claude の決まり・MCP・Cloudflare の動く物と札
+  /(^|\/)CLAUDE(\.local)?\.md$/, /(^|\/)\.mcp\.json$/, /^functions\//, /(^|\/)_worker\.js$/, /(^|\/)_(headers|redirects)$/];
 export function ownerOnly(p) { return typeof p === 'string' && OWNER_ONLY.some((re) => re.test(p)); }
 
 // site.json の中の外の URL を数える(字の中のどこでも)
@@ -224,6 +231,7 @@ export function checkChange(change, opt = {}) {
     const needOwner = goneHajime || files.some((f) => ownerOnly(f?.path));
     return { ok: reasons.length === 0, reasons, needOwner };
   }
+  if (opt.mode === 'all') return checkAll(files, opt, reasons);
   if (files.length > LIMITS.files) reasons.push(`変えたファイルが多すぎます(${files.length} 個。${LIMITS.files} 個まで)`);
   let lines = 0;
   let outside = 0;
@@ -233,8 +241,52 @@ export function checkChange(change, opt = {}) {
     // 段 1 の外の道は、理由の字に出さない(申し出の道に @ などを入れて人を呼べないように。15-5 の 7)
     if (!kind) { outside++; continue; }
     if (f.status !== 'M') { reasons.push(`${p}: 足す・消す・名前を変えるは段 1 の外です(直すだけ)`); continue; }
+    lines += checkStage1File(f, kind, opt, reasons);
+  }
+  if (outside) reasons.unshift(`段 1 で変えてよい所の外の物が ${outside} 個あります`);
+  if (lines > LIMITS.lines) reasons.push(`変えた行が多すぎます(${lines} 行。${LIMITS.lines} 行まで)`);
+  return { ok: reasons.length === 0, reasons, needOwner: false };
+}
+
+// 段「全部」(設計書_使いながら直すAI 19 章): 機械と守り(OWNER_ONLY)は落とす。段 1 の物は今までの確かめ。段 1 の外は「持ち主の確かめが要る」(needOwner)
+export const LIMITS_ALL = Object.freeze({ files: 20, lines: 2000 });
+const badPath = (p) => typeof p !== 'string' || !p || p.includes('..') || p.includes('\\') || p.startsWith('/') || /^[A-Za-z]:/.test(p) || p.includes('\0');
+function checkAll(files, opt, reasons) {
+  if (files.length > LIMITS_ALL.files) reasons.push(`変えたファイルが多すぎます(${files.length} 個。${LIMITS_ALL.files} 個まで)`);
+  let lines = 0;
+  let bad = 0;
+  let guard = 0;
+  let needOwner = false;
+  for (const f of files) {
+    const p = f?.path;
+    if (badPath(p)) { bad++; continue; }
+    // 機械と守りの道も、理由の字には出さない(数だけ)
+    if (ownerOnly(p) || /(^|\/)\.git(\/|$)/.test(p) || /(^|\/)node_modules\//.test(p) || /(^|\/)\.env/.test(p)) { guard++; continue; }
+    const kind = kindOf(p);
+    if (kind && f.status === 'M') { lines += checkStage1File(f, kind, opt, reasons); continue; }
+    needOwner = true;
+    lines += (Number(f.added) || 0) + (Number(f.removed) || 0);
+  }
+  if (bad) reasons.unshift(`道の形がおかしい物が ${bad} 個あります`);
+  if (guard) reasons.unshift(`機械と守りの物が ${guard} 個あります(AI では変えられません)`);
+  if (lines > LIMITS_ALL.lines) reasons.push(`変えた行が多すぎます(${lines} 行。${LIMITS_ALL.lines} 行まで)`);
+  return { ok: reasons.length === 0, reasons, needOwner: reasons.length === 0 && needOwner };
+}
+
+// 試しの工房に重ねてよい物: 段 1 の物を直すだけ。JS・HTML は試しの工房に出さない
+// (試しの工房の札は GitHub と AI の送り先を許すので、AI の JS がデザイナーの鍵で直接入れてしまえる。安全点検 1)
+export function overlayOk(f) {
+  if (!f || f.status !== 'M' || badPath(f.path) || f.after === undefined) return false;
+  return Boolean(kindOf(f.path));
+}
+
+// 段 1 の物 1 つの確かめ。数えた行を返す
+function checkStage1File(f, kind, opt, reasons) {
+  const p = f.path;
+  let lines = 0;
+  {
     // 字のファイルは、ふつうの字(UTF-8)だけ。NUL などがあると git が行を数えず、人も差分を読めない。UTF-16 は下の確かめをすり抜ける
-    if (kind !== 'png' && typeof f.after === 'string' && BAD_TEXT.test(f.after)) { reasons.push(`${p}: ふつうの字でない物が入っています(UTF-8 の字だけ)`); continue; }
+    if (kind !== 'png' && typeof f.after === 'string' && BAD_TEXT.test(f.after)) { reasons.push(`${p}: ふつうの字でない物が入っています(UTF-8 の字だけ)`); return 0; }
     if (kind !== 'png') lines += (Number(f.added) || 0) + (Number(f.removed) || 0);
     if (kind === 'css') {
       for (const [name, re] of CSS_BAD) {
@@ -243,7 +295,7 @@ export function checkChange(change, opt = {}) {
       }
     } else if (kind === 'json') {
       let site;
-      try { site = JSON.parse(String(f.after)); } catch { reasons.push(`${p}: JSON として読めません`); continue; }
+      try { site = JSON.parse(String(f.after)); } catch { reasons.push(`${p}: JSON として読めません`); return lines; }
       const urls = externalUrls(site);
       if (urls.length) reasons.push(`${p}: 外の URL などが ${urls.length} 件あります(0 件まで)`);
       if (opt.checkSite) {
@@ -258,9 +310,7 @@ export function checkChange(change, opt = {}) {
       if (!PNG_SIG.every((x, i) => b[i] === x)) reasons.push(`${p}: PNG の絵ではありません`);
     }
   }
-  if (outside) reasons.unshift(`段 1 で変えてよい所の外の物が ${outside} 個あります`);
-  if (lines > LIMITS.lines) reasons.push(`変えた行が多すぎます(${lines} 行。${LIMITS.lines} 行まで)`);
-  return { ok: reasons.length === 0, reasons, needOwner: false };
+  return lines;
 }
 
 // ---- git から集める(CLI) ----
@@ -284,8 +334,10 @@ export function collect(base, head, cwd) {
     const [a, r] = counts.get(full) || ['0', '0'];
     const show = (ref) => { try { return git(['show', `${ref}:${full}`], root, true); } catch { return Buffer.alloc(0); } };
     const kind = kindOf(rel);
-    const before = kind && !status.startsWith('A') ? show(base) : undefined;
-    const after = kind && !status.startsWith('D') ? show(head) : undefined;
+    // 段 1 の物と、全部の時に試しへ重ねうる物(public/v4・public/templates)は中身も取る
+    const want = kind || /^public\/(v4|templates)\//.test(rel);
+    const before = want && !status.startsWith('A') ? show(base) : undefined;
+    const after = want && !status.startsWith('D') ? show(head) : undefined;
     files.push({ path: rel, status: status.trim(), added: a === '-' ? 0 : Number(a), removed: r === '-' ? 0 : Number(r),
       before: kind === 'png' ? before : before?.toString('utf8'), after: kind === 'png' ? after : after?.toString('utf8') });
   }

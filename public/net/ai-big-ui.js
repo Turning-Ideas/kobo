@@ -39,10 +39,15 @@ export function verLabel(ver) {
 
 export const cleanPublic = (v) => maskText(hideGh(typeof v === 'string' ? v : '')).text;
 
+// 変える所の字(look / template / それ以外=工房の動き)
+export const whereName = (area) => (area === 'template' ? NAMES.bigTemplate : area === 'look' ? NAMES.bigLook : NAMES.bigWork);
+// カードを出すか: 段 1 は見た目・テンプレートだけ。全部の時は、メモがある全部の要望(設計書 19 章)
+export const showCard = (area, stage = cfg.STAGE) => area === 'look' || area === 'template' || stage === 'all';
+
 export function requestText(memo, area) {
   const m = memo && typeof memo === 'object' ? memo : {};
   const s = (v) => { const t = cleanPublic(v).trim(); return t || '-'; };
-  const where = area === 'template' ? NAMES.bigTemplate : NAMES.bigLook;
+  const where = whereName(area);
   return {
     title: [...s(m.title)].slice(0, 40).join(''),
     body: [`${NAMES.bigQWhere}: ${s(m.scene)}`, `${NAMES.bigQTrouble}: ${s(m.trouble)}`, `${NAMES.bigQWant}: ${s(m.idea)}`, `${NAMES.bigWhere}: ${where}`].join('\n'),
@@ -82,7 +87,7 @@ const readReq = (store) => {
 const writeReq = (store, v) => { try { if (store) store.setItem(REQ_STORE_NAME, v ? JSON.stringify(v) : 'null'); } catch { /* none */ } };
 const readLogin = (store) => { try { const v = store ? store.getItem(LOGIN_STORE_NAME) : null; return typeof v === 'string' && /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(v) ? v : ''; } catch { return ''; } };
 
-export function mountBig({ doc, make, button, store, win, log, fetchFn, repo = cfg.REPO, bots = cfg.BOTS, pollMs = POLL_MS, gh = ghCall }) {
+export function mountBig({ doc, make, button, store, win, log, fetchFn, repo = cfg.REPO, bots = cfg.BOTS, pollMs = POLL_MS, gh = ghCall, stage = cfg.STAGE }) {
   const ready = !!gh.parseRepo(repo);
   const call = (fn, args) => fn({ key: loadGhKey(store), repo, fetchFn, ...args });
   const scrollDown = () => { log.scrollTop = log.scrollHeight; };
@@ -204,14 +209,14 @@ export function mountBig({ doc, make, button, store, win, log, fetchFn, repo = c
 
   // ---- 紫のカード ----
   function card(memo, area) {
-    if (area !== 'look' && area !== 'template') return null;
+    if (!memo || !showCard(area, stage)) return null;
     const req = requestText(memo, area);
     const box = make('div', 'ai-card ai-big');
     box.setAttribute('data-ai', 'big-card');
     box.dataset.state = 'new';
     box.appendChild(make('p', 'ai-big-kind', NAMES.bigKind));
     box.appendChild(make('p', 'ai-card-what', req.title));
-    const rows = [[NAMES.bigWhat, typeof memo.idea === 'string' && memo.idea ? memo.idea : req.title], [NAMES.bigWhere, area === 'template' ? NAMES.bigTemplate : NAMES.bigLook], [NAMES.bigWho, NOTICES.bigWho], [NAMES.bigCost, NOTICES.bigCostLine]];
+    const rows = [[NAMES.bigWhat, typeof memo.idea === 'string' && memo.idea ? memo.idea : req.title], [NAMES.bigWhere, whereName(area)], [NAMES.bigWho, NOTICES.bigWho], [NAMES.bigCost, NOTICES.bigCostLine]];
     for (const [k, v] of rows) box.appendChild(make('p', 'ai-card-why', `${k}: ${v}`));
     const acts = make('div', 'ai-card-acts');
     const state = make('span', 'ai-card-state');

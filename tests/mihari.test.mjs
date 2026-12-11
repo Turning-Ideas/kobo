@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkChange, kindOf, LIMITS } from '../見張り.mjs';
+import { checkChange, kindOf, LIMITS, LIMITS_ALL, overlayOk } from '../見張り.mjs';
 import { checkSite } from '../public/shared/model.mjs';
 import { TEMPLATE_NAMES } from '../public/core/template-core.mjs';
 
@@ -126,7 +126,7 @@ test('U1-12 作り手の形: 段 1 の外も通る・機械と守りを変える
   const m = (files) => checkChange({ files }, { mode: 'maker' });
   const plain = m([{ path: 'server.mjs', status: 'M' }, { path: 'public/v4/new.js', status: 'A' }]);
   assert.deepEqual(plain, { ok: true, reasons: [], needOwner: false });
-  for (const p of ['.github/workflows/kobo-check.yml', '機械/門.mjs', '見張り.mjs', '置き場の型/CLAUDE.md', 'CLAUDE.md']) {
+  for (const p of ['public/v4/CLAUDE.md', 'public/CLAUDE.local.md', '.mcp.json', 'functions/a.js', 'public/_worker.js', 'public/_headers', 'public/_redirects', 'public/net/fuda-check.mjs', 'public/net/ai-call.mjs', 'public/net/_headers.tmpl', 'public/net/名簿.json', 'public/core/zip.mjs', 'public/core/strip-meta.mjs', '外に出さない言葉.mjs', '版を残す.mjs', '前の版に戻す.mjs', '版の一覧.md', '.gitignore', '.gitmodules', '.claude/settings.json', '.github/workflows/kobo-check.yml', '機械/門.mjs', '見張り.mjs', '置き場の型/CLAUDE.md', 'CLAUDE.md']) {
     assert.equal(m([{ path: p, status: 'M' }]).needOwner, true, p);
   }
   for (const p of ['../x', 'a\\b', '/etc/x', '']) assert.equal(m([{ path: p, status: 'M' }]).ok, false, p);
@@ -281,4 +281,59 @@ test('U17-6 hajime.mjs は直すだけ(足す・消す・名前を変えるは�
   for (const s of ['A', 'D', 'R100', 'T']) assert.match(ok([hFile(H_TEXT, s)]).reasons.join(), /直すだけ/, s);
   assert.equal(ok([hFile(undefined)]).ok, false);
   assert.equal(ok([hFile(Buffer.from(H_TEXT))]).ok, false);
+});
+
+// ---- 段「全部」(設計書_使いながら直すAI 19 章) ----
+const ALL = { checkSite, mode: 'all' };
+const jsM = (p = 'public/v4/app.js') => ({ path: p, status: 'M', added: 3, removed: 1, before: 'a();\n', after: 'b();\n' });
+const cssM = (after = '.a{color:blue}') => ({ path: 'public/v4/editor.css', status: 'M', added: 1, removed: 1, before: '.a{color:red}', after });
+
+test('U19-1 全部: 段 1 の外の直し(JS・足す・net・core・public の外)は通るが、持ち主の確かめが要る', () => {
+  for (const f of [jsM(), { ...jsM('public/v4/new.js'), status: 'A', before: undefined }, jsM('public/net/ai-chat.js'), jsM('public/core/save-data.mjs'), jsM('public/shared/render.mjs'), jsM('server.mjs'), jsM('README.md'), { path: 'public/shared/hajime.mjs', status: 'D' }]) {
+    const r = checkChange({ files: [f] }, ALL);
+    assert.equal(r.ok, true, f.path + ' ' + r.reasons.join());
+    assert.equal(r.needOwner, true, f.path);
+  }
+});
+
+test('U19-2 全部: 段 1 の中だけの直しは、持ち主の確かめなし(今までどおり自動)', () => {
+  const r = checkChange({ files: [cssM()] }, ALL);
+  assert.deepEqual([r.ok, r.needOwner], [true, false]);
+});
+
+test('U19-3 全部: 機械と守り・git・部品・環境の値のファイルは落ちる(道は理由に出さない)', () => {
+  for (const p of ['public/v4/CLAUDE.md', 'public/CLAUDE.local.md', '.mcp.json', 'functions/a.js', 'public/_worker.js', 'public/_headers', 'public/_redirects', 'sub/.git/config', '.git', 'public/net/fuda-check.mjs', 'public/net/ai-call.mjs', 'public/net/_headers.tmpl', 'public/net/名簿.json', 'public/core/zip.mjs', 'public/core/strip-meta.mjs', '外に出さない言葉.mjs', '版を残す.mjs', '前の版に戻す.mjs', '版の一覧.md', '.gitignore', '.gitmodules', '.claude/settings.json', '.github/workflows/kobo-check.yml', '機械/設定.json', '機械/作る係/道の門.mjs', '見張り.mjs', 'CLAUDE.md', 'tests/mihari.test.mjs', '確かめる.mjs', 'ネット用に作る.mjs', 'ネット用を確かめる.mjs', '戻す機械.mjs', '版の道具.mjs', 'package.json', 'public/net/gh-call.mjs', 'public/shared/model.mjs', '置き場の型/CLAUDE.md', '.git/config', 'node_modules/x/index.js', 'public/.env', '.npmrc']) {
+    const r = checkChange({ files: [jsM(p)] }, ALL);
+    assert.equal(r.ok, false, p);
+    assert.equal(r.needOwner, false, p);
+    assert.ok(!r.reasons.join().includes(p), '道を理由に出さない: ' + p);
+  }
+  for (const p of ['../x.js', '/etc/x', 'C:/x', 'a\\b.js', '']) assert.equal(checkChange({ files: [jsM(p)] }, ALL).ok, false, p);
+});
+
+test('U19-4 全部: 段 1 の物の確かめは全部の時も効く(危ない CSS・hajime の形)', () => {
+  assert.equal(checkChange({ files: [cssM('@import "x.css"; .a{color:blue}')] }, ALL).ok, false);
+  const bad = { path: 'public/shared/hajime.mjs', status: 'M', added: 1, removed: 1, before: '', after: 'export default {};\n' };
+  assert.equal(checkChange({ files: [bad] }, ALL).ok, false);
+  // 段 1 の物と JS が混ざって、CSS が危ない時は落ちる(持ち主の道でも通さない)
+  assert.equal(checkChange({ files: [jsM(), cssM('.a{behavior:url(x)}')] }, ALL).ok, false);
+});
+
+test('U19-5 全部: 大きさの上限は 20 個・2000 行', () => {
+  assert.equal(LIMITS_ALL.files, 20); assert.equal(LIMITS_ALL.lines, 2000);
+  const many = Array.from({ length: 21 }, (_, i) => jsM('public/v4/a' + i + '.js'));
+  assert.equal(checkChange({ files: many }, ALL).ok, false);
+  assert.equal(checkChange({ files: many.slice(0, 20) }, ALL).ok, true);
+  assert.equal(checkChange({ files: [{ ...jsM(), added: 1500, removed: 501 }] }, ALL).ok, false);
+  assert.equal(checkChange({ files: [{ ...jsM(), added: 1500, removed: 500 }] }, ALL).ok, true);
+});
+
+test('U19-6 段 1 のまま(mode を付けない)なら、JS は今までどおり落ちる', () => {
+  const r = checkChange({ files: [jsM()] }, { checkSite });
+  assert.equal(r.ok, false); assert.equal(r.needOwner, false);
+});
+
+test('U19-7 試しに重ねてよい物: 段 1 の物を直すだけ(JS・svg・足す・net・core・外・守りは重ねない。安全点検 1)', () => {
+  assert.equal(overlayOk(cssM()), true);
+  for (const f of [jsM(), jsM('public/templates/cafe/x.svg'), { ...jsM('public/v4/new.js'), status: 'A' }, jsM('public/net/ai-call.mjs'), jsM('public/core/zip.mjs'), jsM('public/shared/render.mjs'), jsM('server.mjs'), jsM('public/v4/../net/x.js'), { ...jsM(), after: undefined }, { path: 'public/v4/app.js', status: 'D' }, null]) assert.equal(overlayOk(f), false, JSON.stringify(f && f.path));
 });

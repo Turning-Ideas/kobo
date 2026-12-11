@@ -7,8 +7,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { LIMITS } from '../../見張り.mjs';
-import { setOutput, readEvent, ROOT } from '../共通.mjs';
+import { LIMITS, LIMITS_ALL } from '../../見張り.mjs';
+import { setOutput, readEvent, ROOT, loadConfig } from '../共通.mjs';
 import { decide, TOOLS } from './道の門.mjs';
 import { hasKey } from './鍵の形.mjs';
 
@@ -44,7 +44,7 @@ export function promptOf(event, history = []) {
   return parts.join('\n');
 }
 
-export function systemOf(rules, memo) {
+export function systemOf(rules, memo, stage = 'stage1') {
   return [
     rules,
     '',
@@ -53,13 +53,15 @@ export function systemOf(rules, memo) {
     `- 案(ふつうの言葉で 3〜5 行。やる事・変えるファイルの数・大きさ): ${memo.an}`,
     `- 申し出の本文(試しの工房で触って確かめる事を 3 つ): ${memo.mo}`,
     `- 断る時は、案のファイルの 1 行目に ${REFUSE_MARK} と書きます。ほかのファイルは直しません。`,
-    '- Glob と Grep は、path に public/v4 か public/templates を必ず指定します。Grep は glob に *.css か **/site.json を指定します。',
+    stage === 'all'
+      ? '- 今の段は「全部」です(決まりの 1b)。Glob と Grep は、path を必ず指定します。'
+      : '- 今の段は「段 1」です。Glob と Grep は、path に public/v4 か public/templates を必ず指定します。Grep は glob に *.css か **/site.json を指定します。',
     '- ファイルは、Read で読んでから Edit で直します。',
   ].join('\n');
 }
 
-export function optionsOf({ root, rules, memo, apiKey, env = process.env }) {
-  const opt = { root, memo: [memo.an, memo.mo] };
+export function optionsOf({ root, rules, memo, apiKey, env = process.env, stage = 'stage1' }) {
+  const opt = { root, memo: [memo.an, memo.mo], stage };
   return {
     model: MODEL,
     maxTurns: MAX_TURNS,
@@ -71,7 +73,7 @@ export function optionsOf({ root, rules, memo, apiKey, env = process.env }) {
     permissionMode: 'default',
     settingSources: [],
     persistSession: false,
-    systemPrompt: systemOf(rules, memo),
+    systemPrompt: systemOf(rules, memo, stage),
     env: {
       ANTHROPIC_API_KEY: apiKey,
       PATH: env.PATH || '',
@@ -169,7 +171,7 @@ const usedOf = (result) => ({
 });
 
 // 本体。query と git は差しかえられる(試験はにせの物を使う)
-export async function make({ query, event, root = ROOT, work, env = process.env, changes = gitChanges, head = gitHead }) {
+export async function make({ query, event, root = ROOT, work, env = process.env, changes = gitChanges, head = gitHead, stage = 'stage1' }) {
   for (const k of ['CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_ACTION']) if (env[k]) throw new Stop(2, `目印 ${k} が入っています`);
   const apiKey = env.ANTHROPIC_API_KEY || '';
   if (apiKey.length < 20) throw new Stop(2, 'Anthropic の鍵がありません');
@@ -188,14 +190,14 @@ export async function make({ query, event, root = ROOT, work, env = process.env,
   if (!/^[0-9a-f]{40}$/.test(base)) throw new Stop(2, 'main の指紋が読めません');
   if (changes(root).length) throw new Stop(2, '始める前から違うファイルがあります');
 
-  const result = await ask(query, { prompt, options: optionsOf({ root, rules, memo, apiKey, env }) }, apiKey);
+  const result = await ask(query, { prompt, options: optionsOf({ root, rules, memo, apiKey, env, stage }) }, apiKey);
 
   const an = readMemo(memo.an);
   const mo = readMemo(memo.mo);
   const refused = isRefusal(an);
   // 断りの時は、直した物があっても捨てる(18-12 の 7)
   const list = refused ? [] : changes(root);
-  if (list.length > LIMITS.files) throw new Stop(1, '変えたファイルが多すぎます');
+  if (list.length > (stage === 'all' ? LIMITS_ALL.files : LIMITS.files)) throw new Stop(1, '変えたファイルが多すぎます');
 
   const bodies = [];
   for (const c of list) {
@@ -244,7 +246,7 @@ export async function run(args, { log = (s) => console.log(s), output = setOutpu
 async function main() {
   // 部品は、動かす時にだけ読みこむ(試験は部品なしで動く)
   const { query } = await import('@anthropic-ai/claude-agent-sdk');
-  return run({ query, event: readEvent(), work: process.env.KOBO_WORK });
+  return run({ query, event: readEvent(), work: process.env.KOBO_WORK, stage: loadConfig().stage });
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
