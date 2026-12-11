@@ -55,7 +55,7 @@ export function banName(now = Date.now()) {
 }
 
 // 申し出(PR)がどの頼みの欄の物か。枝の名前だけで決める(本文や題は人が書けるので読まない)
-//   作るアプリの申し出: claude/issue-<番号>-…(claude-code-action の枝の名前)/ 戻す係の申し出: kobo-revert/… は本文の印(入れるアプリだけが書く)
+//   作るアプリの申し出: claude/issue-<番号>-<実行の番号>(出す係が付ける)/ 戻す係の申し出: kobo-revert/… は本文の印(入れるアプリだけが書く)
 export function issueOfPull(pull, cfg) {
   const m = /^claude\/issue-(\d{1,9})(?:-|$)/.exec(pull.head.ref || '');
   if (m && pull.user.login === cfg.makeApp) return Number(m[1]);

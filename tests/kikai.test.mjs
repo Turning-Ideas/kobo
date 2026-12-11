@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { readState } from '../public/net/gh-call.mjs';
 import { stateLine, cleanReasons, NOTES } from '../機械/段の行.mjs';
 import { makeGh } from '../機械/gh.mjs';
-import { gateBefore, gateAfter } from '../機械/門.mjs';
+import { gateBefore, gateAfter, afterArgs } from '../機械/門.mjs';
 import { runPut } from '../機械/入れる係.mjs';
 import { runRevert } from '../機械/戻す係.mjs';
 import { deliverBefore, deliverAfter, overlay, previewOrigin } from '../機械/配る係.mjs';
@@ -162,19 +162,83 @@ test('K-6 門: 上限(頼み 4 回・1 日 8・1 人 4)と混み具合で止ま�
   assert.equal((await gateBefore({ event: commentEv(), gh: g, cfg: CFG, now: NOW, runId: 400 })).go, true);
 });
 
-test('K-7 門(後): 作るアプリの申し出があれば checking・無ければ stopped・cancelled は timeout・skipped は書かない', async () => {
-  let g = fakeGh({ pulls: { 12: appPull(), 13: appPull({ number: 13, user: human('designer'), head: { sha: S('c'), ref: 'claude/issue-7-x', repo: REPO } }) } });
-  let r = await gateAfter({ event: commentEv(), gh: g, cfg: CFG, result: 'success' });
+const RUN = 48700000001;
+const BR = `claude/issue-7-${RUN}`;
+const afterOf = (g, o = {}) => gateAfter({ event: commentEv(), gh: g, cfg: CFG, claude: 'success', dasu: 'success', refused: 'false', runId: RUN, ...o });
+const runPull = (o = {}) => appPull({ head: { sha: S('a'), ref: BR, repo: REPO }, ...o });
+
+test('K-7 門(後): この回の枝の申し出があれば checking・前の回や人の申し出は選ばない', async () => {
+  let g = fakeGh({ pulls: { 12: runPull(), 13: runPull({ number: 13, user: human('designer') }) } });
+  const r = await afterOf(g);
   assert.equal(r.wrote, 'checking'); assert.equal(r.pr, 12, '人が作った同じ名前の枝は選ばない');
   assert.deepEqual([lastState(g, 7).pr, lastState(g, 7).sha], [12, S('a')]);
-  g = fakeGh({ pulls: { 12: appPull({ head: { sha: S('a'), ref: 'claude/issue-70-x', repo: REPO } }) } });
-  assert.equal((await gateAfter({ event: commentEv(), gh: g, cfg: CFG, result: 'success' })).wrote, 'stopped', '7 と 70 を取り違えない');
-  g = fakeGh();
-  assert.equal((await gateAfter({ event: commentEv(), gh: g, cfg: CFG, result: 'cancelled' })).wrote, 'timeout');
-  assert.equal((await gateAfter({ event: commentEv(), gh: g, cfg: CFG, result: 'failure' })).wrote, 'stopped');
-  g = fakeGh();
-  assert.equal((await gateAfter({ event: commentEv(), gh: g, cfg: CFG, result: 'skipped' })).wrote, null);
+  // 前の回の申し出だけがある(今回は直しが 0 個だった)
+  g = fakeGh({ pulls: { 12: appPull() } });
+  assert.equal((await afterOf(g)).wrote, 'stopped');
+  assert.equal(lastState(g, 7).note, NOTES.noPull);
+  g = fakeGh({ pulls: { 12: runPull({ head: { sha: S('a'), ref: `claude/issue-70-${RUN}`, repo: REPO } }) } });
+  assert.equal((await afterOf(g)).wrote, 'stopped', '7 と 70 を取り違えない');
+});
+
+test('K-7b 門(後): 作る係と出す係の組み合わせ 5 つ・作る係が動かなければ書かない', async () => {
+  const cases = [
+    [{ claude: 'cancelled', dasu: 'skipped', refused: '' }, 'timeout', NOTES.timeout],
+    [{ claude: 'failure', dasu: 'skipped', refused: '' }, 'stopped', NOTES.stopped],
+    [{ dasu: 'failure' }, 'stopped', NOTES.stopped],
+    [{ refused: 'true' }, 'stopped', NOTES.noPull],
+    [{}, 'checking', NOTES.checking],
+  ];
+  for (const [o, wrote, note] of cases) {
+    const g = fakeGh({ pulls: { 12: runPull() } });
+    assert.equal((await afterOf(g, o)).wrote, wrote, JSON.stringify(o));
+    assert.equal(lastState(g, 7).note, note, JSON.stringify(o));
+  }
+  const g = fakeGh();
+  assert.equal((await afterOf(g, { claude: 'skipped', dasu: 'skipped' })).wrote, null);
   assert.equal(g.written.length, 0);
+});
+
+test('K-7c 門(後)の値の読み方: 4 つそろって決まった形の時だけ', () => {
+  const ok = ['後', '--作る', 'success', '--出す', 'failure', '--断り', '', '--理由', ''];
+  assert.deepEqual(afterArgs(ok), { claude: 'success', dasu: 'failure', refused: '', redo: '' });
+  const set = (i, v) => ok.map((x, j) => (j === i ? v : x));
+  for (const bad of [['後'], ok.slice(0, 7), set(2, 'ok'), set(4, ''), set(6, 'yes'), set(8, 'x'.repeat(201))]) {
+    assert.equal(afterArgs(bad), null, bad.join(' '));
+  }
+});
+
+test('K-7e 門(後): 直しが決まりの外で止まった時は、理由つきの failed(画面に[言い直す]が出る段)', async () => {
+  const g = fakeGh();
+  assert.equal((await afterOf(g, { dasu: 'failure', redo: '変えた行が多すぎます(900 行) @designer' })).wrote, 'failed');
+  const st = lastState(g, 7);
+  assert.equal(st.state, 'failed');
+  assert.ok(st.note.startsWith(NOTES.watchFail) && st.note.includes('900 行') && !st.note.includes('@'), st.note);
+  // 作る係が失敗した時は、理由があっても stopped
+  assert.equal((await afterOf(fakeGh(), { claude: 'failure', dasu: 'skipped', redo: 'x' })).wrote, 'stopped');
+});
+
+test('K-7f 門(前): 前の書きこみは、書く権限のある人の @claude だけ・今回の分は入れない・新しいほうから 5 つ', async () => {
+  const c = (id, who, body) => ({ id, body, user: who, created_at: '' });
+  const list = [
+    c(1, human('designer'), '@claude いちばん古い'),
+    c(2, human('designer'), '@claude 2'),
+    c(3, human('reader'), '@claude 読むだけの人'),
+    c(4, bot(PUT), '@claude 機械'),
+    c(5, human('designer'), 'ただの感想'),
+    ...[6, 7, 8, 9].map((i) => c(i, human('tsukurite'), `@claude ${i}`)),
+    c(10, human('designer'), '@claude 今回'),
+  ];
+  const g = fakeGh({ comments: { 7: list } });
+  const ev = { ...commentEv(), comment: { id: 10, user: human('designer'), body: '@claude 今回' } };
+  const r = await gateBefore({ event: ev, gh: g, cfg: CFG, now: NOW });
+  assert.equal(r.go, true);
+  assert.deepEqual(r.history, ['@claude 2', '@claude 6', '@claude 7', '@claude 8', '@claude 9']);
+});
+
+test('K-7d 門: 出す係が申し出を作っている間も busy', async () => {
+  const rs = [{ id: 400, status: 'in_progress', conclusion: null, created_at: '2026-12-10T01:00:00Z', actor: 'x' }];
+  const g = fakeGh({ runs: rs, jobs: { 400: [{ name: 'claude', status: 'completed', conclusion: 'success' }, { name: 'dasu', status: 'in_progress', conclusion: null }] } });
+  assert.equal((await gateBefore({ event: commentEv(), gh: g, cfg: CFG, now: NOW })).why, 'busy');
 });
 
 // ---- 入れる係 ----

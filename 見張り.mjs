@@ -36,6 +36,9 @@ export function kindOf(p) {
   return null;
 }
 
+// タブ・改行・改ページ以外の制御の字と、UTF-8 として読めなかった所(U+FFFD)
+const BAD_TEXT = /[\u0000-\u0008\u000b\u000e-\u001f\u007f�]/;
+
 // CSS の危ない形。「前にあった、まったく同じ字」でない物は全部落とす(数でなく字そのもので比べる。15-5 の 7)
 // どの形も、値の終わり(; } ) まで)を含めて取り出す。同じ数のまま行き先や字を入れかえても見つかる
 const CSS_BAD = [
@@ -230,6 +233,8 @@ export function checkChange(change, opt = {}) {
     // 段 1 の外の道は、理由の字に出さない(申し出の道に @ などを入れて人を呼べないように。15-5 の 7)
     if (!kind) { outside++; continue; }
     if (f.status !== 'M') { reasons.push(`${p}: 足す・消す・名前を変えるは段 1 の外です(直すだけ)`); continue; }
+    // 字のファイルは、ふつうの字(UTF-8)だけ。NUL などがあると git が行を数えず、人も差分を読めない。UTF-16 は下の確かめをすり抜ける
+    if (kind !== 'png' && typeof f.after === 'string' && BAD_TEXT.test(f.after)) { reasons.push(`${p}: ふつうの字でない物が入っています(UTF-8 の字だけ)`); continue; }
     if (kind !== 'png') lines += (Number(f.added) || 0) + (Number(f.removed) || 0);
     if (kind === 'css') {
       for (const [name, re] of CSS_BAD) {

@@ -77,7 +77,7 @@ test('KY-0 読み手: この形を読める・読めない形は落ちる', () =
 });
 
 test('KY-1 どの決まりも: いちばん上の権限は空か読むだけ・pull_request_target なし・allowed_non_write_users なし・使う部品は決まった 4 つ', () => {
-  const USES = new Set(['actions/checkout@v4', 'actions/setup-node@v4', 'actions/create-github-app-token@v1', 'anthropics/claude-code-action@v1']);
+  const USES = new Set(['actions/checkout@v4', 'actions/setup-node@v4', 'actions/create-github-app-token@v1', 'actions/upload-artifact@v4', 'actions/download-artifact@v4']);
   for (const f of FILES) {
     const top = wf[f].permissions;
     assert.ok(top && typeof top === 'object' && Object.values(top).every((v) => READ_ONLY.has(v)), f + ': いちばん上の権限');
@@ -85,7 +85,7 @@ test('KY-1 どの決まりも: いちばん上の権限は空か読むだけ・p
     assert.ok(!raw[f].includes('pull_request_target') && !raw[f].includes('allowed_non_write_users'), f);
     for (const [name, job] of jobsOf(f)) {
       assert.ok(job.permissions && typeof job.permissions === 'object', `${f} ${name}: job ごとの権限を書く`);
-      for (const [k, v] of Object.entries(job.permissions)) assert.ok(READ_ONLY.has(v) || (k === 'id-token' && v === 'write' && name === 'claude'), `${f} ${name}: ${k}=${v}`);
+      for (const [k, v] of Object.entries(job.permissions)) assert.ok(READ_ONLY.has(v), `${f} ${name}: ${k}=${v}`);
       assert.ok(Number.isInteger(job['timeout-minutes']) && job['timeout-minutes'] <= 30, `${f} ${name}: 時間の上限`);
       for (const s of steps(job)) if (s.uses) assert.ok(USES.has(s.uses), `${f} ${name}: ${s.uses}`);
     }
@@ -154,31 +154,98 @@ test('KY-5 鍵の置き場: 入れるアプリと Cloudflare は kobo-main だ�
   assert.ok(seen >= 8, '秘密を使う所を数えた');
 });
 
-test('KY-6 Claude の job: 門と別・モデル固定・回数 30・30 分・同時 1 つ・Bash と Web を使わせない・動く出来事は 2 つだけ', () => {
+const secretsIn = (x) => [...JSON.stringify(x).matchAll(SECRET)].map((m) => m[1]).sort();
+const useOf = (job, name) => steps(job).find((s) => s.uses === name);
+
+test('KY-6 大きい直しの決まり: 4 つの job・作る係は 30 分で同時 1 つ・動く出来事は 2 つだけ', () => {
   const w = wf['kobo-claude.yml'];
   assert.deepEqual(w.on, { issue_comment: { types: ['created'] }, issues: { types: ['opened'] } });
-  const { gate, claude, after } = w.jobs;
+  assert.deepEqual(Object.keys(w.jobs), ['gate', 'claude', 'dasu', 'after']);
+  assert.equal(w.env, undefined, '決まり全体の env は置かない(鍵が全部の job に広がる)');
+  const { gate, claude, dasu, after } = w.jobs;
   assert.equal(gate.environment, 'kobo-main');
   assert.ok(gate.concurrency?.group && gate.concurrency['cancel-in-progress'] === false);
+  // 仲間は 1 列・外の人は人ごと(外の人が、仲間の順番待ちを取り消せない)
+  assert.equal(gate.concurrency.group, `kobo-gate-\${{ contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association || github.event.issue.author_association) && 'nakama' || github.actor }}`);
   assert.equal(claude.needs, 'gate');
   assert.match(claude.if, /needs\.gate\.outputs\.go == 'true'/);
   assert.equal(claude.environment, 'kobo-claude');
   assert.equal(claude['timeout-minutes'], 30);
   assert.ok(claude.concurrency?.group && claude.concurrency['cancel-in-progress'] === false);
-  const act = steps(claude).find((s) => s.uses === 'anthropics/claude-code-action@v1');
-  const args = act.with.claude_args;
-  assert.match(args, /--model claude-sonnet-5-5(\s|$)/);
-  assert.match(args, /--max-turns 30(\s|$)/);
-  assert.match(args, /--disallowedTools "Bash,WebFetch,WebSearch"/);
-  // ファイルを直す道具を許す(許さないと、機械の Claude は読むだけで終わる。2026-12-11 の初めての本物の試しで分かった)。Bash は止めたまま
-  assert.match(args, /--allowedTools "Edit,MultiEdit,Write"(\s|$)/);
-  assert.doesNotMatch(args, /--allowedTools "[^"]*Bash/);
-  assert.equal(act.with.prompt, undefined, '頼みの欄の字を prompt に入れない');
-  assert.ok(!Object.keys(act.with).some((k) => /allowed_non_write|allowed_bots/.test(k)));
+  // 出す係は、作る係がうまくいった時だけ(if: を書かない。always() を付けると失敗の包みも出る)
+  assert.equal(dasu.needs, 'claude');
+  assert.equal(dasu.if, undefined);
+  assert.equal(dasu.environment, 'kobo-claude');
   assert.match(after.if, /always\(\)/);
-  assert.deepEqual(after.needs, ['gate', 'claude']);
+  assert.deepEqual(after.needs, ['gate', 'claude', 'dasu']);
   assert.equal(after.environment, 'kobo-main');
-  assert.match(steps(after).find((s) => s.run).run, /門\.mjs 後 --結果 "\$CLAUDE_RESULT"/);
+  const run = steps(after).find((s) => s.run);
+  assert.equal(run.run, 'node 機械/門.mjs 後 --作る "$CLAUDE_RESULT" --出す "$DASU_RESULT" --断り "$REFUSED" --理由 "$REDO"');
+  assert.equal(run.env.CLAUDE_RESULT, '${{ needs.claude.result }}');
+  assert.equal(run.env.DASU_RESULT, '${{ needs.dasu.result }}');
+  assert.equal(run.env.REFUSED, '${{ needs.claude.outputs.refused }}');
+  // 出す係が止めた理由が、門まで届く
+  assert.equal(run.env.REDO, '${{ needs.dasu.outputs.redo }}');
+  assert.equal(dasu.outputs.redo, '${{ steps.put.outputs.redo }}');
+  assert.equal(steps(dasu).find((s) => s.id === 'put').run, 'node 機械/出す係.mjs');
+});
+
+test('KY-10 前の書きこみ: 門が集めて包みにし、作る係が同じ場所で受け取る', () => {
+  const { gate, claude } = wf['kobo-claude.yml'].jobs;
+  const up = useOf(gate, 'actions/upload-artifact@v4');
+  const down = useOf(claude, 'actions/download-artifact@v4');
+  const before = steps(gate).find((s) => s.id === 'gate');
+  const make = steps(claude).find((s) => s.id === 'make');
+  assert.equal(up.if, "${{ steps.gate.outputs.go == 'true' }}");
+  assert.equal(up.with.name, down.with.name);
+  assert.equal(up.with.path, down.with.path);
+  assert.equal(up.with['retention-days'], 1);
+  // 渡し損ねても job は落とさない(落とすと、画面が「作っています」のまま止まる)
+  assert.equal(up['continue-on-error'], true);
+  assert.equal(down['continue-on-error'], true);
+  assert.equal(before.env.KOBO_HISTORY, up.with.path + '/kakikomi.json');
+  assert.equal(make.env.KOBO_HISTORY, before.env.KOBO_HISTORY);
+  assert.ok(steps(claude).indexOf(down) < steps(claude).indexOf(make), '受け取ってから動かす');
+});
+
+test('KY-8 鍵を分ける: AI の job に GitHub の鍵が無い・出す係に Anthropic の鍵が無い・Action を使わない', () => {
+  const { claude, dasu } = wf['kobo-claude.yml'].jobs;
+  assert.deepEqual(secretsIn(claude), ['ANTHROPIC_API_KEY']);
+  for (const bad of ['create-github-app-token', 'KOBO_TOKEN', 'GITHUB_TOKEN', 'github.token', 'KOBO_TSUKURU', 'KOBO_IRERU']) assert.ok(!JSON.stringify(claude).includes(bad), 'claude: ' + bad);
+  assert.deepEqual(secretsIn(dasu), ['KOBO_TSUKURU_KEY']);
+  assert.ok(!/ANTHROPIC|claude-agent-sdk|npm /.test(JSON.stringify(dasu)), '出す係は AI も外の部品も使わない');
+  for (const f of FILES) assert.ok(!raw[f].includes('claude-code-action'), f);
+  // 鍵を持つ手順は 1 つだけ。部品を入れる手順には渡さない・入れる時の台本は動かさない
+  assert.equal(claude.env, undefined);
+  const withKey = steps(claude).filter((s) => secretsIn(s).length);
+  assert.deepEqual(withKey.map((s) => s.run), ['node 機械/作る係/作る.mjs']);
+  const ci = steps(claude).find((s) => /npm /.test(s.run || ''));
+  assert.equal(ci.run, 'npm ci --ignore-scripts');
+  assert.equal(ci['working-directory'], '機械/作る係');
+  assert.equal(ci.env, undefined);
+});
+
+test('KY-9 包みの受け渡し: 名前と場所が合う・1 日で消える・値は包みの外(job の出力)で渡す', () => {
+  const { claude, dasu } = wf['kobo-claude.yml'].jobs;
+  const up = useOf(claude, 'actions/upload-artifact@v4').with;
+  const down = useOf(dasu, 'actions/download-artifact@v4').with;
+  const make = steps(claude).find((s) => s.id === 'make');
+  assert.equal(up.name, down.name);
+  assert.equal(up.path, make.env.KOBO_WORK + '/tsutsumi');
+  assert.equal(up['retention-days'], 1);
+  assert.equal(up['if-no-files-found'], 'error');
+  const dasuRun = steps(dasu).find((s) => s.run);
+  assert.equal(dasuRun.run, 'node 機械/出す係.mjs');
+  assert.equal(dasuRun.env.KOBO_BUNDLE, down.path);
+  // 出す係が読む値が全部渡っていて、作る係がその名前で返している
+  const src = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+  const wanted = [...new Set([...src('機械/出す係.mjs').matchAll(/env\.(KOBO_[A-Z]+)/g)].map((m) => m[1]))].sort();
+  assert.deepEqual(Object.keys(dasuRun.env).sort(), wanted);
+  for (const k of ['base', 'refused', 'turns', 'cost']) {
+    assert.equal(claude.outputs[k], '${{ steps.make.outputs.' + k + ' }}', k);
+    assert.equal(dasuRun.env['KOBO_' + k.toUpperCase()], '${{ needs.claude.outputs.' + k + ' }}', k);
+    assert.ok(src('機械/作る係/作る.mjs').includes(`output('${k}'`), k);
+  }
 });
 
 test('KY-7 配る係と入れる係: 動く出来事・印ごとの job・確かめの決まりの名前', () => {

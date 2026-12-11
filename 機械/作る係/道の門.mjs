@@ -50,11 +50,20 @@ export function decide(tool, input, { root, memo = [] } = {}) {
     return yes();
   }
   // Glob・Grep: さがす場所(path)を必ず決めさせ、段 1 のフォルダの中だけ
-  if (badPattern(input.pattern)) return no('さがす形がちがいます');
+  // Glob の pattern は道の形。Grep の pattern は中身を探す字(正規表現)なので、道の決まりは当てない
+  if (tool === 'Glob' && badPattern(input.pattern)) return no('さがす形がちがいます');
+  if (tool === 'Grep' && (typeof input.pattern !== 'string' || input.pattern.includes('\0'))) return no('さがす形がちがいます');
   const rel = relOf(root, input.path);
   if (rel === null) return no('さがす場所(path)を、public/v4 か public/templates の中で決めてください');
   if (rel === 'public/shared/hajime.mjs') return yes();
   if (tool === 'Grep' && !GREP_GLOBS.includes(input.glob)) return no('Grep は glob を *.css か site.json にしてください');
   if (tool === 'Grep' && input.type !== undefined) return no('Grep の type は使えません');
-  return SEARCH_ROOTS.some((s) => rel === s || rel.startsWith(s + '/')) ? yes() : no('さがせるのは public/v4 と public/templates の中だけです');
+  if (!SEARCH_ROOTS.some((s) => rel === s || rel.startsWith(s + '/'))) return no('さがせるのは public/v4 と public/templates の中だけです');
+  // Grep がファイルを直接指すと glob が効かないので、指せるファイルは段 1 の字の物だけ
+  if (tool === 'Grep') {
+    const st = fs.statSync(path.resolve(root, input.path), { throwIfNoEntry: false });
+    if (!st) return no('その場所はありません');
+    if (!st.isDirectory() && !['css', 'json'].includes(kindOf(rel))) return no('Grep で指せるファイルは、段 1 の CSS と site.json だけです');
+  }
+  return yes();
 }

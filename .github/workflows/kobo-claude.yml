@@ -1,7 +1,10 @@
-# ① AI が直しを作る(設計書_使いながら直すAI 13・15-2・15-5 の 3・5・6)
-# 頼みの欄の「@claude」で動く。先に門(AI なし・入れるアプリの鍵)が、権限・印・上限・混み具合を見る。
-# 門と Claude は別の job。鍵は Environment で分ける(門と後片づけ = kobo-main / Claude = kobo-claude)。
+# ① AI が直しを作る(設計書_使いながら直すAI 13・15-2・15-5・18)
+# 頼みの欄の「@claude」で動く。job は 4 つ: 門 → claude(作る係)→ dasu(出す係)→ 後片づけ。
+#   claude = AI が段 1 のファイルを直して「包み」にする。鍵は Anthropic の鍵だけ(GitHub には何も書けない)
+#   dasu   = AI なし。包みを見張りに当てて、通った物だけを申し出にする。鍵は作るアプリの鍵だけ
+# 鍵は Environment で分ける(門と後片づけ = kobo-main / 作る係と出す係 = kobo-claude)。
 # 頼みの欄・書きこみの字は run: に入れない(番号や字は、機械のプログラムが出来事のファイルから読む)。
+# 部品を入れる手順には鍵を渡さない。入れる時の台本は動かさない(--ignore-scripts)。
 name: kobo-claude
 
 on:
@@ -19,8 +22,10 @@ jobs:
     runs-on: ubuntu-latest
     environment: kobo-main
     timeout-minutes: 5
+    # 仲間は 1 列(混み具合と回数を順に数える)。外の人は人ごとの別の列(同じ列だと、外の人の @claude が、待っている本物の頼みを取り消せる。列の順番待ちは 1 つだけ)
+    # 仲間と見分けられなかった人も、別の列になるだけで、断らない(書く権限は門.mjs が見る)
     concurrency:
-      group: kobo-gate
+      group: kobo-gate-${{ contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association || github.event.issue.author_association) && 'nakama' || github.actor }}
       cancel-in-progress: false
     permissions:
       contents: read
@@ -43,6 +48,18 @@ jobs:
         run: node 機械/門.mjs 前
         env:
           KOBO_TOKEN: ${{ steps.token.outputs.token }}
+          KOBO_HISTORY: ${{ runner.temp }}/rekishi/kakikomi.json
+      # 言い直しの時に AI に渡す、前の書きこみ(作る係は GitHub の鍵が無いので、ここで集めて渡す)
+      # 渡し損ねても先へ進む(ここで落ちると、「作り始めました」のまま画面が止まる)
+      - uses: actions/upload-artifact@v4
+        if: ${{ steps.gate.outputs.go == 'true' }}
+        continue-on-error: true
+        with:
+          name: kobo-rekishi
+          path: ${{ runner.temp }}/rekishi
+          retention-days: 1
+          if-no-files-found: error
+          overwrite: true
 
   claude:
     needs: gate
@@ -55,25 +72,78 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: read
-      id-token: write
+    outputs:
+      base: ${{ steps.make.outputs.base }}
+      refused: ${{ steps.make.outputs.refused }}
+      turns: ${{ steps.make.outputs.turns }}
+      cost: ${{ steps.make.outputs.cost }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
           persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+        working-directory: 機械/作る係
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: kobo-rekishi
+          path: ${{ runner.temp }}/rekishi
+      - id: make
+        run: node 機械/作る係/作る.mjs
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          KOBO_WORK: ${{ runner.temp }}/kobo
+          KOBO_HISTORY: ${{ runner.temp }}/rekishi/kakikomi.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kobo-tsutsumi
+          path: ${{ runner.temp }}/kobo/tsutsumi
+          retention-days: 1
+          if-no-files-found: error
+          overwrite: true
+
+  dasu:
+    needs: claude
+    runs-on: ubuntu-latest
+    environment: kobo-claude
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      redo: ${{ steps.put.outputs.redo }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: kobo-tsutsumi
+          path: ${{ runner.temp }}/tsutsumi
       - id: token
         uses: actions/create-github-app-token@v1
         with:
           app-id: ${{ vars.KOBO_TSUKURU_APP_ID }}
           private-key: ${{ secrets.KOBO_TSUKURU_KEY }}
-      - uses: anthropics/claude-code-action@v1
-        with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          github_token: ${{ steps.token.outputs.token }}
-          claude_args: --model claude-sonnet-5-5 --max-turns 30 --disallowedTools "Bash,WebFetch,WebSearch" --allowedTools "Edit,MultiEdit,Write"
+      - id: put
+        run: node 機械/出す係.mjs
+        env:
+          KOBO_TOKEN: ${{ steps.token.outputs.token }}
+          KOBO_BUNDLE: ${{ runner.temp }}/tsutsumi
+          KOBO_BASE: ${{ needs.claude.outputs.base }}
+          KOBO_REFUSED: ${{ needs.claude.outputs.refused }}
+          KOBO_TURNS: ${{ needs.claude.outputs.turns }}
+          KOBO_COST: ${{ needs.claude.outputs.cost }}
 
   after:
-    needs: [gate, claude]
+    needs: [gate, claude, dasu]
     if: ${{ always() && needs.gate.outputs.go == 'true' }}
     runs-on: ubuntu-latest
     environment: kobo-main
@@ -93,7 +163,10 @@ jobs:
         with:
           app-id: ${{ vars.KOBO_IRERU_APP_ID }}
           private-key: ${{ secrets.KOBO_IRERU_KEY }}
-      - run: node 機械/門.mjs 後 --結果 "$CLAUDE_RESULT"
+      - run: node 機械/門.mjs 後 --作る "$CLAUDE_RESULT" --出す "$DASU_RESULT" --断り "$REFUSED" --理由 "$REDO"
         env:
           KOBO_TOKEN: ${{ steps.token.outputs.token }}
           CLAUDE_RESULT: ${{ needs.claude.result }}
+          DASU_RESULT: ${{ needs.dasu.result }}
+          REFUSED: ${{ needs.claude.outputs.refused }}
+          REDO: ${{ needs.dasu.outputs.redo }}
