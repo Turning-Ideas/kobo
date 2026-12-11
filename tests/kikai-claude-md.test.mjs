@@ -94,3 +94,16 @@ test('KC-4 頼みの型: 印 kobo-big・3 つの問い・@claude', () => {
   for (const q of ['どこを:', 'どう困っている:', 'どうしたい:']) assert.ok(t.includes(q), q);
   assert.match(t, /\n@claude\n$/);
 });
+
+// 本番の試し(頼み 44 番)で、AI が画面の字を JS に直接書いて試験で落ちた。決まりに書いておく(ミスの記録 B-19)
+test('KC-5 段「全部」の決まりに「画面の字は words.mjs」がある・名前は words.mjs と同じ', async () => {
+  const s = section(1);
+  const i = s.indexOf('### 1-2.');
+  assert.ok(i >= 0, '1-2 がある');
+  const all = s.slice(i);
+  assert.ok(all.includes('`public/v4/words.mjs`'), '1-2 に words.mjs の道');
+  assert.ok(all.includes('`NAMES`') && all.includes('`NOTICES`'), '1-2 に NAMES と NOTICES');
+  const w = await import('../public/v4/words.mjs');
+  assert.equal(typeof w.NAMES, 'object');
+  assert.equal(typeof w.NOTICES, 'object');
+});
