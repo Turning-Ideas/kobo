@@ -59,7 +59,7 @@ export function banName(now = Date.now()) {
 export function issueOfPull(pull, cfg) {
   const m = /^claude\/issue-(\d{1,9})(?:-|$)/.exec(pull.head.ref || '');
   if (m && pull.user.login === cfg.makeApp) return Number(m[1]);
-  if (/^kobo-revert\/kobo-ban-\d{8}-\d{4}$/.test(pull.head.ref || '') && pull.user.login === cfg.putApp) {
+  if (/^kobo-revert\/kobo-ban-\d{8}-\d{4}(?:-\d{1,9})?$/.test(pull.head.ref || '') && pull.user.login === cfg.putApp) {
     const r = /<!-- kobo:revert-issue=(\d{1,9}) -->/.exec(pull.body || '');
     return r ? Number(r[1]) : null;
   }

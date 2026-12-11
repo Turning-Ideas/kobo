@@ -37,6 +37,8 @@ export function overlay(files, root = ROOT) {
   return done;
 }
 
+const NOTE_TEST = '確かめ(試験)で落ちました。もう一度「前の版に戻す」を押してください';
+
 export async function deliverBefore({ event, gh, cfg, mainSha, watch = watchAt, put = overlay }) {
   if (!ready(cfg) || !cfg.pages) return { go: false, why: 'notReady' };
   const wr = event?.workflow_run;
@@ -53,9 +55,11 @@ export async function deliverBefore({ event, gh, cfg, mainSha, watch = watchAt, 
   if (pull.head.sha !== wr.head_sha) return { go: false, why: 'stale' }; // 新しい指紋の確かめが、あとで来る
   const issue = kind === 'maker' ? null : issueOfPull(pull, cfg);
   const line = (state, note, reasons) => (issue ? gh.comment(issue, stateLine({ state, pr: prNo, sha: wr.head_sha }, note, reasons)) : null);
-  if (wr.conclusion !== 'success') { await line('failed', 'testFail'); return { go: false, why: 'testFail', issue }; }
+  // 戻す申し出が落ちた時は、申し出と頼みの欄を閉じる(残すと、もう一度戻す時の邪魔になる。ミスの記録 B-13)
+  const shut = async () => { if (kind !== 'revert') return; await gh.closePull(prNo).catch(() => {}); if (issue) await gh.closeIssue(issue).catch(() => {}); };
+  if (wr.conclusion !== 'success') { await line('failed', kind === 'revert' ? 'revertNo' : 'testFail', kind === 'revert' ? [NOTE_TEST] : undefined); await shut(); return { go: false, why: 'testFail', issue }; }
   const w = await watch({ base: mainSha, head: wr.head_sha, mode: kind === 'maker' ? 'maker' : 'stage1' });
-  if (!w.ok) { await line('failed', 'watchFail', w.reasons); return { go: false, why: 'watchFail', issue }; }
+  if (!w.ok) { await line('failed', kind === 'revert' ? 'revertNo' : 'watchFail', w.reasons); await shut(); return { go: false, why: 'watchFail', issue }; }
   const laid = put(w.files);
   return { go: true, why: 'ok', issue, pr: prNo, sha: wr.head_sha, base: mainSha, origin: previewOrigin(cfg, prNo), laid };
 }

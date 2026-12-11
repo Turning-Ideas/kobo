@@ -65,6 +65,13 @@ test('U9-9 印の付いた変更が合わせた変更(親が 2 つ)でも、そ�
   assert.equal(git(dir, 'rev-parse', 'HEAD^{tree}'), git(dir, 'rev-parse', `${V1}^{tree}`));
 });
 
+test('U9-10 頼みの番号を渡すと、枝の名前に付く(同じ版をもう一度戻してもぶつからない)', () => {
+  const dir = makeRepo([[V0, base], [V1, { [TPL]: '{"名前":"v1"}\n' }]]);
+  assert.deepEqual(doRevert({ version: V1, cwd: dir, n: 24 }), { ok: true, branch: `kobo-revert/${V1}-24`, base: V0, target: V1 });
+  git(dir, 'switch', '-q', 'main');
+  assert.equal(doRevert({ version: V1, cwd: dir, n: 26 }).branch, `kobo-revert/${V1}-26`);
+});
+
 test('U9-1 版を 2 つ入れたあと 1 つ前に戻すと、中身が前の版と 1 バイトも違わない', () => {
   const dir = makeRepo([[V0, base], [V1, { [CSS]: '.a{color:green}\n.b{color:blue}\n' }], [V2, { [TPL]: '{"名前":"v2"}\n' }]]);
   const r = doRevert({ version: V2, cwd: dir });
