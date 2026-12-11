@@ -70,6 +70,7 @@ jobs:
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           github_token: ${{ steps.token.outputs.token }}
+          show_full_output: true  # 一時(2026-12-11)。AI が 1 秒で止まる原因を見るため 1 回だけ。原因が分かったら外す
           claude_args: --model claude-sonnet-5-5 --max-turns 30 --disallowedTools "Bash,WebFetch,WebSearch" --allowedTools "Edit,MultiEdit,Write"
 
   after:
