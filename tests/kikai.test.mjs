@@ -439,14 +439,29 @@ test('K-12 配る係(後): passed に base を付ける・指紋が変わった�
   assert.equal((await deliverAfter({ gh: gc, cfg: CFG, pr: 12, sha: S('a'), base: S('b'), issue: 7, watch: okWatch, now: NOW })).did, 'closedPull');
   assert.equal(gc.written.length, 0);
   assert.equal(g.written.length, 0);
-  const rp = appPull({ number: 30, user: bot(PUT), head: { sha: S('e'), ref: 'kobo-revert/kobo-ban-20261209-1000', repo: REPO }, body: '<!-- kobo:revert-issue=9 -->' });
-  g = fakeGh({ pulls: { 30: rp }, issues: { 9: { number: 9, state: 'open', user: human('designer'), body: '', isPull: false, labels: ['kobo:revert'] } } });
+  const rp = appPull({ number: 30, user: bot(PUT), head: { sha: S('e'), ref: 'kobo-revert/kobo-ban-20261209-1000-9', repo: REPO }, body: '<!-- kobo:revert-issue=9 -->' });
+  const rv9 = (o = {}) => ({ 9: { number: 9, state: 'open', user: human('designer'), body: '<!-- kobo:revert-to=kobo-ban-20261209-1000 -->', isPull: false, labels: [], ...o } });
+  const made = (sha = S('e'), who = bot(PUT)) => ({ 9: [{ body: stateLine({ state: 'checking', pr: 30, sha }, 'checking'), user: who }] });
+  g = fakeGh({ pulls: { 30: rp }, issues: rv9(), comments: made() });
   const r = await deliverAfter({ gh: g, cfg: CFG, pr: 30, sha: S('e'), base: S('b'), issue: 9, watch: okWatch, now: NOW });
   assert.equal(r.did, 'reverted'); assert.deepEqual(g.merged, [[30, S('e')]]); assert.equal(lastState(g, 9).state, 'reverted');
   // 戻す申し出が入れられなかった時は、failed を書いて頼みの欄を閉じる(決定事項 2026-12-11 / 24)
-  g = fakeGh({ pulls: { 30: rp }, issues: { 9: { number: 9, state: 'open', user: human('designer'), body: '', isPull: false, labels: ['kobo:revert'] } } });
+  g = fakeGh({ pulls: { 30: rp }, issues: rv9(), comments: made() });
   const rf = await deliverAfter({ gh: g, cfg: CFG, pr: 30, sha: S('e'), base: S('b'), issue: 9, watch: async () => ({ ok: false, reasons: ['だめ'] }), now: NOW });
   assert.notEqual(rf.did, 'reverted'); assert.deepEqual(g.merged, []); assert.deepEqual(g.closed, [['issue', 9]]);
+  // 安全点検 2026-12-11 の 1: 戻す係が作った時と指紋が違う(人が枝に足した)時は入れず、閉じる。人の書いた checking の行は数えない
+  for (const c of [made(S('f')), made(S('e'), human('designer')), {}]) {
+    const gx = fakeGh({ pulls: { 30: rp }, issues: rv9(), comments: c });
+    const rx = await deliverAfter({ gh: gx, cfg: CFG, pr: 30, sha: S('e'), base: S('b'), issue: 9, watch: okWatch, now: NOW });
+    assert.equal(rx.did, 'changed'); assert.deepEqual(gx.merged, []); assert.equal(lastState(gx, 9).state, 'failed');
+    assert.deepEqual(gx.closed, [['pull', 30], ['issue', 9]]);
+  }
+  // 安全点検 2026-12-11 の 3: 頼みの欄が閉じた・版の印が無い時は、何も書かず入れない
+  for (const it of [{ state: 'closed' }, { body: '本文の字を大きく' }]) {
+    const gy = fakeGh({ pulls: { 30: rp }, issues: rv9(it), comments: made() });
+    const ry = await deliverAfter({ gh: gy, cfg: CFG, pr: 30, sha: S('e'), base: S('b'), issue: 9, watch: okWatch, now: NOW });
+    assert.equal(ry.did, 'notRevertIssue'); assert.deepEqual(gy.merged, []); assert.equal(gy.written.length, 0); assert.deepEqual(gy.closed, [['pull', 30]]);
+  }
 });
 
 test('K-13 重ねる: 段 1 の直すだけの物だけ・外へは書かない', () => {
@@ -464,12 +479,12 @@ test('K-13 重ねる: 段 1 の直すだけの物だけ・外へは書かない'
 });
 
 test('K-14b 戻す枝の名前の決まり(issueOfPull・authorKind・pushBranch の 3 か所が同じ関数を使う)', () => {
-  for (const ok of ['kobo-revert/kobo-ban-20261211-1715', 'kobo-revert/kobo-ban-20261211-1715-24', 'kobo-revert/kobo-ban-20261211-1715-123456789']) assert.equal(isRevertBranch(ok), true, ok);
-  for (const no of ['kobo-revert/kobo-ban-20261211-1715-', 'kobo-revert/kobo-ban-20261211-1715-abc', 'kobo-revert/kobo-ban-20261211-1715-0', 'kobo-revert/kobo-ban-20261211-1715-1234567890', 'kobo-revert/x', 'kobo-revert/kobo-ban-20261211-1715/../main', '', undefined]) assert.equal(isRevertBranch(no), false, String(no));
+  for (const ok of ['kobo-revert/kobo-ban-20261211-1715-24', 'kobo-revert/kobo-ban-20261211-1715-123456789']) assert.equal(isRevertBranch(ok), true, ok);
+  for (const no of ['kobo-revert/kobo-ban-20261211-1715', 'kobo-revert/kobo-ban-20261211-1715-', 'kobo-revert/kobo-ban-20261211-1715-abc', 'kobo-revert/kobo-ban-20261211-1715-0', 'kobo-revert/kobo-ban-20261211-1715-1234567890', 'kobo-revert/x', 'kobo-revert/kobo-ban-20261211-1715/../main', '', undefined]) assert.equal(isRevertBranch(no), false, String(no));
   const p = (ref, body) => ({ user: bot(PUT), head: { ref }, body });
   assert.equal(issueOfPull(p('kobo-revert/kobo-ban-20261211-1715-24', '<!-- kobo:revert-issue=24 -->'), CFG), 24);
   assert.equal(issueOfPull(p('kobo-revert/kobo-ban-20261211-1715-24', '<!-- kobo:revert-issue=7 -->'), CFG), null);
-  assert.equal(issueOfPull(p('kobo-revert/kobo-ban-20261211-1715', '<!-- kobo:revert-issue=7 -->'), CFG), 7);
+  assert.equal(issueOfPull(p('kobo-revert/kobo-ban-20261211-1715', '<!-- kobo:revert-issue=7 -->'), CFG), null, '番号の無い枝は本文の番号を信じない(安全点検 2026-12-11 の 2)');
   assert.equal(issueOfPull({ ...p('kobo-revert/kobo-ban-20261211-1715-24', '<!-- kobo:revert-issue=24 -->'), user: human('designer') }, CFG), null);
   // 戻す係は、決まりの外の枝を上げない(上げる前に止める)
   const src = fs.readFileSync(path.join(ROOT, '機械', '戻す係.mjs'), 'utf8');
