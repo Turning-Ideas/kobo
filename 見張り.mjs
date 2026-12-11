@@ -1,6 +1,10 @@
 // 守りの見張り(設計書(使いながら直す AI) の 4-2・10 章・12 章。決定事項 2026-12-10 / 12)
 // AI(GitHub の機械の中の Claude)が作った「大きい直し」が、変えてよい所(段 1)だけを変えたかを見る。
 //   段 1 で変えてよい物: public/v4/ の下の .css / public/templates/<名前>/site.json / public/templates/<名前>/見本.png
+//                        / public/shared/hajime.mjs(初めの見た目。設計書 17 章。public/shared/ のほかの物は外のまま)
+//   hajime.mjs: 字が「決まった 1 行目+export default +JSON(決まった並べ方)+;+LF 1 つ」と全部一致し、
+//               11 項目が表の中・読める濃さの差・見出しの順を守る物だけ通す(checkHajimeText。BOM・CR は落とす)。
+//               作り手の申し出(--作り手)でも、hajime.mjs の形だけは同じように見る(消す時は見ない)。
 //   変えてよいのは「今ある物を直す」だけ(足す・消す・名前を変えるは段 1 の外)。
 //   1 回の上限: ファイル 10 個・500 行(足した行+消した行)。見本.png は 200KB まで。
 //   CSS: @import・外を指す url(・content: の字・expression( などを「増やす」と落とす(前からある物は数えない)。
@@ -19,10 +23,12 @@ export const LIMITS = Object.freeze({ files: 10, lines: 500, pngBytes: 200 * 102
 const CSS_OK = /^public\/v4\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\.css$/;
 const TPL_JSON = /^public\/templates\/[a-z0-9-]+\/site\.json$/;
 const TPL_PNG = /^public\/templates\/[a-z0-9-]+\/見本\.png$/;
+export const HAJIME_PATH = 'public/shared/hajime.mjs';
 
 // 段 1 の中か(いけない所を先に見る)
 export function kindOf(p) {
   if (typeof p !== 'string' || p.includes('..') || p.includes('\\')) return null;
+  if (p === HAJIME_PATH) return 'hajime'; // 道が字で全部一致する 1 つだけ。shared の外しより先に見る(17-3)
   if (/^public\/(net|core|shared)\//.test(p)) return null;
   if (CSS_OK.test(p)) return 'css';
   if (TPL_JSON.test(p)) return 'json';
@@ -67,6 +73,128 @@ function externalUrls(value, out = []) {
   return out;
 }
 
+// ---- 初めの見た目 hajime.mjs の決まり(設計書 17-2・17-3) ----
+// 決まり 1 つずつを関数にした(試験 tests/mihari.test.mjs の U17 が、1 つずつ外すと、すり抜けの例が通る事を確かめる)。
+// 形の決まりは「ゆるく読んだ字」(BOM を外し、CR LF を LF にした字)で見る。BOM と CR は、それぞれ専用の決まりだけが落とす。
+export const HAJIME_HEADER = '// 初めの見た目(設計書_使いながら直すAI 17 章)。この形のまま、値だけを表の中で直す。形を変えると見張りが落とす。';
+export const HAJIME_KEYS = Object.freeze(['本文の字の大きさ', '本文の行の高さ', '字の色', '地の色', '見出し1の大きさ', '見出し2の大きさ', '見出し3の大きさ',
+  'ボタンの字の大きさ', 'ボタンの色', 'ボタンの字の色', 'ボタンの丸み']);
+const HEX6 = /^#[0-9a-f]{6}$/;
+const intIn = (a, b) => (v) => Number.isInteger(v) && v >= a && v <= b;
+const isColor = (v) => typeof v === 'string' && HEX6.test(v);
+export const HAJIME_RANGES = Object.freeze({
+  本文の字の大きさ: intIn(12, 32),
+  本文の行の高さ: (v) => typeof v === 'number' && v >= 1 && v <= 2.5 && /^[12](?:\.\d{1,2})?$/.test(String(v)),
+  字の色: isColor, 地の色: isColor,
+  見出し1の大きさ: intIn(14, 96), 見出し2の大きさ: intIn(14, 96), 見出し3の大きさ: intIn(14, 96),
+  ボタンの字の大きさ: intIn(12, 40),
+  ボタンの色: isColor, ボタンの字の色: isColor,
+  ボタンの丸み: intIn(0, 40),
+});
+function luminance(hex) {
+  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+export function contrastRatio(a, b) {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+const loose = (t) => String(t).replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+const EXPORT = 'export default ';
+const lineEnd = (s) => s.indexOf('\n');
+// 1 行目のあと・export default のあと・終わりの「;」と改行の前の字(JSON の所)。形が合わなければ null
+function middleOf(t) {
+  const s = loose(t);
+  const i = lineEnd(s);
+  const body = i < 0 ? '' : s.slice(i + 1);
+  return body.startsWith(EXPORT) && body.endsWith(';\n') ? body.slice(EXPORT.length, -2) : null;
+}
+function parsed(t) {
+  const m = middleOf(t);
+  if (m === null) return undefined;
+  try { return JSON.parse(m); } catch { return undefined; }
+}
+const plainObj = (o) => o !== null && typeof o === 'object' && !Array.isArray(o);
+const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+const okValues = (o) => plainObj(o) && HAJIME_KEYS.every((k) => own(o, k) && HAJIME_RANGES[k](o[k]));
+
+function ruleHeader(t) {
+  const s = loose(t);
+  const i = lineEnd(s);
+  return i >= 0 && s.slice(0, i) === HAJIME_HEADER ? null : '1 行目が決まりの字と違います';
+}
+function ruleExport(t) {
+  const s = loose(t);
+  const i = lineEnd(s);
+  return i >= 0 && s.slice(i + 1).startsWith(EXPORT) ? null : '2 行目が export default で始まっていません';
+}
+function ruleEnd(t) {
+  const s = loose(t);
+  return s.endsWith(';\n') && !s.endsWith('\n;\n') ? null : '終わりが「;」と改行 1 つではありません';
+}
+function ruleJson(t) {
+  return middleOf(t) !== null && parsed(t) === undefined ? '中身が JSON として読めません' : null;
+}
+function ruleCanon(t) {
+  const o = parsed(t);
+  return o === undefined || middleOf(t) === JSON.stringify(o, null, 2) ? null : 'JSON の書き方が決まった並べ方(2 字下げ・\\u なし・同じ項目なし・指数なし)と違います';
+}
+function ruleKeys(t) {
+  const o = parsed(t);
+  return o === undefined || (plainObj(o) && JSON.stringify(Object.keys(o)) === JSON.stringify(HAJIME_KEYS)) ? null : '項目が決まりの 11 個(名前と順)と違います';
+}
+function ruleRanges(t) {
+  const o = parsed(t);
+  if (!plainObj(o)) return null;
+  const bad = HAJIME_KEYS.filter((k) => own(o, k) && !HAJIME_RANGES[k](o[k]));
+  return bad.length ? `値が表の外です(${bad.join('・')})` : null;
+}
+// 読める濃さの組と、いちばん小さい差。render.mjs の HAJIME_PAIRS と同じ表(tests/hajime.test.mjs の HJ-4 が見る)
+export const HAJIME_PAIRS = Object.freeze([
+  Object.freeze([Object.freeze(['字の色', '地の色']), 4.5]),
+  Object.freeze([Object.freeze(['ボタンの字の色', 'ボタンの色']), 4.5]),
+  Object.freeze([Object.freeze(['ボタンの色', '地の色']), 3]),
+]);
+const pairRule = (i) => {
+  const [[a, b], min] = HAJIME_PAIRS[i];
+  const msg = `${a}と${b}の濃さの差が ${min}:1 より小さいです`;
+  return (t) => {
+    const o = parsed(t);
+    return !okValues(o) || contrastRatio(o[a], o[b]) >= min ? null : msg;
+  };
+};
+function ruleHeads(t) {
+  const o = parsed(t);
+  return !okValues(o) || (o.見出し1の大きさ >= o.見出し2の大きさ && o.見出し2の大きさ >= o.見出し3の大きさ) ? null : '見出しの大きさが 見出し1 >= 見出し2 >= 見出し3 の順になっていません';
+}
+// [名前, 決まり(字 -> 落ちる理由 | null)]
+export const HAJIME_RULES = Object.freeze([
+  ['BOM', (t) => (String(t).startsWith('\uFEFF') ? 'BOM が付いています' : null)],
+  ['LF だけ', (t) => (String(t).includes('\r') ? '改行に CR があります(LF だけ)' : null)],
+  ['1 行目', ruleHeader],
+  ['export default', ruleExport],
+  ['終わり', ruleEnd],
+  ['JSON', ruleJson],
+  ['並べ方', ruleCanon],
+  ['項目', ruleKeys],
+  ['値の範囲', ruleRanges],
+  ['字と地', pairRule(0)],
+  ['ボタンの字とボタン', pairRule(1)],
+  ['ボタンと地', pairRule(2)],
+  ['見出しの順', ruleHeads],
+]);
+/** hajime.mjs の字を見る。skip は試験だけが使う(決まりを 1 つ外す) @returns {string[]} 落ちる理由 */
+export function checkHajimeText(text, { skip = null } = {}) {
+  if (typeof text !== 'string') return ['字として読めません'];
+  const out = [];
+  for (const [name, rule] of HAJIME_RULES) {
+    if (name === skip) continue;
+    const r = rule(text);
+    if (r) out.push(r);
+  }
+  return out;
+}
+
 const PNG_SIG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
 /**
@@ -79,11 +207,18 @@ export function checkChange(change, opt = {}) {
   const files = Array.isArray(change?.files) ? change.files : [];
   if (!files.length) reasons.push('変えたファイルがありません');
   if (opt.mode === 'maker') {
-    // 作り手の申し出: 大きさの上限も段 1 も見ない。道の形だけ見て、持ち主の印が要るかを返す(試験は ③、試しの工房は ④ が見る)
+    // 作り手の申し出: 大きさの上限も段 1 も見ない。道の形と hajime.mjs の形だけ見て、持ち主の印が要るかを返す(試験は ③、試しの工房は ④ が見る)
     let bad = 0;
     for (const f of files) if (typeof f?.path !== 'string' || !f.path || f.path.includes('..') || f.path.includes('\\') || f.path.startsWith('/')) bad++;
     if (bad) reasons.push(`道の形がおかしい物が ${bad} 個あります`);
-    const needOwner = files.some((f) => ownerOnly(f?.path));
+    // hajime.mjs だけは作り手の申し出でも形を見る(③ が必ず通す確かめになっていなくても、壊れた形を ② の main のコードで止める)
+    for (const f of files) {
+      if (f?.path !== HAJIME_PATH || String(f.status || '').startsWith('D')) continue;
+      for (const x of checkHajimeText(typeof f.after === 'string' ? f.after : undefined)) reasons.push(`${HAJIME_PATH}: ${x}`);
+    }
+    // hajime.mjs を消す・名前を変える時は、持ち主の印が要る(消すと render.mjs の読みこみが失敗し、工房が止まるため。安全点検 低-2)
+    const goneHajime = files.some((f) => f?.path === HAJIME_PATH && /^[DR]/.test(String(f.status || '')));
+    const needOwner = goneHajime || files.some((f) => ownerOnly(f?.path));
     return { ok: reasons.length === 0, reasons, needOwner };
   }
   if (files.length > LIMITS.files) reasons.push(`変えたファイルが多すぎます(${files.length} 個。${LIMITS.files} 個まで)`);
@@ -110,6 +245,8 @@ export function checkChange(change, opt = {}) {
         const r = opt.checkSite(site);
         if (!r || !r.ok) reasons.push(`${p}: サイトの形の確かめで落ちました(${(r?.errors || []).slice(0, 2).map((e) => e.理由 || e.コード || '').join('・')})`);
       }
+    } else if (kind === 'hajime') {
+      for (const x of checkHajimeText(typeof f.after === 'string' ? f.after : undefined)) reasons.push(`${p}: ${x}`);
     } else if (kind === 'png') {
       const b = Buffer.isBuffer(f.after) ? f.after : Buffer.from(f.after || '');
       if (b.length > LIMITS.pngBytes) reasons.push(`${p}: 見本の絵が大きすぎます(${b.length} バイト)`);

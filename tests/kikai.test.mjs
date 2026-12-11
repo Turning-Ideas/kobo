@@ -425,3 +425,23 @@ test('K-20 1 日の上限(決定事項 2026-12-10 / 14・19): 設定は全体 8�
   g = fakeGh({ comments: { 7: Array.from({ length: 4 }, () => ({ body: stateLine({ state: 'working' }, 'working'), user: bot(PUT) })) } });
   assert.equal((await gateBefore({ event: commentEv(), gh: g, cfg: NOLIM, now: NOW })).why, 'limitRequest');
 });
+
+// ---- 設計書_使いながら直すAI 17 章: 初めの見た目 hajime.mjs は重ねる。shared のほかの物・足す・道のずるは重ねない ----
+test('K-21 重ねる: public/shared/hajime.mjs の直すだけは重ねる・shared のほかの物と足すと道のずるは重ねない', () => {
+  const root = path.join(TMP, 'ov-hajime');
+  fs.mkdirSync(path.join(root, 'public', 'shared'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'public', 'shared', 'hajime.mjs'), 'old');
+  fs.writeFileSync(path.join(root, 'public', 'shared', 'model.mjs'), 'keep');
+  const done = overlay([
+    { path: 'public/shared/hajime.mjs', status: 'M', after: 'new' },
+    { path: 'public/shared/model.mjs', status: 'M', after: 'evil' },
+    { path: 'public/shared/hajime2.mjs', status: 'M', after: 'evil' },
+    { path: 'public/shared/x/../hajime.mjs', status: 'M', after: 'evil' },
+    { path: 'public/shared/hajime.mjs', status: 'A', after: 'add' },
+    { path: 'public/shared/hajime.mjs', status: 'D' },
+  ], root);
+  assert.deepEqual(done, ['public/shared/hajime.mjs']);
+  assert.equal(fs.readFileSync(path.join(root, 'public', 'shared', 'hajime.mjs'), 'utf8'), 'new');
+  assert.equal(fs.readFileSync(path.join(root, 'public', 'shared', 'model.mjs'), 'utf8'), 'keep');
+  assert.ok(!fs.existsSync(path.join(root, 'public', 'shared', 'hajime2.mjs')));
+});

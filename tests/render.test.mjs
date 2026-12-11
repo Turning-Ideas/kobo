@@ -176,7 +176,14 @@ test('U4-5 ファイルを読み書きしない・Node の機能を使わない(
   const src = readFileSync(new URL('../public/shared/render.mjs', import.meta.url), 'utf8');
   const code = src.split('\n').filter((l) => !l.trim().startsWith('//')).join('\n');
   assert.ok(!/from\s+['"]node:|from\s+['"](fs|path|os|child_process)['"]|require\(|process\.|Buffer|readFile|writeFile|\bfs\b/.test(code));
-  assert.equal(count(code, /^import\b/gm), 1); // model.mjs だけ
+  // 読みこむ先は、決まった 3 つの中だけ(行の数でなく、読みこむ先の名前で見る。設計書_使いながら直すAI 17 章)
+  const ALLOW = ['./model.mjs', './kits.mjs', './hajime.mjs'];
+  const targets = [...code.matchAll(/\b(?:from|import)\s*['"]([^'"]+)['"]/g)].map((m) => m[1]);
+  assert.ok(targets.length >= 3, targets.join());
+  for (const t of targets) assert.ok(ALLOW.includes(t), '許していない読みこみ先: ' + t);
+  assert.deepEqual([...new Set(targets)].sort(), [...ALLOW].sort());
+  assert.ok(!/\bimport\s*\(/.test(code), 'あとから読みこむ import( は使わない');
+  assert.ok(!/\bexport\s*\*|\bexport\s*\{[^}]*\}\s*from\b/.test(code), 'ほかのファイルを出し直さない');
 });
 
 // ---------- 名簿の外の値は CSS に出ない ----------
@@ -530,4 +537,69 @@ test('W2-4b(中 4) qa の問い・答えに 10 種の悪い字を入れても、
     assert.ok(!/ on\w+=/i.test(body.replace(/>[^<]*</g, '><')), e);
     assert.ok(!html.includes('</style>'), e);
   }
+});
+
+// ---------- 初めの見た目 hajime.mjs(設計書_使いながら直すAI 17 章 17-7 の表) ----------
+import { withHajime, HAJIME_DEFAULTS } from '../public/shared/render.mjs';
+
+// 項目 -> 変わってよい CSS の行(行の頭)と、そこに出る字。本文の字の大きさは body と .txt の 2 行・ボタンの物は .btn の 1 行
+const H_MAP = [
+  ['本文の字の大きさ', 18, ['body{', '.txt{'], 'font-size:18px'],
+  ['本文の行の高さ', 1.8, ['body{'], 'line-height:1.8'],
+  ['字の色', '#111111', ['body{'], 'color:#111111'],
+  ['地の色', '#fdf6e3', ['body{'], 'background-color:#fdf6e3'],
+  ['見出し1の大きさ', 40, [':where(h1).txt{'], 'font-size:40px'],
+  ['見出し2の大きさ', 30, [':where(h2).txt{'], 'font-size:30px'],
+  ['見出し3の大きさ', 22, [':where(h3).txt{'], 'font-size:22px'],
+  ['ボタンの字の大きさ', 18, ['.btn{'], 'font-size:18px'],
+  ['ボタンの色', '#1d4ed8', ['.btn{'], 'background-color:#1d4ed8'],
+  ['ボタンの字の色', '#fefefe', ['.btn{'], 'color:#fefefe'],
+  ['ボタンの丸み', 12, ['.btn{'], 'border-radius:12px'],
+];
+const H_SITE = () => {
+  const s = withRoot([T('e2', '見出し', 'h1'), T('e3', '本文'), { id: 'e4', 種類: 'button', 中身: { 字: 'ボタン', リンク: { 箱: 'e3' } } }]);
+  return s;
+};
+
+test('R17-1 項目を 1 つ変えると、表の行だけが変わる(ほかの行は 1 字も変わらない)', () => {
+  assert.equal(H_MAP.length, 11);
+  assert.deepEqual(H_MAP.map((r) => r[0]), Object.keys(HAJIME_DEFAULTS));
+  const site = H_SITE();
+  ok(site);
+  const base = renderCss(site).split('\n');
+  assert.deepEqual(withHajime(HAJIME_DEFAULTS, () => renderCss(site)).split('\n'), base, '今の値なら同じ');
+  for (const [k, v, heads, decl] of H_MAP) {
+    const after = withHajime({ ...HAJIME_DEFAULTS, [k]: v }, () => renderCss(site)).split('\n');
+    assert.equal(after.length, base.length, k);
+    const changed = base.map((l, i) => (l === after[i] ? null : i)).filter((i) => i !== null);
+    assert.deepEqual(changed.map((i) => heads.find((h) => base[i].startsWith(h))), heads, `${k}: 変わった行 ${changed.map((i) => base[i].slice(0, 20)).join(' / ')}`);
+    for (const i of changed) assert.ok(after[i].includes(decl), `${k}: ${after[i]}`);
+  }
+  assert.equal(renderCss(site).split('\n').join('\n'), base.join('\n'), '終わると必ず戻る');
+});
+
+test('R17-2 表の外の値・読めない組は CSS に出ない(今の値に戻る)', () => {
+  const site = H_SITE();
+  const base = renderCss(site);
+  for (const bad of [{ 本文の字の大きさ: '16px;}body{display:none' }, { 地の色: 'url(https://evil.example/a.png)' }, { 字の色: '#eeeeee' }, { 見出し1の大きさ: 10 },
+    { ボタンの色: '#f0f0f0', ボタンの字の色: '#111111' }, { 見出し2の大きさ: 90 }, { 本文の行の高さ: 9 },
+    // 端: 見出し3 > 見出し2 だけ(見出し1 はいちばん大きいまま)・濃さの差がわずかに足りない組(4.5・4.5・3)
+    { 見出し1の大きさ: 40, 見出し2の大きさ: 20, 見出し3の大きさ: 30 }, { 字の色: '#777777' }, { ボタンの色: '#777777' }, { ボタンの色: '#959595', ボタンの字の色: '#000000' }]) {
+    assert.equal(withHajime({ ...HAJIME_DEFAULTS, ...bad }, () => renderCss(site)), base, JSON.stringify(bad));
+  }
+  // 端: わずかに足りる組・3 つとも同じ見出しは、そのまま CSS に出る
+  for (const [good, decl] of [[{ 字の色: '#767676' }, 'color:#767676'], [{ ボタンの色: '#767676' }, 'background-color:#767676'],
+    [{ ボタンの色: '#949494', ボタンの字の色: '#000000' }, 'background-color:#949494'], [{ 見出し1の大きさ: 24, 見出し2の大きさ: 24, 見出し3の大きさ: 24 }, ':where(h1).txt{font-size:24px']]) {
+    assert.ok(withHajime({ ...HAJIME_DEFAULTS, ...good }, () => renderCss(site)).includes(decl), JSON.stringify(good));
+  }
+});
+
+test('R17-3 窓(canvas)と書き出しは、同じ CSS を使う(窓は renderCss・書き出しは renderSite の style.css)', () => {
+  const site = H_SITE();
+  for (const vals of [HAJIME_DEFAULTS, { ...HAJIME_DEFAULTS, 本文の字の大きさ: 20, ボタンの色: '#1d4ed8' }]) {
+    withHajime(vals, () => assert.equal(renderSite(site).files['style.css'], renderCss(site)));
+  }
+  const canvasJs = readFileSync(new URL('../public/canvas.js', import.meta.url), 'utf8');
+  assert.match(canvasJs, /import \{ renderPage, renderCss \} from '\.\/shared\/render\.mjs';/);
+  assert.match(canvasJs, /css = renderCss\(site\)/);
 });

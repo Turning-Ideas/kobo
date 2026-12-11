@@ -41,6 +41,7 @@
   "net/sagyou.mjs",
   "pages.js",
   "shared/checks.mjs",
+  "shared/hajime.mjs",
   "shared/kits-css-a.mjs",
   "shared/kits-css-b.mjs",
   "shared/kits-js-c.mjs",
