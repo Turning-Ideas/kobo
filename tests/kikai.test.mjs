@@ -625,3 +625,10 @@ test('K-21 重ねる: public/shared/hajime.mjs の直すだけは重ねる・sha
   assert.equal(fs.readFileSync(path.join(root, 'public', 'shared', 'model.mjs'), 'utf8'), 'keep');
   assert.ok(!fs.existsSync(path.join(root, 'public', 'shared', 'hajime2.mjs')));
 });
+
+test('K-22 本物の置き場では、機械の設定のアプリの名前が空でない(空だと機械が黙って止まる。ミスの記録 B-14)', { skip: process.env.GITHUB_REPOSITORY !== 'Turning-Ideas/kobo' }, () => {
+  const cfg = loadConfig();
+  assert.ok(cfg.makeApp, '作るアプリの名前が空です(作業場の型の設定を、そのまま写していないか)');
+  assert.ok(cfg.putApp, '入れるアプリの名前が空です');
+  assert.ok(cfg.pages, '試しの置き場の名前が空です');
+});
