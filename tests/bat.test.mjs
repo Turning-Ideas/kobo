@@ -94,7 +94,8 @@ test('B5: open.mjs は、空いている番号で工房を立てる・道具の�
   child.stdout.on('data', (d) => { out += d; });
   child.stderr.on('data', (d) => { out += d; });
   try {
-    for (let i = 0; i < 100 && !out.includes('始めました'); i++) await new Promise((r) => setTimeout(r, 100));
+    for (let i = 0; i < 300 && !out.includes('始めました'); i++) // 重い時(HA-2 の中など)に 10 秒では間に合わず落ちた(ミスの記録 B-13)
+    await new Promise((r) => setTimeout(r, 100));
     assert.ok(out.includes('始めました'), out);
     assert.ok(out.includes(`http://127.0.0.1:${port}/`));
     assert.match(out, /この窓を閉じると、工房も止まります/);

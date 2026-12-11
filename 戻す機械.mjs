@@ -38,12 +38,12 @@ export function planRevert({ version, cwd = process.cwd() } = {}) {
 }
 
 // 新しい枝を作って戻す。戻り { ok:true, branch, base, target } / { ok:false, reason }
-export function doRevert({ version, cwd = process.cwd() } = {}) {
+export function doRevert({ version, cwd = process.cwd(), n } = {}) {
   const plan = planRevert({ version, cwd });
   if (!plan.ok) return plan;
   if (git(['status', '--porcelain'], cwd).trim()) return { ok: false, reason: '作業場に書きかけがあります' };
   const start = git(['rev-parse', '--abbrev-ref', 'HEAD'], cwd).trim();
-  const branch = `kobo-revert/${version}`;
+  const branch = Number.isInteger(n) && n > 0 && n < 1e9 ? `kobo-revert/${version}-${n}` : `kobo-revert/${version}`;
   if (tryGit(['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`], cwd).ok) return { ok: false, reason: 'この版を戻す枝はもうあります' };
   // 枝の名前は、うまくいった後で付ける(ぶつかった時に枝を消さずに済むように。名前の無い所で試す)
   git(['switch', '--detach'], cwd);

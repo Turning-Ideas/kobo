@@ -19,7 +19,7 @@ const REVERT_TO = /<!-- kobo:revert-to=(kobo-ban-\d{8}-\d{4}) -->/;
 
 // 枝を上げる(鍵は git の見出しに入れ、URL や字に出さない)
 function pushBranch(branch, { token, repo, cwd = ROOT }) {
-  if (!/^kobo-revert\/kobo-ban-\d{8}-\d{4}$/.test(branch)) throw new Error('枝の形');
+  if (!/^kobo-revert\/kobo-ban-\d{8}-\d{4}(?:-\d{1,9})?$/.test(branch)) throw new Error('枝の形');
   const auth = Buffer.from(`x-access-token:${token}`).toString('base64');
   try {
     execFileSync('git', ['-c', `http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth}`, 'push', `https://github.com/${repo}.git`, `refs/heads/${branch}:refs/heads/${branch}`], { cwd, stdio: ['ignore', 'ignore', 'ignore'] });
@@ -29,7 +29,7 @@ function pushBranch(branch, { token, repo, cwd = ROOT }) {
   }
 }
 
-export async function runRevert({ event, gh, cfg, revert = (v) => doRevert({ version: v, cwd: ROOT }), push = (b) => pushBranch(b, { token: process.env.KOBO_TOKEN, repo: gh.repo }) }) {
+export async function runRevert({ event, gh, cfg, revert = (v, n) => doRevert({ version: v, cwd: ROOT, n }), push = (b) => pushBranch(b, { token: process.env.KOBO_TOKEN, repo: gh.repo }) }) {
   if (!ready(cfg)) return { did: 'notReady' };
   const issueNo = event?.issue?.number;
   if (event?.action !== 'labeled' || event?.label?.name !== ACTION_LABELS.revert || !Number.isInteger(issueNo)) return { did: 'skip' };
@@ -54,7 +54,7 @@ async function revertInner({ event, gh, cfg, revert, push, issueNo }) {
   if (issue.isPull || issue.state !== 'open' || !issue.labels.includes(ACTION_LABELS.revert)) return { did: 'notRequest' };
   const m = REVERT_TO.exec(issue.body);
   if (!m || !VERSION.test(m[1])) { await failRevert(gh, issueNo, '版の名前の形が違います'); return { did: 'badVersion' }; }
-  const r = revert(m[1]);
+  const r = revert(m[1], issueNo); // 枝の名前に頼みの番号を付ける(同じ版をもう一度戻す時にぶつからない。ミスの記録 B-13)
   if (!r.ok) { await failRevert(gh, issueNo, r.reason); return { did: 'refused', reason: r.reason }; }
   try { push(r.branch); } catch (e) { await failRevert(gh, issueNo, '枝を上げられませんでした'); return { did: 'pushFailed' }; }
   const pull = await gh.createPull({ title: `版を戻す: ${m[1]}`, head: r.branch, body: `<!-- kobo:revert-issue=${issueNo} -->\n版 ${m[1]} の前(${r.base})に戻します。確かめが通ったら、試しの工房を作ってから自動で入れます。` });

@@ -391,6 +391,16 @@ test('K-11 配る係(前): 決まりの道・同じ置き場・作り手・指�
   assert.equal(lastState(g4, 7).state, 'failed');
   const g5 = fakeGh({ pulls: { 12: appPull() } });
   assert.equal((await deliverBefore({ event: wrEv(), gh: g5, cfg: CFG, mainSha: S('b'), watch: async () => ({ ok: false, reasons: ['x'] }) })).why, 'watchFail');
+  assert.deepEqual(g4.closed, [], '作るアプリの申し出は閉じない(言い直しを待つ)');
+  // 戻す申し出が落ちたら、申し出と頼みの欄を閉じる(ミスの記録 B-13)。番号の付いた枝の名前でも頼みの欄が分かる
+  const rvp = appPull({ number: 12, user: bot(PUT), head: { sha: S('a'), ref: 'kobo-revert/kobo-ban-20261209-1000-9', repo: REPO }, body: '<!-- kobo:revert-issue=9 -->' });
+  for (const [ev, w] of [[wrEv({ conclusion: 'failure' }), okWatch], [wrEv(), async () => ({ ok: false, reasons: ['x'] })]]) {
+    const g6 = fakeGh({ pulls: { 12: rvp } });
+    const r6 = await deliverBefore({ event: ev, gh: g6, cfg: CFG, mainSha: S('b'), watch: w, put: () => [] });
+    assert.equal(r6.go, false); assert.equal(r6.issue, 9);
+    assert.equal(lastState(g6, 9).state, 'failed');
+    assert.deepEqual(g6.closed, [['pull', 12], ['issue', 9]]);
+  }
   assert.equal(previewOrigin(CFG, 3), 'https://pr-3.no-ko-do.pages.dev');
 });
 
@@ -435,8 +445,10 @@ test('K-14 戻す係: 書く権限・版の名前の形を見て、枝を作り�
   const ev = (sender = human('designer')) => ({ action: 'labeled', label: { name: 'kobo:revert' }, issue: { number: 9 }, sender });
   const pushed = [];
   let g = fakeGh({ issues: issue9('<!-- kobo:revert-to=kobo-ban-20261209-1000 -->\nこの版の前に戻してください') });
-  const r = await runRevert({ event: ev(), gh: g, cfg: CFG, revert: (v) => ({ ok: true, branch: `kobo-revert/${v}`, base: 'kobo-ban-20261208-0900' }), push: (b) => pushed.push(b) });
-  assert.equal(r.did, 'pulled'); assert.deepEqual(pushed, ['kobo-revert/kobo-ban-20261209-1000']);
+  const args = [];
+  const r = await runRevert({ event: ev(), gh: g, cfg: CFG, revert: (v, n) => { args.push([v, n]); return { ok: true, branch: `kobo-revert/${v}-${n}`, base: 'kobo-ban-20261208-0900' }; }, push: (b) => pushed.push(b) });
+  assert.equal(r.did, 'pulled'); assert.deepEqual(pushed, ['kobo-revert/kobo-ban-20261209-1000-9']);
+  assert.deepEqual(args, [['kobo-ban-20261209-1000', 9]], '頼みの番号を枝の名前に渡す(ミスの記録 B-13)');
   assert.match(g.pullsMade[0].body, /<!-- kobo:revert-issue=9 -->/);
   assert.equal(lastState(g, 9).state, 'checking');
   let called = 0;
