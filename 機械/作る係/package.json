@@ -1,0 +1,10 @@
+{
+  "name": "kobo-tsukuru-kakari",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "大きい直しの作る係が使う部品(Agent SDK)。版は 1 つに固定する。入れ方は npm ci --ignore-scripts",
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.341"
+  }
+}
