@@ -39,7 +39,8 @@ import {
   checkSite, checkLink, STYLE_NAMES, LIMITS,
 } from './model.mjs'; import {
   KIT_ROWS as BASE_ROWS, kitRowFor as kitRowIn, motionRowsFor as motionRowsIn, valuesFor, KIT_CLASS_RE,
-} from './kits.mjs'; // (U4-5 の「import は 1 行」の見張りに合わせて、同じ行から続けた)
+} from './kits.mjs'; // (読みこむ先は model・kits・hajime の 3 つだけ。tests/render.test.mjs の U4-5 が見る)
+import HAJIME from './hajime.mjs'; // 初めの見た目(設計書_使いながら直すAI 17 章)。値は下の hajimeValues でもう一度確かめる
 
 // 名簿。ふだんは本番の KIT_ROWS。試験だけが withKitRows で、写しの名簿に一時に入れかえる(終わると必ず戻る)
 let KIT_ROWS = BASE_ROWS;
@@ -196,21 +197,85 @@ function motionOf(el) {
 }
 
 // ---------- CSS ----------
-const BASE_CSS = [
-  '*,*::before,*::after{box-sizing:border-box}',
-  'html{-webkit-text-size-adjust:100%}',
-  'body{margin:0;font-family:"Yu Gothic","Meiryo","Hiragino Sans",sans-serif;font-size:16px;line-height:1.6;color:#222222;background-color:#ffffff}',
-  '.site{overflow-x:hidden;overflow-x:clip;max-width:100%}',
-  '.box{display:flex;flex-direction:column;max-width:100%;overflow-wrap:anywhere}',
-  '.box>*{min-width:0}',
-  '.txt{margin:0;font-size:16px;overflow-wrap:anywhere;max-width:100%}',
-  ':where(h1).txt{font-size:32px;line-height:1.3}',
-  ':where(h2).txt{font-size:26px;line-height:1.3}',
-  ':where(h3).txt{font-size:20px;line-height:1.4}',
-  '.txt a,.btn{color:inherit}',
-  '.pic{display:block;max-width:100%;height:auto}',
-  '.btn{display:inline-block;max-width:100%;padding:12px 24px;border:0;border-radius:6px;background-color:#333333;color:#ffffff;font-family:inherit;font-size:16px;line-height:1.4;text-align:center;text-decoration:none;cursor:pointer;overflow-wrap:anywhere}',
-];
+// 初めの見た目(設計書_使いながら直すAI 17 章)。hajime.mjs の 11 の値から BASE_CSS を組む。
+// 見張り(見張り.mjs)が外れても CSS が壊れないよう、ここでも 1 つずつ確かめる(守るのは CSS の字だけ。hajime.mjs にプログラムを入れさせない守りは見張り)。外れた項目は今の値(HAJIME_DEFAULTS)を使う。
+// 読める濃さの組(字と地・ボタンの字とボタン 4.5:1 以上、ボタンと地 3:1 以上)が外れたら、その組の 2 つとも今の値に戻す。
+// 見出しの大きさの順(見出し1 >= 見出し2 >= 見出し3)が外れたら、3 つとも今の値に戻す。
+export const HAJIME_DEFAULTS = Object.freeze({
+  本文の字の大きさ: 16, 本文の行の高さ: 1.6, 字の色: '#222222', 地の色: '#ffffff',
+  見出し1の大きさ: 32, 見出し2の大きさ: 26, 見出し3の大きさ: 20,
+  ボタンの字の大きさ: 16, ボタンの色: '#333333', ボタンの字の色: '#ffffff', ボタンの丸み: 6,
+});
+const HEX6 = /^#[0-9a-f]{6}$/;
+const intIn = (a, b) => (v) => isInt(v) && v >= a && v <= b;
+const isColor = (v) => typeof v === 'string' && HEX6.test(v);
+export const HAJIME_RULES = Object.freeze({
+  本文の字の大きさ: intIn(12, 32),
+  本文の行の高さ: (v) => typeof v === 'number' && v >= 1 && v <= 2.5 && /^[12](?:\.\d{1,2})?$/.test(String(v)),
+  字の色: isColor, 地の色: isColor,
+  見出し1の大きさ: intIn(14, 96), 見出し2の大きさ: intIn(14, 96), 見出し3の大きさ: intIn(14, 96),
+  ボタンの字の大きさ: intIn(12, 40),
+  ボタンの色: isColor, ボタンの字の色: isColor,
+  ボタンの丸み: intIn(0, 40),
+});
+// 読める濃さの差(WCAG の式)。#rrggbb の 2 つ
+function luminance(hex) {
+  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+export function contrastRatio(a, b) {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+export const HAJIME_PAIRS = Object.freeze([
+  [['字の色', '地の色'], 4.5],
+  [['ボタンの字の色', 'ボタンの色'], 4.5],
+  [['ボタンの色', '地の色'], 3],
+]);
+const HEADS = ['見出し1の大きさ', '見出し2の大きさ', '見出し3の大きさ'];
+export function hajimeValues(raw) {
+  const D = HAJIME_DEFAULTS;
+  const v = {};
+  // 値は 1 回だけ読み、読んだ物を確かめて使う(2 回読むと、読むたびに違う値を返す物で、確かめていない字が CSS に入る。ミスの記録)
+  for (const k of Object.keys(D)) {
+    let x;
+    try { x = has(raw, k) ? raw[k] : undefined; } catch { x = undefined; }
+    v[k] = HAJIME_RULES[k](x) ? x : D[k];
+  }
+  // 組を戻すと、ほかの組が外れる事がある(地の色を戻した時など)。変わらなくなるまで見る(戻す先は今の値なので必ず止まる)
+  for (let changed = true; changed;) {
+    changed = false;
+    const reset = (keys) => { for (const k of keys) if (v[k] !== D[k]) { v[k] = D[k]; changed = true; } };
+    for (const [[a, b], min] of HAJIME_PAIRS) if (contrastRatio(v[a], v[b]) < min) reset([a, b]);
+    if (!(v[HEADS[0]] >= v[HEADS[1]] && v[HEADS[1]] >= v[HEADS[2]])) reset(HEADS);
+  }
+  return Object.freeze(v);
+}
+// 値 -> CSS の行(どの値がどの行に出るかは、設計書 17 章の表と tests/render.test.mjs の U17 が見る)
+function baseCss(v) {
+  return [
+    '*,*::before,*::after{box-sizing:border-box}',
+    'html{-webkit-text-size-adjust:100%}',
+    `body{margin:0;font-family:"Yu Gothic","Meiryo","Hiragino Sans",sans-serif;font-size:${v.本文の字の大きさ}px;line-height:${v.本文の行の高さ};color:${v.字の色};background-color:${v.地の色}}`,
+    '.site{overflow-x:hidden;overflow-x:clip;max-width:100%}',
+    '.box{display:flex;flex-direction:column;max-width:100%;overflow-wrap:anywhere}',
+    '.box>*{min-width:0}',
+    `.txt{margin:0;font-size:${v.本文の字の大きさ}px;overflow-wrap:anywhere;max-width:100%}`,
+    `:where(h1).txt{font-size:${v.見出し1の大きさ}px;line-height:1.3}`,
+    `:where(h2).txt{font-size:${v.見出し2の大きさ}px;line-height:1.3}`,
+    `:where(h3).txt{font-size:${v.見出し3の大きさ}px;line-height:1.4}`,
+    '.txt a,.btn{color:inherit}',
+    '.pic{display:block;max-width:100%;height:auto}',
+    `.btn{display:inline-block;max-width:100%;padding:12px 24px;border:0;border-radius:${v.ボタンの丸み}px;background-color:${v.ボタンの色};color:${v.ボタンの字の色};font-family:inherit;font-size:${v.ボタンの字の大きさ}px;line-height:1.4;text-align:center;text-decoration:none;cursor:pointer;overflow-wrap:anywhere}`,
+  ];
+}
+let BASE_CSS = baseCss(hajimeValues(HAJIME));
+// 試験だけ: 初めの見た目を一時に入れかえる(終わると必ず戻る)
+export function withHajime(raw, fn) {
+  const saved = BASE_CSS;
+  BASE_CSS = baseCss(hajimeValues(raw));
+  try { return fn(); } finally { BASE_CSS = saved; }
+}
 
 // 自由(2-2・3-3): 位置が「自由」の見た目と置く所を、幅ごとに引き継いで読む
 function posValue(kind, block) {

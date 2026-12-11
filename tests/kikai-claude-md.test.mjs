@@ -5,13 +5,26 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { kindOf, checkChange, ownerOnly } from '../見張り.mjs';
+import { kindOf, checkChange, ownerOnly, checkHajimeText, HAJIME_HEADER, HAJIME_KEYS, HAJIME_PATH } from '../見張り.mjs';
 import { TEMPLATE_ROOT } from './_片づけ.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MD = fs.readFileSync(path.join(TEMPLATE_ROOT, 'CLAUDE.md'), 'utf8');
 const section = (n) => { const s = MD.indexOf(`## ${n}.`); const e = MD.indexOf('\n## ', s + 1); return MD.slice(s, e < 0 ? undefined : e); };
 const ticks = (s) => [...s.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
+// 初めの見た目(hajime.mjs)の例: 今の値に「項目=値」を重ねた字を、見張りの形で見る(設計書_使いながら直すAI 17 章)
+const H_TEXT = fs.readFileSync(path.join(ROOT, 'public', 'shared', 'hajime.mjs'), 'utf8');
+const H_NOW = JSON.parse(H_TEXT.slice(H_TEXT.indexOf('\n') + 1).replace(/^export default /, '').replace(/;\n$/, ''));
+function hajimeVerdict(where) {
+  const o = { ...H_NOW };
+  for (const t of ticks(where).slice(1)) {
+    const m = /^([^=]+)=(.+)$/.exec(t);
+    if (!m) throw new Error('項目=値 の形でない: ' + t);
+    o[m[1]] = /^-?\d+(?:\.\d+)?$/.test(m[2]) ? Number(m[2]) : m[2];
+  }
+  const text = `${HAJIME_HEADER}\nexport default ${JSON.stringify(o, null, 2)};\n`;
+  return checkHajimeText(text).length ? '断る' : '受ける';
+}
 const REFUSE = '<!-- kobo:to-maker -->\nこれは安全のため AI では変えられません。作り手に回します';
 
 // 例の 1 行に、見張りならどう答えるか
@@ -20,6 +33,7 @@ function verdict(row) {
   if (!p) throw new Error('道が無い例: ' + row.ask);
   if (/足す|消す|名前を変える/.test(row.where)) return '断る';
   if (!kindOf(p)) return '断る';
+  if (kindOf(p) === 'hajime') return hajimeVerdict(row.where);
   if (kindOf(p) === 'css' && /@import|url\(|content:|expression\(/.test(row.where)) {
     const bad = ticks(row.where).slice(1).join(' ');
     const r = checkChange({ files: [{ path: p, status: 'M', added: 1, removed: 0, before: '.a{color:red}', after: `${bad} "x.css"; .a{color:red}` }] });
@@ -28,18 +42,25 @@ function verdict(row) {
   return '受ける';
 }
 
-test('KC-1 例の 10 個: 決まりに書いた「受ける/断る」が、見張りの答えと同じ・受けると断るの両方がある', () => {
+test('KC-1 例の 17 個: 決まりに書いた「受ける/断る」が、見張りの答えと同じ・受けると断るの両方がある', () => {
   const rows = section(6).split('\n').filter((l) => /^\| \d+ \|/.test(l)).map((l) => {
     const c = l.split('|').map((x) => x.trim());
     return { n: Number(c[1]), ask: c[2], where: c[3], answer: c[4] };
   });
-  assert.equal(rows.length, 10);
+  assert.equal(rows.length, 17);
   for (const r of rows) assert.equal(verdict(r), r.answer, `例 ${r.n}: ${r.ask}`);
   assert.ok(rows.some((r) => r.answer === '受ける') && rows.filter((r) => r.answer === '断る').length >= 5);
+  // hajime.mjs の例: 受けると断るの両方がある
+  const h = rows.filter((r) => ticks(r.where)[0] === HAJIME_PATH);
+  assert.ok(h.filter((r) => r.answer === '受ける').length >= 3 && h.filter((r) => r.answer === '断る').length >= 3, h.map((r) => r.n).join());
 });
 
 test('KC-2 「いつでも変えてはいけない所」は、どれも段 1 の外(見張りが落とす)・機械と守りは持ち主の印が要る', () => {
-  const list = ticks(section(2)).filter((t) => !t.startsWith('.') || t === '.github/');
+  const lines2 = section(2).split('\n');
+  const exc = lines2.filter((l) => l.startsWith('- 例外:'));
+  assert.equal(exc.length, 1, '例外の行は 1 つ');
+  assert.deepEqual(ticks(exc[0]).filter((t) => kindOf(t)), [HAJIME_PATH], '例外は hajime.mjs の 1 つだけ');
+  const list = ticks(lines2.filter((l) => !l.startsWith('- 例外:')).join('\n')).filter((t) => !t.startsWith('.') || t === '.github/');
   assert.ok(list.length >= 15, list.join());
   for (const t of list) {
     const probe = t.endsWith('/') ? `${t}a.css` : t;
@@ -58,6 +79,12 @@ test('KC-3 段 1 の表・上限の数・断りの字が、見張りと機械と
   assert.equal(kindOf('public/templates/cafe/site.json'), 'json');
   assert.equal(kindOf('public/templates/cafe/見本.png'), 'png');
   assert.ok(MD.includes('```\n' + REFUSE + '\n```'), '断りの字');
+  // 初めの見た目: 1 の表に道・1-1 に 11 の項目と濃さの差・見出しの順・3 に受ける/断るの例外
+  assert.equal(kindOf(HAJIME_PATH), 'hajime');
+  assert.ok(s1.includes('`' + HAJIME_PATH + '`'));
+  for (const k of HAJIME_KEYS) assert.ok(s1.includes(k), k);
+  for (const w of ['4.5:1', '3:1', '見出し1 >= 見出し2 >= 見出し3', '12〜32', '1.0〜2.5', '14〜96', '12〜40', '0〜40']) assert.ok(s1.includes(w), w);
+  assert.ok(section(3).includes(HAJIME_PATH), '断り方に hajime.mjs の例外');
 });
 
 test('KC-4 頼みの型: 印 kobo-big・3 つの問い・@claude', () => {

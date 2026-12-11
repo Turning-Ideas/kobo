@@ -75,7 +75,7 @@ export const NAMES = {
   // 大きい直し(設計書_使いながら直すAI 14 章。net/ai-big-ui.js)
   bigKind: '大きい直し', bigAsk: '頼む', bigAskThis: 'この字で頼む', bigTrial: '試しを開く', bigMerge: '全員に入れる',
   bigSayAgain: '言い直す', bigStop: 'やめる', bigRevert: '前の版に戻す', bigHist: '直しの歴史', bigDoRevert: '戻す',
-  bigLook: '工房の見た目', bigTemplate: 'テンプレート', bigWhat: 'やる事', bigWhere: '変える所', bigWho: '届く人', bigCost: 'AIのお金',
+  bigLook: '見た目', bigTemplate: 'テンプレート', bigWhat: 'やる事', bigWhere: '変える所', bigWho: '届く人', bigCost: 'AIのお金',
   bigS1: '頼みを出した', bigS2: 'AIが作る', bigS3: '確かめ', bigS4: '試しができた', bigKeyOk: '鍵を入れる',
   bigQWhere: 'どこを', bigQTrouble: 'どう困る', bigQWant: 'どうしたい',
 };
@@ -284,7 +284,7 @@ export const NOTICES = {
   vCleared: '空にしました',
   vWait: '前の答えを待っています。少し待ってください',
   // 大きい直し(設計書_使いながら直すAI 14 章。net/ai-big-ui.js・gh-key.mjs・gh-call.mjs の断り)
-  bigWho: '全員の工房に効きます',
+  bigWho: '全員に効きます。初めの見た目は今あるサイトも変わります',
   bigCostLine: 'メモも直しも、工房の持ち主の鍵で作ります',
   bigHistClose: '閉じる',
   bigNotReady: 'まだ準備中です。メモで作り手に渡してください',

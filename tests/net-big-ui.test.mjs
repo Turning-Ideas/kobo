@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanPublic, requestText, trialUrl, viewOf, ghWord, verLabel } from '../public/net/ai-big-ui.js';
 import { listRequests, sayAgain } from '../public/net/gh-call.mjs';
-import { NOTICES } from '../public/v4/words.mjs';
+import { NAMES, NOTICES } from '../public/v4/words.mjs';
 
 const GH_KEY = 'github_pat_' + 'Q7w'.repeat(25);
 const AI_KEY = 'sk-ant-api03-' + 'x9'.repeat(30);
@@ -65,4 +65,13 @@ test('UI-7 版の名前は人の読む形で出す(機械の形 kobo-ban- を見
   assert.equal(verLabel('kobo-ban-2026121-1500'), 'kobo-ban-2026121-1500');
   assert.equal(verLabel('<b>x</b>'), '<b>x</b>');
   assert.equal(verLabel(undefined), '');
+});
+
+test('UI-8 見た目の頼みは「工房の見た目」と決めつけない(初めの見た目もある)・届く人に、今あるサイトも変わる事を出す(設計書_使いながら直すAI 17 章)', () => {
+  const r = requestText({ title: '字が小さい', scene: '本文', trouble: '小さい', idea: '大きく' }, 'look');
+  assert.ok(r.body.endsWith(`: ${NAMES.bigLook}`), r.body);
+  assert.ok(!NAMES.bigLook.includes('工房'), NAMES.bigLook);
+  assert.match(NOTICES.bigWho, /初めの見た目/);
+  assert.match(NOTICES.bigWho, /今あるサイトも変わります/);
+  assert.ok(requestText({}, 'template').body.endsWith(`: ${NAMES.bigTemplate}`));
 });

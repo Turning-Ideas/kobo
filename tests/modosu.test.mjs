@@ -104,3 +104,16 @@ test('U9-6 命令として: 断った時は 1・使い方の誤りは 2', () => 
   assert.equal(run(['--版', V1]), 0);
   assert.equal(git(dir, 'rev-parse', 'HEAD^{tree}'), git(dir, 'rev-parse', `${V0}^{tree}`));
 });
+
+// ---- 設計書_使いながら直すAI 17 章: 初めの見た目(public/shared/hajime.mjs)は段 1。shared のほかの物は外のまま ----
+test('U9-7 hajime.mjs を変えた版は戻せる(中身が前の版と同じ)・同じ shared の model.mjs を変えた版は断る', () => {
+  const H = 'public/shared/hajime.mjs';
+  const dir = makeRepo([[V0, { ...base, [H]: 'v0\n' }], [V1, { [H]: 'v1\n' }], [V2, { 'public/shared/model.mjs': 'export const m = 1;\n' }]]);
+  assert.equal(planRevert({ version: V1, cwd: dir }).ok, true, 'hajime.mjs だけの版は段 1 の中');
+  const dir2 = makeRepo([[V0, { ...base, [H]: 'v0\n' }], [V1, { [H]: 'v1\n' }]]);
+  assert.deepEqual(doRevert({ version: V1, cwd: dir2 }), { ok: true, branch: `kobo-revert/${V1}`, base: V0, target: V1 });
+  assert.equal(read(dir2, H).toString('utf8'), 'v0\n');
+  const p = planRevert({ version: V2, cwd: dir });
+  assert.equal(p.ok, false);
+  assert.match(p.reason, /段 1 の外.*public\/shared\/model\.mjs/);
+});
