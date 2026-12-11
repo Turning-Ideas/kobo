@@ -17,6 +17,23 @@ import { stateLine } from './段の行.mjs';
 import { ROOT, loadConfig, ready, readEvent, setOutput, issueOfPull, authorKind, sameRepoToMain } from './共通.mjs';
 import { watchAt } from './見張りを当てる.mjs';
 import { mergeChecked } from './入れる係.mjs';
+import { readState } from '../public/net/gh-call.mjs';
+
+const REVERT_TO = /<!-- kobo:revert-to=kobo-ban-\d{8}-\d{4} -->/;
+// 開いている戻す頼みの欄か(本文に版の印。申し出・閉じた欄は違う)。閉じる時・入れる時の両方で使う(安全点検 2026-12-11 の 3)
+export async function isOpenRevertIssue(gh, n) {
+  const it = await gh.issue(n).catch(() => null);
+  return !!(it && !it.isPull && it.state === 'open' && REVERT_TO.test(it.body || ''));
+}
+// 戻す係が申し出を出した時の指紋(入れるアプリの書いた checking の行。人は書けない)
+export async function madeShaOf(gh, cfg, issue, pr) {
+  for (const c of await gh.comments(issue)) {
+    const s = readState([c], [cfg.putApp]);
+    if (s && s.state === 'checking' && s.pr === pr && s.sha) return s.sha;
+  }
+  return null;
+}
+const NOTE_CHANGED = '戻す申し出が、機械が作った時から変わったので、自動では入れません。もう一度「前の版に戻す」を押してください';
 
 export const CHECK_PATH = '.github/workflows/kobo-check.yml';
 const SHA = /^[0-9a-f]{40}$/;
@@ -61,8 +78,7 @@ export async function deliverBefore({ event, gh, cfg, mainSha, watch = watchAt, 
     await gh.closePull(prNo).catch(() => {});
     if (!issue) return;
     // 閉じるのは、開いている戻す頼み(本文に版の印)の欄だけ(点検 2026-12-11 の中 2)
-    const it = await gh.issue(issue).catch(() => null);
-    if (it && !it.isPull && it.state === 'open' && /<!-- kobo:revert-to=kobo-ban-\d{8}-\d{4} -->/.test(it.body || '')) await gh.closeIssue(issue).catch(() => {});
+    if (await isOpenRevertIssue(gh, issue)) await gh.closeIssue(issue).catch(() => {});
   };
   // 戻す申し出の確かめが、取り消し・飛ばし(別の実行が来る)の時は、何も書かず閉じない(点検 2026-12-11 の中 1)
   if (kind === 'revert' && (wr.conclusion === 'cancelled' || wr.conclusion === 'skipped' || wr.conclusion === 'stale')) return { go: false, why: 'notDone', issue };
@@ -78,8 +94,18 @@ export async function deliverAfter({ gh, cfg, pr, sha, base, issue, watch = watc
   if (pull.head.sha !== sha) return { did: 'stale' };
   if (pull.state !== 'open') return { did: 'closedPull' }; // 作っている間に新しい申し出が出て閉じた(設計書 18-20 の 1)
   if (!issue) return { did: 'noIssue' }; // 作り手の申し出: 段の行は書かない(試しの工房だけ)
+  const revert = authorKind(pull, cfg) === 'revert';
+  // 戻す申し出: 開いている戻す頼みの欄でなければ、何も書かず入れない(取り消された・別の欄。安全点検 2026-12-11 の 3)
+  if (revert && !(await isOpenRevertIssue(gh, issue))) { await gh.closePull(pr).catch(() => {}); return { did: 'notRevertIssue' }; }
   await gh.comment(issue, stateLine({ state: 'passed', pr, sha, base }, 'passed'));
-  if (authorKind(pull, cfg) !== 'revert') return { did: 'passed' };
+  if (!revert) return { did: 'passed' };
+  // 戻す係が作った時の指紋と同じ物だけを入れる(人が枝に足した直しを、そのまま入れない。安全点検 2026-12-11 の 1)
+  if ((await madeShaOf(gh, cfg, issue, pr)) !== sha) {
+    await gh.comment(issue, stateLine({ state: 'failed', pr, sha }, 'revertNo', [NOTE_CHANGED]));
+    await gh.closePull(pr).catch(() => {});
+    await gh.closeIssue(issue).catch(() => {});
+    return { did: 'changed' };
+  }
   // 戻す申し出: 入れる係と同じ確かめで入れる。持ち主の印は要らない(戻す機械は段 1 の中だけ戻す。見張りも段 1 の形で当てる)
   const reqIssue = await gh.issue(issue);
   const r = await mergeChecked({ gh, cfg, issue, pr, sha, base, labeler: reqIssue.user.login, watch, now });

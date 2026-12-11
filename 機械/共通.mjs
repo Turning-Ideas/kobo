@@ -54,8 +54,8 @@ export function banName(now = Date.now()) {
   return `kobo-ban-${j.getUTCFullYear()}${p(j.getUTCMonth() + 1)}${p(j.getUTCDate())}-${p(j.getUTCHours())}${p(j.getUTCMinutes())}`;
 }
 
-// 戻す係の枝の名前: kobo-revert/<版> か kobo-revert/<版>-<頼みの番号>(番号は 1〜9 けた)。3 か所(issueOfPull・authorKind・戻す係の pushBranch)で同じ決まりを使う
-const REVERT_BRANCH = /^kobo-revert\/(kobo-ban-\d{8}-\d{4})(?:-([1-9]\d{0,8}))?$/;
+// 戻す係の枝の名前: kobo-revert/<版>-<頼みの番号>(番号は 1〜9 けた。番号の無い枝は戻す係の申し出と見ない。安全点検 2026-12-11 の 2)。3 か所(issueOfPull・authorKind・戻す係の pushBranch)で同じ決まりを使う
+const REVERT_BRANCH = /^kobo-revert\/(kobo-ban-\d{8}-\d{4})-([1-9]\d{0,8})$/;
 export function isRevertBranch(ref) { return REVERT_BRANCH.test(ref || ''); }
 
 // 申し出(PR)がどの頼みの欄の物か。枝の名前だけで決める(本文や題は人が書けるので読まない)
@@ -67,7 +67,7 @@ export function issueOfPull(pull, cfg) {
   if (rb && pull.user.login === cfg.putApp) {
     const r = /<!-- kobo:revert-issue=(\d{1,9}) -->/.exec(pull.body || '');
     if (!r) return null;
-    if (rb[2] && rb[2] !== r[1]) return null; // 枝の番号と本文の番号が違う(本文が直された)時は、どの頼みの欄でもない
+    if (rb[2] !== r[1]) return null; // 枝の番号と本文の番号が違う(本文が直された)時は、どの頼みの欄でもない
     return Number(r[1]);
   }
   return null;
