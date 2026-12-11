@@ -183,7 +183,8 @@ test('KY-6 大きい直しの決まり: 4 つの job・作る係は 30 分で同
   assert.equal(run.run, 'node 機械/門.mjs 後 --作る "$CLAUDE_RESULT" --出す "$DASU_RESULT" --断り "$REFUSED" --理由 "$REDO"');
   assert.equal(run.env.CLAUDE_RESULT, '${{ needs.claude.result }}');
   assert.equal(run.env.DASU_RESULT, '${{ needs.dasu.result }}');
-  assert.equal(run.env.REFUSED, '${{ needs.claude.outputs.refused }}');
+  assert.equal(run.env.REFUSED, '${{ needs.dasu.outputs.refused || needs.claude.outputs.refused }}');
+  assert.equal(dasu.outputs.refused, '${{ steps.put.outputs.refused }}');
   // 出す係が止めた理由が、門まで届く
   assert.equal(run.env.REDO, '${{ needs.dasu.outputs.redo }}');
   assert.equal(dasu.outputs.redo, '${{ steps.put.outputs.redo }}');

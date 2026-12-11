@@ -14,7 +14,7 @@ import { hasKey } from './鍵の形.mjs';
 
 export const MODEL = 'claude-sonnet-5-5';
 export const MAX_TURNS = 30;
-export const MAX_BUDGET_USD = 2; // 【仮】設計書 18-14。持ち主の答え待ち(Q3)
+export const MAX_BUDGET_USD = 2; // 決定事項 2026-12-11 / 22「一回2ドル。」(設計書 18-10 の Q3)
 export const REFUSE_MARK = '<!-- kobo:to-maker -->';
 const TEXT_MAX = 8000;
 const FILE_MAX = 400 * 1024;

@@ -94,15 +94,28 @@ export async function gateAfter({ event, gh, cfg, claude, dasu, refused, redo = 
     return { wrote: 'failed' };
   }
   if (claude !== 'success' || dasu !== 'success') return say('stopped', 'stopped');
-  if (refused === 'true') return say('stopped', 'noPull');
+  if (refused === 'true') return say('stopped', 'toMaker');
   // この回の枝の申し出だけを見る(前の回の申し出を、今回の直しと取り違えない)
   const branch = `claude/issue-${t.issue}-${runId}`;
   const pull = (await gh.pulls()).find((p) => p.user.type === 'Bot' && p.user.login === cfg.makeApp && p.head.ref === branch);
   if (pull && /^[0-9a-f]{40}$/.test(pull.head.sha)) {
     await gh.comment(t.issue, stateLine({ state: 'checking', pr: pull.number, sha: pull.head.sha }, 'checking'));
-    return { wrote: 'checking', pr: pull.number };
+    const closed = await closeOlder({ gh, cfg, issue: t.issue, current: pull.number });
+    return { wrote: 'checking', pr: pull.number, closed };
   }
   return say('stopped', 'noPull');
+}
+
+// 同じ頼みの前の申し出を閉じる(決定事項 2026-12-11 / 22「古いのは閉じて」・設計書 18-20 の 1)。
+// 閉じるのは、作るアプリが出した・同じ頼みの枝・開いている・今回より番号が小さい、の 4 つがそろう物だけ。
+// 閉じられなくても段の行はもう書いてあるので、失敗にしない
+export async function closeOlder({ gh, cfg, issue, current }) {
+  const prefix = `claude/issue-${issue}-`;
+  const old = (await gh.pulls()).filter((p) => p.state === 'open' && p.user.type === 'Bot' && p.user.login === cfg.makeApp
+    && p.head.ref.startsWith(prefix) && /^\d+$/.test(p.head.ref.slice(prefix.length)) && p.number < current);
+  const done = [];
+  for (const p of old) { try { await gh.closePull(p.number); done.push(p.number); } catch { /* 次の回でまた閉じる */ } }
+  return done;
 }
 
 async function main(argv) {

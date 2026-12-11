@@ -27,6 +27,7 @@ export const NOTES = Object.freeze({
   timeout: '時間切れです。言い直すかやめてください',
   stopped: 'AI の作業が止まりました。言い直してください',
   noPull: 'AI が直しを出しませんでした。言い直してください',
+  toMaker: 'AI では直せない頼みでした。作り手に知らせてください',
   busy: 'ほかの直しが動いています。少しあとで言い直してください',
 });
 
@@ -35,7 +36,7 @@ export function cleanReasons(list) {
   const out = [];
   let total = 0;
   for (const raw of Array.isArray(list) ? list : []) {
-    const s = String(raw).replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩﻿]/g, '').replace(/[@<>`]/g, '').trim().slice(0, 120);
+    const s = String(raw).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').replace(/[@<>`]/g, '').trim().slice(0, 120);
     if (!s) continue;
     if (total + s.length > 300) break;
     total += s.length;
