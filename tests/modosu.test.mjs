@@ -40,6 +40,31 @@ const V0 = 'kobo-ban-20261201-0000', V1 = 'kobo-ban-20261202-0000', V2 = 'kobo-b
 const base = { [CSS]: '.a{color:red}\n.b{color:blue}\n', [TPL]: '{"名前":"v0"}\n', 'lib/x.mjs': 'export const x = 0;\n' };
 const read = (dir, p) => fs.readFileSync(path.join(dir, p));
 
+test('U9-8 版と版のあいだに印の無い変更(機械の直しなど段 1 の外)があっても、その版の変更だけを戻し、あいだの変更は残す', () => {
+  const dir = makeRepo([[V0, base], [V1, { [CSS]: '.a{color:green}\n.b{color:blue}\n' }], ['機械の直し', { 'lib/x.mjs': 'export const x = 1;\n' }], [V2, { [TPL]: '{"名前":"v2"}\n' }]]);
+  const p = planRevert({ version: V2, cwd: dir });
+  assert.deepEqual(p, { ok: true, base: V1, target: V2, files: [TPL] });
+  const r = doRevert({ version: V2, cwd: dir });
+  assert.equal(r.ok, true, r.reason);
+  assert.deepEqual(read(dir, TPL), Buffer.from(base[TPL]));
+  assert.deepEqual(read(dir, 'lib/x.mjs'), Buffer.from('export const x = 1;\n'), 'あいだの変更は残る');
+  assert.deepEqual(read(dir, CSS), Buffer.from('.a{color:green}\n.b{color:blue}\n'));
+});
+
+test('U9-9 印の付いた変更が合わせた変更(親が 2 つ)でも、その版の変更だけを戻す', () => {
+  const dir = makeRepo([[V0, base], [V1, { [TPL]: '{"名前":"v1"}\n' }]]);
+  git(dir, 'switch', '-q', '-c', 'side');
+  fs.writeFileSync(path.join(dir, CSS), '.a{color:green}\n.b{color:blue}\n');
+  git(dir, 'commit', '-q', '-am', 'side');
+  git(dir, 'switch', '-q', 'main');
+  git(dir, 'merge', '-q', '--no-ff', '-m', 'merge', 'side');
+  git(dir, 'tag', V2);
+  assert.deepEqual(planRevert({ version: V2, cwd: dir }).files, [CSS]);
+  const r = doRevert({ version: V2, cwd: dir });
+  assert.equal(r.ok, true, r.reason);
+  assert.equal(git(dir, 'rev-parse', 'HEAD^{tree}'), git(dir, 'rev-parse', `${V1}^{tree}`));
+});
+
 test('U9-1 版を 2 つ入れたあと 1 つ前に戻すと、中身が前の版と 1 バイトも違わない', () => {
   const dir = makeRepo([[V0, base], [V1, { [CSS]: '.a{color:green}\n.b{color:blue}\n' }], [V2, { [TPL]: '{"名前":"v2"}\n' }]]);
   const r = doRevert({ version: V2, cwd: dir });

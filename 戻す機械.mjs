@@ -29,7 +29,8 @@ export function planRevert({ version, cwd = process.cwd() } = {}) {
   if (i < 0) return { ok: false, reason: 'その版は、今の工房の版の一覧にありません' };
   if (i === 0) return { ok: false, reason: 'いちばん最初の版なので、その前には戻せません' };
   const base = tags[i - 1];
-  const files = git(['diff', '--relative', '--name-only', `refs/tags/${base}`, `refs/tags/${version}`, '--', '.'], cwd).split('\n').map((s) => s.trim()).filter(Boolean);
+  // 見るのは、その版の印が付いた変更だけ(1 つ目の親との差)。版と版のあいだに人が入れた機械の直しは数えない(ミスの記録 B-12)
+  const files = git(['diff', '--relative', '--name-only', `refs/tags/${version}^1`, `refs/tags/${version}`, '--', '.'], cwd).split('\n').map((s) => s.trim()).filter(Boolean);
   if (files.length === 0) return { ok: false, reason: 'その版では何も変わっていません' };
   const outside = files.filter((p) => kindOf(p) === null);
   if (outside.length) return { ok: false, reason: `段 1 の外の変更を含む版なので、この道具では戻せません(${outside.slice(0, 3).join('、')}${outside.length > 3 ? ' ほか' : ''})` };
@@ -46,7 +47,9 @@ export function doRevert({ version, cwd = process.cwd() } = {}) {
   if (tryGit(['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`], cwd).ok) return { ok: false, reason: 'この版を戻す枝はもうあります' };
   // 枝の名前は、うまくいった後で付ける(ぶつかった時に枝を消さずに済むように。名前の無い所で試す)
   git(['switch', '--detach'], cwd);
-  const r = tryGit(['revert', '--no-edit', `refs/tags/${plan.base}..refs/tags/${plan.target}`], cwd);
+  // その版の変更だけを戻す。合わせた変更(親が 2 つ)なら 1 つ目の親の側に戻す
+  const merge = tryGit(['rev-parse', '--verify', '--quiet', `refs/tags/${plan.target}^2`], cwd).ok;
+  const r = tryGit(['revert', '--no-edit', ...(merge ? ['-m', '1'] : []), `refs/tags/${plan.target}`], cwd);
   if (!r.ok) {
     tryGit(['revert', '--abort'], cwd);
     git(['switch', start], cwd);
