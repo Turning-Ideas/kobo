@@ -2,8 +2,8 @@
 // 印 kobo:revert の頼みで、GitHub の機械の中の「戻す係」が動かす。AI は使わない(決まった手順だけ)。
 //  1. 版の名前の形を見る(kobo-ban-YYYYMMDD-HHMM)。字をそのまま命令に入れない。
 //  2. 版の印の一覧(今の枝に入っている物)と照らす。無ければ断る。
-//  3. その版と 1 つ前の版の差が、全部「段 1 で変えてよい所」(見張り.mjs の kindOf)の中かを見る。外なら断る。
-//  4. 新しい枝で、1 つ前の版から その版までの変更を git revert する。ぶつかったら止めて断る(枝は残さず元に戻す)。
+//  3. その版の印が付いた変更(1 つ目の親との差)が、全部「段 1 で変えてよい所」(見張り.mjs の kindOf)の中かを見る。外なら断る。
+//  4. 新しい枝で、その版の変更だけを git revert する(あいだの直しは残る。ミスの記録 B-12)。ぶつかったら止めて断る(枝は残さず元に戻す)。
 // 申し出(PR)を作る・確かめ・入れるは、機械の決まり(U4)がする。この道具は枝を作るところまで。
 // 使い方: node 戻す機械.mjs --版 kobo-ban-20261210-1437   (版の名前は、機械の決まりから環境の値で渡す)
 //   終わりの番号: 0=枝を作った / 1=断った(理由を書く) / 2=使い方の誤り
@@ -67,7 +67,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (!version) { console.error('使い方: node 戻す機械.mjs --版 kobo-ban-YYYYMMDD-HHMM'); process.exit(2); }
   let r;
   try { r = doRevert({ version }); } catch { r = { ok: false, reason: '戻す機械が止まりました' }; }
-  if (r.ok) { console.log(`戻す枝を作りました: ${r.branch}(${r.base} の中身に戻す)`); process.exit(0); }
+  if (r.ok) { console.log(`戻す枝を作りました: ${r.branch}(版 ${r.target} の変更を取り消す)`); process.exit(0); }
   console.log('断りました: ' + r.reason);
   process.exit(1);
 }

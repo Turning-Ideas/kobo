@@ -12,7 +12,7 @@ import { gateBefore, gateAfter, afterArgs } from '../機械/門.mjs';
 import { runPut } from '../機械/入れる係.mjs';
 import { runRevert } from '../機械/戻す係.mjs';
 import { deliverBefore, deliverAfter, overlay, previewOrigin } from '../機械/配る係.mjs';
-import { jstDayStart, banName, loadConfig } from '../機械/共通.mjs';
+import { jstDayStart, banName, loadConfig, isRevertBranch, issueOfPull } from '../機械/共通.mjs';
 import { safeCleanTmp } from './_片づけ.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -394,13 +394,37 @@ test('K-11 配る係(前): 決まりの道・同じ置き場・作り手・指�
   assert.deepEqual(g4.closed, [], '作るアプリの申し出は閉じない(言い直しを待つ)');
   // 戻す申し出が落ちたら、申し出と頼みの欄を閉じる(ミスの記録 B-13)。番号の付いた枝の名前でも頼みの欄が分かる
   const rvp = appPull({ number: 12, user: bot(PUT), head: { sha: S('a'), ref: 'kobo-revert/kobo-ban-20261209-1000-9', repo: REPO }, body: '<!-- kobo:revert-issue=9 -->' });
-  for (const [ev, w] of [[wrEv({ conclusion: 'failure' }), okWatch], [wrEv(), async () => ({ ok: false, reasons: ['x'] })]]) {
-    const g6 = fakeGh({ pulls: { 12: rvp } });
+  const rvIssue = (o = {}) => ({ 9: { number: 9, state: 'open', user: human('designer'), body: '<!-- kobo:revert-to=kobo-ban-20261209-1000 -->\nこの版の前に戻してください', isPull: false, labels: [], ...o } });
+  for (const [ev, w] of [[wrEv({ conclusion: 'failure' }), okWatch], [wrEv({ conclusion: 'timed_out' }), okWatch], [wrEv(), async () => ({ ok: false, reasons: ['x'] })]]) {
+    const g6 = fakeGh({ pulls: { 12: rvp }, issues: rvIssue() });
     const r6 = await deliverBefore({ event: ev, gh: g6, cfg: CFG, mainSha: S('b'), watch: w, put: () => [] });
     assert.equal(r6.go, false); assert.equal(r6.issue, 9);
     assert.equal(lastState(g6, 9).state, 'failed');
     assert.deepEqual(g6.closed, [['pull', 12], ['issue', 9]]);
   }
+  // 点検 2026-12-11 の中 1: 取り消し・飛ばしの時は、何も書かず閉じない(別の実行が来る)
+  for (const c of ['cancelled', 'skipped', 'stale']) {
+    const g7 = fakeGh({ pulls: { 12: rvp }, issues: rvIssue() });
+    assert.equal((await deliverBefore({ event: wrEv({ conclusion: c }), gh: g7, cfg: CFG, mainSha: S('b'), watch: okWatch, put: () => [] })).why, 'notDone');
+    assert.deepEqual(g7.closed, []); assert.equal(g7.written.length, 0, c);
+  }
+  // 点検 2026-12-11 の中 2: 閉じるのは、開いている戻す頼みの欄だけ(作るアプリの頼み・申し出の番号・閉じた欄は閉じない)
+  for (const it of [{ body: '本文の字を大きく' }, { isPull: true }, { state: 'closed' }]) {
+    const g8 = fakeGh({ pulls: { 12: rvp }, issues: rvIssue(it) });
+    await deliverBefore({ event: wrEv({ conclusion: 'failure' }), gh: g8, cfg: CFG, mainSha: S('b'), watch: okWatch, put: () => [] });
+    assert.deepEqual(g8.closed, [['pull', 12]], JSON.stringify(it));
+  }
+  // 枝の番号と本文の番号が違う(本文が直された)時は、頼みの欄に何も書かず、申し出だけ閉じる
+  const g9 = fakeGh({ pulls: { 12: { ...rvp, body: '<!-- kobo:revert-issue=7 -->' } }, issues: rvIssue() });
+  const r9 = await deliverBefore({ event: wrEv({ conclusion: 'failure' }), gh: g9, cfg: CFG, mainSha: S('b'), watch: okWatch, put: () => [] });
+  assert.equal(r9.issue, null); assert.equal(g9.written.length, 0); assert.deepEqual(g9.closed, [['pull', 12]]);
+  // 点検 2026-12-11 の低 4: 戻す申し出が通った時・作り手の申し出が落ちた時は、閉じない
+  const ga = fakeGh({ pulls: { 12: rvp }, issues: rvIssue() });
+  assert.equal((await deliverBefore({ event: wrEv(), gh: ga, cfg: CFG, mainSha: S('b'), watch: okWatch, put: () => [] })).go, true);
+  assert.deepEqual(ga.closed, []);
+  const gm = fakeGh({ pulls: { 12: appPull({ user: human('tsukurite'), head: { sha: S('a'), ref: 'naoshi', repo: REPO } }) } });
+  assert.equal((await deliverBefore({ event: wrEv({ conclusion: 'failure' }), gh: gm, cfg: CFG, mainSha: S('b'), watch: okWatch, put: () => [] })).why, 'testFail');
+  assert.deepEqual(gm.closed, []);
   assert.equal(previewOrigin(CFG, 3), 'https://pr-3.no-ko-do.pages.dev');
 });
 
@@ -437,6 +461,20 @@ test('K-13 重ねる: 段 1 の直すだけの物だけ・外へは書かない'
   assert.deepEqual(done, ['public/v4/editor.css']);
   assert.equal(fs.readFileSync(path.join(root, 'public', 'v4', 'editor.css'), 'utf8'), 'new');
   assert.ok(!fs.existsSync(path.join(root, 'server.mjs')) && !fs.existsSync(path.join(root, 'public', 'v4', 'x.css')));
+});
+
+test('K-14b 戻す枝の名前の決まり(issueOfPull・authorKind・pushBranch の 3 か所が同じ関数を使う)', () => {
+  for (const ok of ['kobo-revert/kobo-ban-20261211-1715', 'kobo-revert/kobo-ban-20261211-1715-24', 'kobo-revert/kobo-ban-20261211-1715-123456789']) assert.equal(isRevertBranch(ok), true, ok);
+  for (const no of ['kobo-revert/kobo-ban-20261211-1715-', 'kobo-revert/kobo-ban-20261211-1715-abc', 'kobo-revert/kobo-ban-20261211-1715-0', 'kobo-revert/kobo-ban-20261211-1715-1234567890', 'kobo-revert/x', 'kobo-revert/kobo-ban-20261211-1715/../main', '', undefined]) assert.equal(isRevertBranch(no), false, String(no));
+  const p = (ref, body) => ({ user: bot(PUT), head: { ref }, body });
+  assert.equal(issueOfPull(p('kobo-revert/kobo-ban-20261211-1715-24', '<!-- kobo:revert-issue=24 -->'), CFG), 24);
+  assert.equal(issueOfPull(p('kobo-revert/kobo-ban-20261211-1715-24', '<!-- kobo:revert-issue=7 -->'), CFG), null);
+  assert.equal(issueOfPull(p('kobo-revert/kobo-ban-20261211-1715', '<!-- kobo:revert-issue=7 -->'), CFG), 7);
+  assert.equal(issueOfPull({ ...p('kobo-revert/kobo-ban-20261211-1715-24', '<!-- kobo:revert-issue=24 -->'), user: human('designer') }, CFG), null);
+  // 戻す係は、決まりの外の枝を上げない(上げる前に止める)
+  const src = fs.readFileSync(path.join(ROOT, '機械', '戻す係.mjs'), 'utf8');
+  assert.match(src, /if \(!isRevertBranch\(branch\)\) throw new Error\('枝の形'\)/);
+  assert.match(fs.readFileSync(path.join(ROOT, '機械', '共通.mjs'), 'utf8'), /isRevertBranch\(pull\.head\.ref\)\) return 'revert'/);
 });
 
 // ---- 戻す係 ----
