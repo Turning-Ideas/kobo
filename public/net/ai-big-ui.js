@@ -1,16 +1,16 @@
 // ai-big-ui.js : 工房への声の面に足す「大きい直し」(設計書_使いながら直すAI 11 章・12 章・14 章。単位 U6')
-// ai-voice-ui.js が作って使う。GitHub とのやりとりは gh-call.mjs だけ・鍵は gh-key.mjs だけ・置き場の設定は gh-config.mjs だけ。
+// ai-voice-ui.js が作って使う。鍵はこの窓に置かない(設計書_使いながら直すAI 20 章)。GitHub とのやりとりは kagi-client.mjs(鍵の窓)だけ・置き場の設定は gh-config.mjs だけ。
+// 読むだけ(段・一覧)は鍵の窓の橋、頼む・言い直す・全員に入れる・やめる・戻す・鍵を入れるは、鍵の窓の確かめの窓(人が押す)。
 // 画面の字は words.mjs だけ(このファイルの字の並びに日本語を書かない)。innerHTML・style の属性は使わない。GitHub から来た字は textContent で出す。
 // できる事はデザイナーの鍵(Issues だけ)で「頼みの欄を作る・書き足す・印を付ける・読む」だけ。Merge・閉じる・戻すは GitHub の機械がする。
-// data-ai: big-card・big-ask・big-state・big-key・big-key-input・big-key-err・big-key-ok・big-key-cancel・big-body・big-body-text・big-body-send・
+// data-ai: big-card・big-ask・big-state・big-body・big-body-text・big-body-send・
 //   big-body-cancel・big-run・big-step(data-step・data-mark)・big-status・big-note・big-trial・big-merge・big-again・big-again-input・
 //   big-again-send・big-stop・big-confirm・big-confirm-text・big-confirm-yes・big-confirm-no・big-hist-open・big-hist・big-hist-list・
 //   big-hist-row・big-revert・big-hist-back
 import { NAMES, NOTICES } from '../v4/words.mjs';
-import { saveGhKey, loadGhKey, checkGhKeyShape, hideGh } from './gh-key.mjs';
-import { looksKobo, parseKoboKey, saveKoboKey, loadName } from './kobo-key.mjs';
+import { hideGh } from './gh-key.mjs';
 import { maskText, hasKeyLoose } from './ai-page-data.mjs';
-import * as ghCall from './gh-call.mjs';
+import { ghVia } from './kagi-client.mjs';
 import * as cfg from './gh-config.mjs';
 
 export const REQ_STORE_NAME = 'nocode-koubou-gh-req';
@@ -87,33 +87,16 @@ const readReq = (store) => {
 const writeReq = (store, v) => { try { if (store) store.setItem(REQ_STORE_NAME, v ? JSON.stringify(v) : 'null'); } catch { /* none */ } };
 const readLogin = (store) => { try { const v = store ? store.getItem(LOGIN_STORE_NAME) : null; return typeof v === 'string' && /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(v) ? v : ''; } catch { return ''; } };
 
-export function mountBig({ doc, make, button, store, win, log, fetchFn, repo = cfg.REPO, bots = cfg.BOTS, pollMs = POLL_MS, gh = ghCall, stage = cfg.STAGE }) {
+// kagi: 鍵の窓の口(kagi-client.mjs の makeKagi)。hasGh() と open('keys') を使う
+export function mountBig({ doc, make, button, store, win, log, kagi, repo = cfg.REPO, bots = cfg.BOTS, pollMs = POLL_MS, gh = ghVia(kagi), stage = cfg.STAGE }) {
   const ready = !!gh.parseRepo(repo);
-  const call = (fn, args) => fn({ key: loadGhKey(store), repo, fetchFn, ...args });
+  const call = (fn, args) => fn({ repo, ...args });
+  const hasGh = () => !!(kagi && kagi.hasGh()) && !keyAgain;
+  let keyAgain = false; // 鍵が切れた・断られた時、次に押した時に鍵の窓を開く
   const scrollDown = () => { log.scrollTop = log.scrollHeight; };
 
-  // ---- 重ねる面(鍵・本文・確かめ・歴史) ----
+  // ---- 重ねる面(本文・確かめ・歴史) ----
   const sheet = (name) => { const s = make('div', 'ai-sheet ai-big-sheet'); s.hidden = true; s.setAttribute('data-ai', name); return s; };
-  const keySheet = sheet('big-key');
-  keySheet.append(make('p', 'ai-key-title', NOTICES.bigKeyTitle), make('p', 'ai-key-line', NOTICES.bigKeyHow), make('p', 'ai-key-line', NOTICES.bigKeyHere));
-  const keyInput = make('input', 'ai-key-input');
-  keyInput.setAttribute('type', 'password');
-  keyInput.setAttribute('autocomplete', 'off');
-  keyInput.setAttribute('spellcheck', 'false');
-  keyInput.setAttribute('aria-label', NOTICES.bigKeyTitle);
-  keyInput.setAttribute('data-ai', 'big-key-input');
-  const keyErr = make('p', 'ai-key-err');
-  keyErr.hidden = true;
-  keyErr.setAttribute('aria-live', 'polite');
-  keyErr.setAttribute('data-ai', 'big-key-err');
-  const keyActs = make('div', 'ai-key-acts');
-  const keyCancel = button('ai-btn', NAMES.cancel, () => { keyInput.value = ''; keySheet.hidden = true; afterKey = null; });
-  keyCancel.setAttribute('data-ai', 'big-key-cancel');
-  const keyOk = button('ai-btn ai-btn-main', NAMES.bigKeyOk, () => useKey());
-  keyOk.setAttribute('data-ai', 'big-key-ok');
-  keyActs.append(keyCancel, keyOk);
-  keySheet.append(keyInput, keyErr, keyActs);
-  keyInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); useKey(); } });
 
   const bodySheet = sheet('big-body');
   const bodyText = make('pre', 'ai-summary');
@@ -160,14 +143,16 @@ export function mountBig({ doc, make, button, store, win, log, fetchFn, repo = c
   const histActs = make('div', 'ai-key-acts');
   const histBack = button('ai-btn', NOTICES.bigHistClose, () => { histSheet.hidden = true; stopRevertPolls(); }); // 「前の版に戻す」と紛れないよう「閉じる」(画面点検 2026-12-10)
   histBack.setAttribute('data-ai', 'big-hist-back');
-  histActs.appendChild(histBack);
+  // 鍵の窓の版の一覧(工房の歴史が読めない時も、鍵の窓だけで戻せる。設計書_使いながら直すAI 20-7 の 10)
+  const histKagi = button('ai-btn', NAMES.bigHistKagi, () => { if (kagi && kagi.openVersions) kagi.openVersions(); });
+  histKagi.setAttribute('data-ai', 'big-hist-kagi');
+  histActs.append(histKagi, histBack);
   histSheet.append(make('p', 'ai-key-title', NAMES.bigHist), histList, histActs);
 
   // 確かめの面は、歴史の面の上から出す(同じ重なりの高さなので、後ろに足した物が上。ミスの記録 A-12)
-  const sheets = [keySheet, bodySheet, histSheet, confirmSheet];
+  const sheets = [bodySheet, histSheet, confirmSheet];
 
   // ---- 状態 ----
-  let afterKey = null;       // 鍵が入った後にすること
   let pending = null;        // 本文の面で送る { title, body }
   let run = null;            // 動いている頼みの画面 { issue, box, ... }
   let visible = false;
@@ -175,37 +160,17 @@ export function mountBig({ doc, make, button, store, win, log, fetchFn, repo = c
   let histGen = 0;           // 歴史の面を開き直した・閉じた回数(古い非同期を捨てる)
   const revertWatches = new Set(); // 戻す頼みの見張り { issue, msg, timer, done, busy }
 
-  // ---- 鍵 ----
+  // ---- 鍵(鍵の窓の確かめの窓で入れる。押した手の中で開く) ----
   function needKey(then) {
-    afterKey = then;
-    keyInput.value = '';
-    keyErr.hidden = true;
-    keySheet.hidden = false;
-    keyInput.focus();
+    kagi.open('keys').then(async (r) => {
+      if (!r || !r.ok || !kagi.hasGh()) return;
+      keyAgain = false;
+      const a = await gh.checkAccess();
+      if (a && a.ok && a.login) { try { store.setItem(LOGIN_STORE_NAME, a.login); } catch { /* none */ } }
+      if (then) then();
+    });
   }
-  async function useKey() {
-    // 工房の鍵(kobo1:…)なら、中の GitHub の鍵で確かめてから、3 つに分けて入れる(設計書 16-3)
-    const raw = keyInput.value;
-    const kobo = looksKobo(raw) ? parseKoboKey(raw) : null;
-    if (kobo && !kobo.ok) { keyInput.value = ''; keyErr.textContent = NOTICES.koboKeyShape; keyErr.hidden = false; return; }
-    const c = kobo ? { ok: true, key: kobo.gh } : checkGhKeyShape(raw);
-    if (!c.ok) { keyInput.value = ''; keyErr.textContent = ghWord(c.why); keyErr.hidden = false; return; }
-    keyErr.textContent = NOTICES.bigKeyAsking;
-    keyErr.hidden = false;
-    keyOk.disabled = true;
-    const r = await gh.checkAccess({ key: c.key, repo, fetchFn });
-    keyOk.disabled = false;
-    if (!r.ok) { keyInput.value = ''; keyErr.textContent = ghWord(r.kind); return; }
-    const s = kobo ? saveKoboKey(raw, store) : saveGhKey(c.key, store);
-    if (!s.ok) { keyInput.value = ''; keyErr.textContent = ghWord(s.reason === 'shape' ? s.why : 'storage'); return; }
-    if (r.login) { try { store.setItem(LOGIN_STORE_NAME, r.login); } catch { /* none */ } }
-    keyInput.value = '';
-    keySheet.hidden = true;
-    const f = afterKey;
-    afterKey = null;
-    if (f) f();
-  }
-  function keyTrouble(kind, then) { if (KEY_TROUBLE.includes(kind)) needKey(then); }
+  function keyTrouble(kind) { if (KEY_TROUBLE.includes(kind)) keyAgain = true; }
 
   // ---- 紫のカード ----
   function card(memo, area) {
@@ -226,7 +191,7 @@ export function mountBig({ doc, make, button, store, win, log, fetchFn, repo = c
       if (!ready) { state.textContent = NOTICES.bigNotReady; return; }
       if (run && !run.done && !run.stopAsked) { state.textContent = NOTICES.bigResume; run.box.scrollIntoView({ block: 'nearest' }); return; }
       const go = () => { pending = { ...req, card: box, state }; bodyText.textContent = `${req.title}\n\n${req.body}`; bodyMsg.hidden = true; bodySheet.hidden = false; bodySend.focus(); };
-      if (!loadGhKey(store)) needKey(go); else go();
+      if (!hasGh()) needKey(go); else go();
     });
     askB.setAttribute('data-ai', 'big-ask');
     acts.append(askB, state);
@@ -243,9 +208,9 @@ export function mountBig({ doc, make, button, store, win, log, fetchFn, repo = c
     bodyMsg.hidden = false;
     const p = pending;
     if (hasKeyLoose(p.title) || hasKeyLoose(p.body)) { bodySend.disabled = false; bodyMsg.textContent = NOTICES.keyInText; return; } // 安全点検 中-1
-    const r = await call(gh.createRequest, { title: p.title, body: p.body, by: loadName(store) });
+    const r = await call(gh.createRequest, { title: p.title, body: p.body });
     bodySend.disabled = false;
-    if (!r.ok) { bodyMsg.textContent = ghWord(r.kind); keyTrouble(r.kind, () => sendRequest()); return; }
+    if (!r.ok) { bodyMsg.textContent = ghWord(r.kind); keyTrouble(r.kind); return; }
     pending = null;
     bodySheet.hidden = true;
     p.card.dataset.state = 'in';
@@ -330,7 +295,7 @@ export function mountBig({ doc, make, button, store, win, log, fetchFn, repo = c
     const mine = run;
     const r = await call(gh.readComments, { issue: run.issue });
     if (run !== mine) return; // 待つ間に頼みが替わったら、前の頼みの返事は捨てる(コード点検 2026-12-11 低)
-    if (!r.ok) { run.msg = ghWord(r.kind); render(); if (KEY_TROUBLE.includes(r.kind)) stopPoll(); return; }
+    if (!r.ok) { run.msg = ghWord(r.kind); render(); if (KEY_TROUBLE.includes(r.kind)) { stopPoll(); keyTrouble(r.kind); } return; }
     const st = gh.readState(r.comments, bots);
     const changed = !run.st || !st || run.st.state !== st.state || run.st.sha !== st.sha;
     run.st = st;
@@ -454,7 +419,7 @@ export function mountBig({ doc, make, button, store, win, log, fetchFn, repo = c
     histSheet.hidden = false;
     histBack.focus();
     if (!ready) return;
-    if (!loadGhKey(store)) { histSheet.hidden = true; needKey(() => openHistory()); return; }
+    if (!hasGh()) { histSheet.hidden = true; needKey(() => openHistory()); return; }
     const r = await call(gh.listRequests, { state: 'closed', per: HIST_MAX });
     if (myGen !== histGen || histSheet.hidden) return;
     if (!r.ok) { histList.replaceChildren(make('p', 'ai-key-err', ghWord(r.kind))); return; }
@@ -494,7 +459,7 @@ export function mountBig({ doc, make, button, store, win, log, fetchFn, repo = c
   // ---- 作りかけを戻す(このブラウザの番号 → 無ければ自分の開いている頼み) ----
   let resumed = false;
   async function resume() {
-    if (resumed || !ready || !loadGhKey(store)) return;
+    if (resumed || !ready || !hasGh()) return;
     resumed = true;
     const saved = readReq(store);
     if (saved) { startRun(saved.issue, saved.title); return; }
@@ -516,7 +481,7 @@ export function mountBig({ doc, make, button, store, win, log, fetchFn, repo = c
       if (visible) { resume(); if (run && !run.done) { poll(); startPoll(); } resumeRevertPolls(); }
       else { stopPoll(); pauseRevertPolls(); }
     },
-    closed() { visible = false; stopPoll(); stopRevertPolls(); for (const s of sheets) s.hidden = true; afterKey = null; onYes = null; },
+    closed() { visible = false; stopPoll(); stopRevertPolls(); for (const s of sheets) s.hidden = true; onYes = null; },
     destroy() { stopPoll(); stopRevertPolls(); },
   };
 }

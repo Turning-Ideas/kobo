@@ -65,14 +65,16 @@ function newHits(re, before, after) {
 // 機械が鍵を持ったまま読みこむ物(gh-call・model)・試しの工房を作る道具・確かめの道具も入れる(安全点検 中-3)
 const OWNER_ONLY = [/^\.github\//, /^置き場の型\//, /^機械\//, /^見張り\.mjs$/, /^CLAUDE\.md$/,
   /^public\/net\/gh-call\.mjs$/, /^public\/shared\/model\.mjs$/, /^ネット用に作る\.mjs$/, /^ネット用を確かめる\.mjs$/, /^戻す機械\.mjs$/, /^版の道具\.mjs$/,
-  /^確かめる\.mjs$/, /^tests\//, /^package(-lock)?\.json$/, /^\.npmrc$/, /^\.gitattributes$/,
+  /^確かめる\.mjs$/, /^tests\//, /^package(-lock)?\.json$/, /^\.npmrc$/, /(^|\/)\.gitattributes$/,
   // 段「全部」の安全点検 3: 試しの工房を作る job(Cloudflare の鍵がある)が読みこむ物・CSP の札・配る名簿・版の道具
   /^public\/net\/(fuda-check|ai-call|ai-schema|ai-prompt|ai-budget)\.mjs$/, /^public\/net\/_headers\.tmpl$/, /^public\/net\/名簿\.json$/,
   /^public\/core\/(zip|strip-meta)\.mjs$/, /^外に出さない言葉\.mjs$/, /^版を残す\.mjs$/, /^前の版に戻す\.mjs$/, /^版の一覧\.md$/,
   // 安全点検 6: git の決まりと Claude の設定
-  /^\.gitmodules$/, /^\.gitignore$/, /^\.claude\//,
+  /(^|\/)\.gitmodules$/, /(^|\/)\.gitignore$/, /^\.claude\//,
   // 安全点検 N1: どの階層でも、Claude の決まり・MCP・Cloudflare の動く物と札
-  /(^|\/)CLAUDE(\.local)?\.md$/, /(^|\/)\.mcp\.json$/, /^functions\//, /(^|\/)_worker\.js$/, /(^|\/)_(headers|redirects)$/];
+  /(^|\/)CLAUDE(\.local)?\.md$/, /(^|\/)\.mcp\.json$/, /^functions\//, /(^|\/)_worker\.js$/, /(^|\/)_(headers|redirects)$/,
+  // 鍵の窓(設計書_使いながら直すAI 20 章): 鍵の窓の中身と、鍵の窓が読む物・鍵と札にかかわる物は、AI には変えられない
+  /^public\/kagi\//, /^public\/net\/(gh-key|ai-key|kobo-key|kagi-client|ai-page-data|ai-voice-schema|ai-voice-prompt|gh-config)\.mjs$/, /^public\/net\/wipe-old\.js$/];
 export function ownerOnly(p) { return typeof p === 'string' && OWNER_ONLY.some((re) => re.test(p)); }
 
 // site.json の中の外の URL を数える(字の中のどこでも)
@@ -248,37 +250,45 @@ export function checkChange(change, opt = {}) {
   return { ok: reasons.length === 0, reasons, needOwner: false };
 }
 
-// 段「全部」(設計書_使いながら直すAI 19 章): 機械と守り(OWNER_ONLY)は落とす。段 1 の物は今までの確かめ。段 1 の外は「持ち主の確かめが要る」(needOwner)
-export const LIMITS_ALL = Object.freeze({ files: 20, lines: 2000 });
+// 段「全部」(設計書_使いながら直すAI 19・20 章): 機械と守り(OWNER_ONLY)は落とす。段 1 の物は今までの確かめ。ほかは自動の道(鍵は鍵の窓にあるので、持ち主の道は無い。needOwner はいつも false)
+export const LIMITS_ALL = Object.freeze({ files: 100, lines: 10000 });
 const badPath = (p) => typeof p !== 'string' || !p || p.includes('..') || p.includes('\\') || p.startsWith('/') || /^[A-Za-z]:/.test(p) || p.includes('\0');
 function checkAll(files, opt, reasons) {
   if (files.length > LIMITS_ALL.files) reasons.push(`変えたファイルが多すぎます(${files.length} 個。${LIMITS_ALL.files} 個まで)`);
   let lines = 0;
   let bad = 0;
   let guard = 0;
-  let needOwner = false;
+  let odd = 0;
+  const needOwner = false;
   for (const f of files) {
     const p = f?.path;
     if (badPath(p)) { bad++; continue; }
     // 機械と守りの道も、理由の字には出さない(数だけ)
-    if (ownerOnly(p) || /(^|\/)\.git(\/|$)/.test(p) || /(^|\/)node_modules\//.test(p) || /(^|\/)\.env/.test(p)) { guard++; continue; }
+    if (guarded(p)) { guard++; continue; }
+    if (f.mode !== undefined && !/^100(644|755)$/.test(String(f.mode)) && !String(f.status || '').startsWith('D')) { odd++; continue; }
     const kind = kindOf(p);
     if (kind && f.status === 'M') { lines += checkStage1File(f, kind, opt, reasons); continue; }
-    needOwner = true;
     lines += (Number(f.added) || 0) + (Number(f.removed) || 0);
   }
+  if (odd) reasons.unshift(`ふつうのファイルでない物(近道・下の置き場)が ${odd} 個あります`);
   if (bad) reasons.unshift(`道の形がおかしい物が ${bad} 個あります`);
   if (guard) reasons.unshift(`機械と守りの物が ${guard} 個あります(AI では変えられません)`);
   if (lines > LIMITS_ALL.lines) reasons.push(`変えた行が多すぎます(${lines} 行。${LIMITS_ALL.lines} 行まで)`);
   return { ok: reasons.length === 0, reasons, needOwner: reasons.length === 0 && needOwner };
 }
 
-// 試しの工房に重ねてよい物: 段 1 の物を直すだけ。JS・HTML は試しの工房に出さない
-// (試しの工房の札は GitHub と AI の送り先を許すので、AI の JS がデザイナーの鍵で直接入れてしまえる。安全点検 1)
+// 試しの工房に重ねてよい物: 持ち主の物の外を、足す・直すだけ(設計書_使いながら直すAI 20-3)。
+// 鍵は鍵の窓(別の住所)にだけあり、試しを作る job は秘密を持たない(20-7 の 1)。持ち主の物・.git・node_modules・.env・近道は重ねない
 export function overlayOk(f) {
-  if (!f || f.status !== 'M' || badPath(f.path) || f.after === undefined) return false;
-  return Boolean(kindOf(f.path));
+  if (!f || !['M', 'A'].includes(f.status) || badPath(f.path) || f.after === undefined) return false;
+  if (f.mode !== undefined && !/^100(644|755)$/.test(String(f.mode))) return false;
+  return !guarded(f.path);
 }
+// 試しの工房から消してよい物: 持ち主の物の外の、消す直しだけ(全員に入る物と同じに見せる。安全点検 低-5)
+export function overlayDelOk(f) {
+  return !!f && String(f.status || '').startsWith('D') && !badPath(f.path) && !guarded(f.path);
+}
+const guarded = (p) => ownerOnly(p) || /(^|\/)\.git(\/|$)/.test(p) || /(^|\/)node_modules\//.test(p) || /(^|\/)\.env/.test(p);
 
 // 段 1 の物 1 つの確かめ。数えた行を返す
 function checkStage1File(f, kind, opt, reasons) {
@@ -324,6 +334,9 @@ export function collect(base, head, cwd) {
   const prefix = git(['rev-parse', '--show-prefix'], cwd).trim(); // 工房のフォルダ(置き場の中の道)
   const st = git(['-c', 'core.quotepath=false', 'diff', '--no-renames', '--name-status', `${base}...${head}`, '--', '.'], cwd).trim();
   const num = git(['-c', 'core.quotepath=false', 'diff', '--no-renames', '--numstat', `${base}...${head}`, '--', '.'], cwd).trim();
+  const raw = git(['-c', 'core.quotepath=false', 'diff', '--no-renames', '--raw', `${base}...${head}`, '--', '.'], cwd).trim();
+  const modes = new Map();
+  for (const line of raw ? raw.split('\n') : []) { const m = /^:(\d{6}) (\d{6}) \S+ \S+ \S+\t(.*)$/.exec(line); if (m) modes.set(m[3], m[2] === '000000' ? m[1] : m[2]); }
   const counts = new Map();
   for (const line of num ? num.split('\n') : []) { const [a, r, ...rest] = line.split('\t'); counts.set(rest.join('\t'), [a, r]); }
   const files = [];
@@ -334,12 +347,13 @@ export function collect(base, head, cwd) {
     const [a, r] = counts.get(full) || ['0', '0'];
     const show = (ref) => { try { return git(['show', `${ref}:${full}`], root, true); } catch { return Buffer.alloc(0); } };
     const kind = kindOf(rel);
-    // 段 1 の物と、全部の時に試しへ重ねうる物(public/v4・public/templates)は中身も取る
-    const want = kind || /^public\/(v4|templates)\//.test(rel);
+    // 段 1 の物と、全部の時に試しへ重ねうる物(持ち主の物の外)は中身も取る
+    const want = kind || !guarded(rel);
+    const text = kind !== 'png' && /\.(m?js|css|html?|json|md|txt|svg|tmpl)$/i.test(rel);
     const before = want && !status.startsWith('A') ? show(base) : undefined;
     const after = want && !status.startsWith('D') ? show(head) : undefined;
-    files.push({ path: rel, status: status.trim(), added: a === '-' ? 0 : Number(a), removed: r === '-' ? 0 : Number(r),
-      before: kind === 'png' ? before : before?.toString('utf8'), after: kind === 'png' ? after : after?.toString('utf8') });
+    files.push({ path: rel, status: status.trim(), mode: modes.get(full), added: a === '-' ? 0 : Number(a), removed: r === '-' ? 0 : Number(r),
+      before: text ? before?.toString('utf8') : before, after: text ? after?.toString('utf8') : after });
   }
   return { files };
 }

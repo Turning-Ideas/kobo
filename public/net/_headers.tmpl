@@ -1,5 +1,5 @@
 # 置き場の札(設計書 ネット版 4-3)。ネット用に作る.mjs が、窓の指紋の印を本物の指紋にして _headers にする。
-# 編集画面の 3 つの道(/v4/・/v4/index.html・/v4)だけ、connect-src に AI の送り先 1 つを足す(AI チャット欄 4-3)。
+# 編集画面の 3 つの道(/v4/・/v4/index.html・/v4)は、通信は自分の住所だけ。小窓に鍵の窓(橋)を入れてよい({{鍵の窓}}。設計書_使いながら直すAI 20 章)。
 # CSP と X-Frame-Options は道ごとに 1 つだけ(2 つ重なると両方が効いて窓の JS が止まる)。/* には重ならない札だけ。
 /*
   X-Content-Type-Options: nosniff
@@ -18,15 +18,15 @@
   X-Frame-Options: DENY
 
 /v4/
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://api.anthropic.com/v1/messages https://api.github.com; font-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; worker-src 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; frame-src 'self' {{鍵の窓}}; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; worker-src 'none'
   X-Frame-Options: DENY
 
 /v4/index.html
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://api.anthropic.com/v1/messages https://api.github.com; font-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; worker-src 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; frame-src 'self' {{鍵の窓}}; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; worker-src 'none'
   X-Frame-Options: DENY
 
 /v4
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://api.anthropic.com/v1/messages https://api.github.com; font-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; worker-src 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; frame-src 'self' {{鍵の窓}}; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; worker-src 'none'
   X-Frame-Options: DENY
 
 /net/about.html
@@ -63,4 +63,8 @@
 
 /canvas
   Content-Security-Policy: default-src 'none'; script-src 'sha256-{{窓の指紋}}'; style-src 'self'; img-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox allow-scripts
+  X-Frame-Options: SAMEORIGIN
+
+/*.svg
+  Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; sandbox; base-uri 'none'; form-action 'none'; frame-ancestors 'self'
   X-Frame-Options: SAMEORIGIN

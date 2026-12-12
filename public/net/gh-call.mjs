@@ -7,6 +7,8 @@
 //  - 段の表示は、決まった機械(bot)が書いた行だけを読む(人の書いた行は、印が書いてあっても読まない)。
 //  - 自動の送り直しはしない。返す字に鍵を入れない。console に何も書かない。
 //  - fetchFn は差しかえられる(試験用のにせの GitHub)。
+//  - sign(鍵の窓だけが渡す): 書く字に押した証し(署名の行)を付ける口。async (字, 動き, 中身) => 署名つきの字(設計書_使いながら直すAI 20-7 の 2)
+const signedText = async (sign, text, action, info) => (typeof sign === 'function' ? sign(text, action, info) : text);
 
 export const API = 'https://api.github.com';
 export const API_VERSION = '2022-11-28';
@@ -109,37 +111,40 @@ export const byLine = (by) => (typeof by === 'string' && /^[a-z][a-z0-9]{0,7}$/.
 
 // 頼みの欄を作る(印 kobo-big)。本文はデザイナーが [この字で頼む] で見た字のまま
 // by: 依頼者の呼び名(記号だけ。設計書 16-2 の 2・Q24)。形が違えば書かない。自己申告で、守りには使わない
-export async function createRequest({ key, repo, title, body, by, fetchFn, timeoutMs } = {}) {
+export async function createRequest({ key, repo, title, body, by, fetchFn, timeoutMs, sign } = {}) {
   if (typeof title !== 'string' || !title.trim() || title.length > MAX_TITLE) return { ok: false, kind: 'input', status: 0 };
   if (typeof body !== 'string' || !body.trim() || body.length > MAX_BODY) return { ok: false, kind: 'input', status: 0 };
-  const r = await send({ key, url: repoUrl(repo, '/issues'), method: 'POST', body: { title: title.trim(), body: body + byLine(by) + '\n\n@claude', labels: [BIG_LABEL] }, fetchFn, timeoutMs });
+  const r = await send({ key, url: repoUrl(repo, '/issues'), method: 'POST', body: { title: title.trim(), body: await signedText(sign, body + byLine(by) + '\n\n@claude', 'request', { title: title.trim() }), labels: [BIG_LABEL] }, fetchFn, timeoutMs });
   return r.ok ? { ok: true, issue: r.data && r.data.number } : r;
 }
 
 // 言い直す: 同じ頼みの欄に @claude で書き足す
-export async function sayAgain({ key, repo, issue, body, fetchFn, timeoutMs } = {}) {
+export async function sayAgain({ key, repo, issue, body, fetchFn, timeoutMs, sign } = {}) {
   if (!isNum(issue) || typeof body !== 'string' || !body.trim() || body.length > MAX_BODY) return { ok: false, kind: 'input', status: 0 };
-  const r = await send({ key, url: repoUrl(repo, `/issues/${issue}/comments`), method: 'POST', body: { body: '@claude ' + body }, fetchFn, timeoutMs });
+  const r = await send({ key, url: repoUrl(repo, `/issues/${issue}/comments`), method: 'POST', body: { body: await signedText(sign, '@claude ' + body, 'again', { issue }) }, fetchFn, timeoutMs });
   return r.ok ? { ok: true } : r;
 }
 
 // [全員に入れる]: 試しの工房で見た版の指紋を書いてから、印 kobo:merge を付ける(12-2)
-export async function askMerge({ key, repo, issue, seenSha, fetchFn, timeoutMs } = {}) {
+export async function askMerge({ key, repo, issue, seenSha, fetchFn, timeoutMs, sign } = {}) {
   if (!isNum(issue) || typeof seenSha !== 'string' || !SHA.test(seenSha)) return { ok: false, kind: 'input', status: 0 };
-  const c = await send({ key, url: repoUrl(repo, `/issues/${issue}/comments`), method: 'POST', body: { body: `<!-- kobo:seen sha=${seenSha} -->\n全員に入れてください(試しの工房で見た版)` }, fetchFn, timeoutMs });
+  const c = await send({ key, url: repoUrl(repo, `/issues/${issue}/comments`), method: 'POST', body: { body: await signedText(sign, `<!-- kobo:seen sha=${seenSha} -->\n全員に入れてください(試しの工房で見た版)`, 'merge', { issue, sha: seenSha }) }, fetchFn, timeoutMs });
   if (!c.ok) return c;
   return addLabel({ key, repo, issue, label: ACTION_LABELS.merge, fetchFn, timeoutMs });
 }
 
-// [やめる]
-export async function askClose({ key, repo, issue, fetchFn, timeoutMs } = {}) {
+// [やめる]: 「やめる」の行(署名つき)を書いてから、印 kobo:close を付ける(入れる係はこの行の署名を見る)
+export async function askClose({ key, repo, issue, fetchFn, timeoutMs, sign } = {}) {
+  if (!isNum(issue)) return { ok: false, kind: 'input', status: 0 };
+  const c = await send({ key, url: repoUrl(repo, `/issues/${issue}/comments`), method: 'POST', body: { body: await signedText(sign, '<!-- kobo:close -->\nやめます', 'close', { issue }) }, fetchFn, timeoutMs });
+  if (!c.ok) return c;
   return addLabel({ key, repo, issue, label: ACTION_LABELS.close, fetchFn, timeoutMs });
 }
 
 // [この前の版に戻す]: 版の名前を書いた頼みの欄を作り、印 kobo:revert を付ける(AI は呼ばない。@claude を書かない)
-export async function askRevert({ key, repo, version, fetchFn, timeoutMs } = {}) {
+export async function askRevert({ key, repo, version, fetchFn, timeoutMs, sign } = {}) {
   if (typeof version !== 'string' || !VERSION.test(version)) return { ok: false, kind: 'input', status: 0 };
-  const r = await send({ key, url: repoUrl(repo, '/issues'), method: 'POST', body: { title: `版を戻す: ${version}`, body: `<!-- kobo:revert-to=${version} -->\nこの版の前に戻してください`, labels: [ACTION_LABELS.revert, BIG_LABEL] }, fetchFn, timeoutMs });
+  const r = await send({ key, url: repoUrl(repo, '/issues'), method: 'POST', body: { title: `版を戻す: ${version}`, body: await signedText(sign, `<!-- kobo:revert-to=${version} -->\nこの版の前に戻してください`, 'revert', { version }), labels: [ACTION_LABELS.revert, BIG_LABEL] }, fetchFn, timeoutMs });
   return r.ok ? { ok: true, issue: r.data && r.data.number } : r;
 }
 
@@ -168,6 +173,25 @@ export async function listRequests({ key, repo, state = 'open', creator, per = 3
   const list = (Array.isArray(r.data) ? r.data : []).filter((x) => x && !x.pull_request && isNum(x.number))
     .map((x) => ({ issue: x.number, title: typeof x.title === 'string' ? cutChars(stripInvisible(x.title).trim(), MAX_TITLE) : '', by: x.user && typeof x.user.login === 'string' ? x.user.login : '' }));
   return { ok: true, list };
+}
+
+// 頼みの欄 1 つを読む(鍵の窓の確かめの窓が、題を GitHub から読み直す。20-7 の 5)
+export async function readIssue({ key, repo, issue, fetchFn, timeoutMs } = {}) {
+  if (!isNum(issue)) return { ok: false, kind: 'input', status: 0 };
+  const r = await send({ key, url: repoUrl(repo, '/issues/' + issue), fetchFn, timeoutMs });
+  if (!r.ok) return r;
+  const x = r.data || {};
+  return { ok: true, issue, title: typeof x.title === 'string' ? cutChars(stripInvisible(x.title).trim(), MAX_TITLE) : '', state: x.state === 'open' ? 'open' : 'closed', isPull: !!x.pull_request,
+    by: x.user && typeof x.user.login === 'string' && LOGIN.test(x.user.login) ? x.user.login : '', labels: Array.isArray(x.labels) ? x.labels.map((l) => String((l && l.name) || l)) : [] };
+}
+
+// 申し出 1 つを読む(試しの工房 pr-N の申し出が開いているか。20-7 の 4)
+export async function readPull({ key, repo, pr, fetchFn, timeoutMs } = {}) {
+  if (!isNum(pr)) return { ok: false, kind: 'input', status: 0 };
+  const r = await send({ key, url: repoUrl(repo, '/pulls/' + pr), fetchFn, timeoutMs });
+  if (!r.ok) return r;
+  const x = r.data || {};
+  return { ok: true, pr, state: x.state === 'open' ? 'open' : 'closed', ref: x.head && typeof x.head.ref === 'string' ? x.head.ref : '', sha: x.head && SHA.test(String(x.head.sha)) ? x.head.sha : '', files: isNum(x.changed_files) ? x.changed_files : null };
 }
 
 // ---- 段を読む(通信なし。試験しやすいように分けた) ----

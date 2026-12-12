@@ -1,31 +1,28 @@
 // ai-chat.js : AI の欄(右下の小窓)の画面(AI チャット欄 設計書 2 章・第 2 稿の直し 1・4〜9。単位 A7)
 // ネット版の口(kuchi.MODE === 'net')の作る画面だけで付く。app.js のネット版のつなぎが import して mountAiChat を呼ぶ。
 // 守り: innerHTML を使わない(字は textContent)・style 属性を書かない・日本語をこの JS に直接書かない(字は words.mjs)・console に書かない。
-// 鍵は ai-key.mjs の中に置き、送る時だけ loadKey で読む。画面・知らせ・誤りの字に鍵を出さない。
+// 鍵はこの窓に置かない(設計書_使いながら直すAI 20 章)。AI の鍵と月の上限は鍵の窓(kagi-client.mjs)が持ち、AI はその橋を通して呼ぶ。鍵を入れるのは鍵の窓の確かめの窓。
 //
 // バグ①を防ぐ作り: 鍵が無い時に送ろうとした言葉を「待っている言葉」として 1 つだけ持ち、鍵を保存したらそのまま送る。
 //   「やめる」なら送らず、入力欄に字を戻す。待っている言葉は、送ったら・やめたら・閉じたら空にする。
 // バグ②を防ぐ作り: カードは状態を持たない。サイトが変わった知らせのたびに ai-apply の stateOf で読み直す(「見送り」だけは人の選びなので持つ)。
 //
 // 使い方: const chat = mountAiChat({ kuchi, studio, doc: document, win: window });
-//   試験用: store(localStorage のまね)・fetchFn(送り口)・endpoint(にせの API の住所)・css:false
+//   試験用: store(localStorage のまね)・kagi(鍵の窓の口のにせ物)・css:false
 //   戻り { active, open(), close(), send(text), tab(name), voice, destroy() }
 // 工房への声(改善を集める AI。ai-voice-ui.js)は、同じ小窓の 2 つ目の面。鍵・月の上限・送り口をここから貸す
 
 import { NAMES, NOTICES, NOTICE_FNS } from '../v4/words.mjs';
-import { hasKey, loadKey, saveKey } from './ai-key.mjs';
-import { looksKobo, saveKoboKey } from './kobo-key.mjs';
-import { canSend, add, MAX_TOKENS, SYSTEM_TOKENS_GUESS } from './ai-budget.mjs';
 import { buildPageData, maskText, hasKeyLoose } from './ai-page-data.mjs';
 import { readAnswer } from './ai-schema.mjs';
-import { askAI, ENDPOINT } from './ai-call.mjs';
+import { makeKagi, aiVia } from './kagi-client.mjs';
 import { applyFix, applyAll, stateOf, currentValue, fixFits, locate } from './ai-apply.mjs';
 import { mountVoice } from './ai-voice-ui.js';
 
 const UNIT = { fontSize: 'px', lineHeight: '%' };
 const OP_LABEL = { fontSize: 'lkSize', fontWeight: 'lkWeight', lineHeight: 'lkLeading', textColor: 'lkTextColor', bgColor: 'lkBackground', headingLevel: 'lkHeading', replaceText: 'lkText', setAlt: 'lkAlt', move: 'aiMove' };
 const KIND_LABEL = { box: 'box', text: 'text', image: 'image', button: 'button', qa: 'qa', kit: 'part' };
-const ERR = { auth: 'aiAuth', forbidden: 'aiForbidden', busy: 'aiBusy', overloaded: 'aiOverloaded', rejected: 'aiRejected', offline: 'aiOffline', timeout: 'aiTimeout', shape: 'aiShape', refusal: 'aiRefusal', cut: 'aiCut', tooBig: 'aiTooBig', noPage: 'aiNoPage' };
+const ERR = { limit: 'aiLimit', trial: 'aiTrial', proto: 'aiProto', auth: 'aiAuth', forbidden: 'aiForbidden', busy: 'aiBusy', overloaded: 'aiOverloaded', rejected: 'aiRejected', offline: 'aiOffline', timeout: 'aiTimeout', shape: 'aiShape', refusal: 'aiRefusal', cut: 'aiCut', tooBig: 'aiTooBig', noPage: 'aiNoPage' };
 const Q_OPEN = '\u300c';
 const Q_CLOSE = '\u300d';
 
@@ -38,10 +35,15 @@ function short(s, n) {
   return a.length > n ? `${a.slice(0, n).join('')}\u2026` : a.join('');
 }
 
-export function mountAiChat({ kuchi, studio, doc = globalThis.document, win = globalThis.window, store, fetchFn, endpoint = ENDPOINT, css = true, ghFetchFn, ghRepo, ghBots } = {}) {
+export function mountAiChat({ kuchi, studio, doc = globalThis.document, win = globalThis.window, store, kagi: kagiIn, css = true, ghRepo, ghBots } = {}) {
   if (!kuchi || kuchi.MODE !== 'net' || !studio || !doc) return { active: false };
   const st = store === undefined ? (() => { try { return win.localStorage; } catch { return null; } })() : store;
-  const send0 = typeof fetchFn === 'function' ? fetchFn : (...a) => win.fetch(...a);
+  const kagi = kagiIn || makeKagi({ win, doc });
+  const ai = aiVia(kagi);
+  const hasAi = () => kagi.hasAi();
+  // 鍵の窓にまだ聞けていない(最初の hello が終わる前)なら、もう一度聞いてから決める。鍵があるのに「鍵を入れて」と出さない(ミスの記録 B-23)
+  const sureAi = async () => { if (!hasAi() && !(kagi.status && kagi.status.ok)) await kagi.hello().catch(() => {}); return hasAi(); };
+  kagi.hello().catch(() => {});
   const cleanups = [];
   const make = (tag, cls, text) => {
     const e = doc.createElement(tag);
@@ -118,26 +120,16 @@ export function mountAiChat({ kuchi, studio, doc = globalThis.document, win = gl
   keyBox.appendChild(make('p', 'ai-key-title', NOTICES.aiKeyTitle));
   keyBox.appendChild(make('p', 'ai-key-line', NOTICES.aiKeyLine));
   keyBox.appendChild(make('p', 'ai-key-line ai-key-warn', NOTICES.aiKeyWarn));
-  const keyInput = make('input', 'ai-key-input');
-  keyInput.setAttribute('type', 'password');
-  keyInput.setAttribute('autocomplete', 'off');
-  keyInput.setAttribute('spellcheck', 'false');
-  keyInput.setAttribute('aria-label', NOTICES.aiKeyTitle);
-  keyInput.setAttribute('data-ai', 'key-input');
+  keyBox.appendChild(make('p', 'ai-key-line', NOTICES.aiKeyKagi));
   const keyErr = make('p', 'ai-key-err');
   keyErr.hidden = true;
   const keyActs = make('div', 'ai-key-acts');
   const keyCancel = button('ai-btn', NAMES.cancel, () => cancelKey());
   keyCancel.setAttribute('data-ai', 'key-cancel');
-  const keyUse = button('ai-btn ai-btn-main', NAMES.aiUse, () => useKey());
+  const keyUse = button('ai-btn ai-btn-main', NAMES.aiOpenKagi, () => useKey());
   keyUse.setAttribute('data-ai', 'key-use');
   keyActs.appendChild(keyCancel);
   keyActs.appendChild(keyUse);
-  keyInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') { e.preventDefault(); useKey(); }
-    if (e.key === 'Escape') { e.preventDefault(); cancelKey(); }
-  });
-  keyBox.appendChild(keyInput);
   keyBox.appendChild(keyErr);
   keyBox.appendChild(keyActs);
 
@@ -154,12 +146,11 @@ export function mountAiChat({ kuchi, studio, doc = globalThis.document, win = gl
   fixPane.append(note, log, chips, form);
   const voice = mountVoice({
     doc, make, button, studio, store: st, win,
-    hasKeyFn: () => hasKey(st),
+    hasKeyFn: () => sureAi(),
     needKey: (onSaved, onCancel) => { waitingFn = { onSaved, onCancel }; showKey(); },
     askVoice: callVoice,
     fetchSame: (rel) => win.fetch(`/${rel.slice(1)}`, { cache: 'no-store', redirect: 'error' }),
-    ghFetch: typeof ghFetchFn === 'function' ? ghFetchFn : (...a) => win.fetch(...a),
-    ghRepo, ghBots,
+    kagi, ghRepo, ghBots,
   });
   cleanups.push(() => voice.destroy());
 
@@ -187,21 +178,18 @@ export function mountAiChat({ kuchi, studio, doc = globalThis.document, win = gl
     return current;
   }
   // 工房への声の送り(鍵・月の上限・数え方はページの直しと同じ)。戻り { ok, body } か { ok:false, message, retryKey }
-  async function callVoice(request, { chars, maxTokens }) {
+  async function callVoice(voiceData) {
     if (busy) return { ok: false, message: NOTICES.vWait };
     setBusy(true);
-    try { return await callVoice0(request, { chars, maxTokens }); } finally { setBusy(false); }
+    try { return await callVoice0(voiceData); } finally { setBusy(false); }
   }
-  async function callVoice0(request, { chars, maxTokens }) {
-    if (!canSend({ now: Date.now(), chars, store: st })) return { ok: false, message: NOTICES.aiLimit };
+  async function callVoice0(voiceData) {
     let r;
-    try { r = await askAI({ key: loadKey(st), request, fetchFn: send0, endpoint }); } catch { r = { ok: false, kind: 'offline', status: 0, errorType: '' }; }
+    try { r = await ai.voice(voiceData); } catch { r = { ok: false, kind: 'offline', status: 0, errorType: '' }; }
     if (!r.ok) {
-      if (r.kind === 'timeout' || r.kind === 'shape' || r.kind === 'offline') add({ now: Date.now(), usage: { input_tokens: 0, cache_creation_input_tokens: chars * 2 + SYSTEM_TOKENS_GUESS, cache_read_input_tokens: 0, output_tokens: maxTokens }, store: st });
       const code = r.status || r.errorType ? ` ${NOTICE_FNS.aiCode[0](r.status, r.errorType)}` : '';
       return { ok: false, message: (NOTICES[ERR[r.kind]] || NOTICES.aiShape) + code, retryKey: r.kind === 'auth' };
     }
-    add({ now: Date.now(), usage: r.usage, store: st });
     return { ok: true, body: r.body };
   }
   tab('fix');
@@ -229,7 +217,7 @@ export function mountAiChat({ kuchi, studio, doc = globalThis.document, win = gl
   function open() {
     winEl.hidden = false;
     topBtn.setAttribute('aria-pressed', 'true');
-    if (!hasKey(st) && current === 'fix') showKey(); else if (current === 'fix') input.focus(); else voice.show(true);
+    if (!hasAi() && current === 'fix') showKey(); else if (current === 'fix') input.focus(); else voice.show(true);
   }
   function close() {
     winEl.hidden = true;
@@ -243,25 +231,24 @@ export function mountAiChat({ kuchi, studio, doc = globalThis.document, win = gl
   function showKey() {
     keyBox.hidden = false;
     keyErr.hidden = true;
-    keyInput.value = '';
-    keyInput.focus();
+    keyUse.disabled = false;
+    keyUse.focus();
   }
   function hideKey() {
     keyBox.hidden = true;
-    keyInput.value = '';
   }
   function useKey() {
-    // 工房の鍵(kobo1:…)なら、GitHub の鍵・Claude の鍵・呼び名に分けて入れる(設計書 16-3)。Claude の鍵だけ貼る道も残す
-    const kobo = looksKobo(keyInput.value);
-    const r = kobo ? saveKoboKey(keyInput.value, st) : saveKey(keyInput.value, st);
-    keyInput.value = '';
-    if (!r.ok) {
-      const why = { masked: NOTICES.aiKeyMasked, prefix: NOTICES.aiKeyPrefix, short: NOTICES.aiKeyShort, long: NOTICES.aiKeyLong, chars: NOTICES.aiKeyChars };
-      keyErr.textContent = r.reason === 'storage' ? NOTICES.aiKeyStorage : kobo ? NOTICES.koboKeyShape : (why[r.why] || NOTICES.aiKeyShape);
-      keyErr.hidden = false;
-      keyInput.focus();
-      return;
-    }
+    // 鍵は鍵の窓の確かめの窓で入れる(工房の鍵 kobo1:… も、そこで 3 つに分けて入る。設計書 16-3・20 章)
+    keyUse.disabled = true;
+    keyErr.textContent = NOTICES.aiKeyWaiting;
+    keyErr.hidden = false;
+    kagi.open('keys').then((r) => {
+      keyUse.disabled = false;
+      if (!r || !r.ok || !hasAi()) { keyErr.textContent = NOTICES.aiKeyNotYet; keyErr.hidden = false; return; }
+      keyIn();
+    });
+  }
+  function keyIn() {
     hideKey();
     const wf = waitingFn;
     waitingFn = null;
@@ -288,31 +275,28 @@ export function mountAiChat({ kuchi, studio, doc = globalThis.document, win = gl
     if (hasKeyLoose(text)) { input.value = ''; waiting = null; say(NOTICES.keyInText, 'error'); return false; }
     if (winEl.hidden) { winEl.hidden = false; topBtn.setAttribute('aria-pressed', 'true'); }
     if (current !== 'fix') tab('fix');
-    if (!hasKey(st)) { waiting = text; input.value = ''; showKey(); return false; }
+    if (!(await sureAi())) { waiting = text; input.value = ''; showKey(); return false; }
     const pageId = typeof studio.page === 'function' ? studio.page() : null;
     const pd = buildPageData(studio.site.read(), pageId, text);
     if (input.value.trim() === text) input.value = '';
     say(text, 'me');
     if (!pd.ok) { sayError(ERR[pd.reason] || 'aiShape'); return false; }
-    if (!canSend({ now: Date.now(), chars: pd.chars, store: st })) { sayError('aiLimit'); return false; }
     setBusy(true);
     const thinking = say(NOTICES.aiThinking, 'ai');
     let r;
     try {
-      r = await askAI({ key: loadKey(st), pageData: pd.data, fetchFn: send0, endpoint });
+      r = await ai.fix(pd.data);
     } catch {
       r = { ok: false, kind: 'offline', status: 0, errorType: '' };
     }
     thinking.remove();
     setBusy(false);
     if (!r.ok) {
-      // 払いが済んだか分からない終わり方は、見込みの最大を数える(安全点検の所見 1。少なく数えない)
-      if (r.kind === 'timeout' || r.kind === 'shape' || r.kind === 'offline') add({ now: Date.now(), usage: { input_tokens: 0, cache_creation_input_tokens: pd.chars * 2 + SYSTEM_TOKENS_GUESS, cache_read_input_tokens: 0, output_tokens: MAX_TOKENS }, store: st });
+      // 月の上限と、払いが済んだか分からない時の数え方は、鍵の窓が行う(安全点検の所見 1)
       sayError(ERR[r.kind] || 'aiShape', r.status, r.errorType);
       if (r.kind === 'auth') { waiting = text; showKey(); }
       return false;
     }
-    add({ now: Date.now(), usage: r.usage, store: st });
     const ans = readAnswer(r.body, pd.data, maskText);
     if (!ans.ok) { sayError(ERR[ans.reason] || 'aiShape'); return false; }
     if (ans.message) say(ans.message, 'ai');

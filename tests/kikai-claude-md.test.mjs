@@ -94,3 +94,42 @@ test('KC-4 頼みの型: 印 kobo-big・3 つの問い・@claude', () => {
   for (const q of ['どこを:', 'どう困っている:', 'どうしたい:']) assert.ok(t.includes(q), q);
   assert.match(t, /\n@claude\n$/);
 });
+
+// 本番の試し(頼み 44 番)で、AI が画面の字を JS に直接書いて試験で落ちた。決まりに書いておく(ミスの記録 B-19)
+test('KC-5 段「全部」の決まりに「画面の字は words.mjs」がある・名前は words.mjs と同じ', async () => {
+  const s = section(1);
+  const i = s.indexOf('### 1-2.');
+  assert.ok(i >= 0, '1-2 がある');
+  const all = s.slice(i);
+  assert.ok(all.includes('`public/v4/words.mjs`'), '1-2 に words.mjs の道');
+  assert.ok(all.includes('`NAMES`') && all.includes('`NOTICES`'), '1-2 に NAMES と NOTICES');
+  const w = await import('../public/v4/words.mjs');
+  assert.equal(typeof w.NAMES, 'object');
+  assert.equal(typeof w.NOTICES, 'object');
+});
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// 鍵の窓(20 章)で、段「全部」の決まりが見張りとずれないように(public の中の持ち主の物は、1-2 に全部名前がある・上限の数が同じ)
+test('KC-6 段「全部」の決まり(1-2): public の持ち主の物は全部名前がある・書いた物はどれも持ち主の物・上限の数と載るフォルダが見張りと名簿と同じ', async () => {
+  const s = section(1);
+  const all = s.slice(s.indexOf('### 1-2.'));
+  const { LIMITS_ALL } = await import('../見張り.mjs');
+  assert.ok(all.includes(`ファイル ${LIMITS_ALL.files} 個まで・変える行 ${LIMITS_ALL.lines} 行まで`), '上限の数');
+  assert.ok(!all.includes('持ち主の確かめが要る直しです'), '古い決まり(持ち主の印)が残っていない');
+  const walk = (dir, out = []) => { for (const e of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) { const p = `${dir}/${e.name}`; if (e.isDirectory()) walk(p, out); else out.push(p); } return out; };
+  const pub = walk('public').filter((p) => ownerOnly(p) && !p.startsWith('public/kagi/'));
+  assert.ok(pub.length >= 15, pub.join());
+  for (const p of pub) assert.ok(all.includes('`' + p.split('/').pop() + '`') || all.includes('`' + p + '`'), `1-2 に名前が無い持ち主の物: ${p}`);
+  assert.ok(all.includes('`public/kagi/`'));
+  for (const name of ticks(all.split('\n').filter((l) => l.startsWith('  - ')).join('\n')).filter((t) => /\.(mjs|tmpl|json)$/.test(t) && t !== 'package.json').map((t) => t.replace(/^public\//, ''))) {
+    const hits = walk('public').filter((p) => p.endsWith('/' + name));
+    assert.ok(hits.length ? hits.every((p) => ownerOnly(p)) : ownerOnly(name), `1-2 に書いた ${name} は持ち主の物`);
+  }
+  // 置き場のいちばん上の持ち主の物も、1-2 か 2 に名前がある(安全点検 低-7)
+  const top = fs.readdirSync(ROOT, { withFileTypes: true }).filter((e) => e.isFile() && ownerOnly(e.name)).map((e) => e.name);
+  assert.ok(top.length >= 8, top.join());
+  const both = all + '\n' + section(2);
+  for (const n of top) assert.ok(both.includes('`' + n + '`'), `1-2 にも 2 にも名前が無い、いちばん上の持ち主の物: ${n}`);
+  const roster = JSON.parse(fs.readFileSync(path.join(ROOT, 'public', 'net', '名簿.json'), 'utf8'));
+  for (const d of roster.フォルダ) assert.ok(all.includes('`' + d + '`'), `載るフォルダ ${d}`);
+});

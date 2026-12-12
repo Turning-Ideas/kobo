@@ -39,13 +39,19 @@
 
 
 ### 1-2. 段が「全部」の時(この機械での出し方に「今の段は「全部」です」とある時だけ)
-- 段 1 の物に加えて、次の 2 の 1 つ目の行(機械と守り)と版の道具の**ほか**は、どのファイルも直してよく、新しいファイルも足してよい(プログラム・`public/net/`・`public/core/`・`public/shared/` も)。消す・名前を変えるはしない。
+- 段 1 の物に加えて、次の物の**ほか**は、どのファイルも直してよく、新しいファイルも足してよい(プログラム・`public/net/`・`public/core/`・`public/shared/` も)。消す・名前を変えるはしない。
+  - 2 の 1 つ目の行(機械と守り)・版の道具・`外に出さない言葉.mjs`・git と Claude の設定(`package.json`・`.gitignore`・`.gitattributes`・`.npmrc`・`.mcp.json`・`.claude/` など)・`functions/`・`_worker.js`・`_headers`・`_redirects`
+  - 鍵の窓(`public/kagi/`)
+  - 鍵・通信・札・配る名簿にかかわる物: `public/net/` の `gh-call.mjs`・`gh-key.mjs`・`gh-config.mjs`・`ai-key.mjs`・`kobo-key.mjs`・`kagi-client.mjs`・`wipe-old.js`・`ai-call.mjs`・`ai-schema.mjs`・`ai-prompt.mjs`・`ai-budget.mjs`・`ai-page-data.mjs`・`ai-voice-schema.mjs`・`ai-voice-prompt.mjs`・`fuda-check.mjs`・`_headers.tmpl`・`名簿.json`
+  - 保存とサイトの形: `public/core/zip.mjs`・`public/core/strip-meta.mjs`・`public/shared/model.mjs`
+- 足したファイルは、`public/` の `core/`・`kits/`・`net/`・`shared/`・`templates/`・`v4/` の下に置けば工房に載る(名簿に書かなくてよい)。
 - 段 1 の物には、1 と 1-1 の決まりがそのまま効く。
-- 1 回の申し出で、ファイル 20 個まで・変える行 2000 行まで。
-- 段 1 の外にかかる直しは、自動では入らず、持ち主が中身を見て入れる。申し出の本文の 1 行目に「持ち主の確かめが要る直しです」と書き、何をなぜ変えたかを短く書く。
-- 鍵・AI・通信(`public/net/`)と保存の形(`public/core/`)は、頼みに要る時だけ、いちばん小さく直す。新しい通信先・外の部品・鍵を読む所を足さない。
+- 1 回の申し出で、ファイル 100 個まで・変える行 10000 行まで。
+- 持ち主の印は要らない。機械の確かめが通り、試しの工房を見たデザイナーが押せば、全員に入る(鍵は鍵の窓だけにあり、工房の直しは鍵に届かない)。申し出の本文には、何をなぜ変えたかを短く書く。
+- 新しい通信先・外の部品を足さない(工房の札が止めるので、足しても動かない)。工房は鍵の窓と、決まった言葉(`kagi-client.mjs`)でだけ話す。
 - 試験(`tests/`)は変えられない。今ある試験が落ちる直しはしない(落ちそうな時は、案に書いて断る)。
-- 段「全部」でも 2 の 1 つ目の行と版の道具にかかる頼みは、3 のとおり断る。
+- 画面に出す字(日本語)は、プログラム(`.js`・`.mjs`)に直接書かない。`public/v4/words.mjs` の `NAMES`(ボタンなどの名前)か `NOTICES`(知らせの文)に言葉を足し、そこから使う。時刻や数を混ぜる時も、字は words.mjs から取り、プログラムでつなぐ(試験が、プログラムの中の日本語の字を見て落とす。コメントはよい)。
+- 段「全部」でも、上の「ほか」に入らない物にかかる頼みは、3 のとおり断る。
 ## 2. いつでも変えてはいけない所
 - `.github/`・`機械/`・`見張り.mjs`・`CLAUDE.md`・`tests/`・`確かめる.mjs`・`ネット用に作る.mjs`・`ネット用を確かめる.mjs`
 - プログラム(`.mjs`・`.js`・`.html`)・`server.mjs`・`lib/`・`public/net/`・`public/core/`・`public/shared/`

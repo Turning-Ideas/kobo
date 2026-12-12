@@ -24,8 +24,7 @@
 //                   sandbox が allow-scripts だけ
 // 外へは送らない。送るのは同じ出どころ(相対の道)への HEAD 2 回だけ。
 
-import { ENDPOINT } from './ai-call.mjs';
-import { API as GH_API } from './gh-call.mjs'; // 大きい直し(設計書_使いながら直すAI 14 章): 編集画面の道だけ GitHub の送り先(gh-call.mjs の API)も足す
+import { KAGI_ORIGIN } from './gh-config.mjs'; // 鍵の窓(設計書_使いながら直すAI 20 章): 編集画面の道だけ、鍵の窓の小窓(橋)を入れてよい
 
 export const 理由 = Object.freeze({ 埋め込み: '埋め込み', 出どころ: '出どころ', 札: '札', 倉庫: '倉庫' });
 
@@ -45,13 +44,13 @@ export function parsePolicy(text) {
   return out;
 }
 
-// AI の欄(AI チャット欄 4-3・単位 A8): 編集画面の道だけ、送り先を Anthropic の 1 つ(ai-call.mjs の ENDPOINT)だけ足してよい
+// 編集画面の道(鍵の窓 20 章): 通信は自分の住所だけ。小窓は自分と鍵の窓(橋)だけ
 export const AI_PATHS = Object.freeze(['/v4/', '/v4/index.html', '/v4']);
 export const kindForPath = (p) => (AI_PATHS.includes(p) ? 'kobo-ai' : 'kobo');
 
 const only = (arr, ...want) => Array.isArray(arr) && arr.length === want.length && want.every((w, i) => arr[i] === w);
 
-// 返事の札の字 → { ok, 詳しく }。種類は 'kobo'(工房)・'kobo-ai'(工房の編集画面。connect-src が self と AI の送り先のちょうど 2 つ)か 'mado'(窓)
+// 返事の札の字 → { ok, 詳しく }。種類は 'kobo'(工房)・'kobo-ai'(工房の編集画面。connect-src は self だけ・frame-src は self と鍵の窓)か 'mado'(窓)
 export function judgePolicy(headerText, kind) {
   if (typeof headerText !== 'string' || !headerText.trim()) return { ok: false, 詳しく: '札が無い' };
   // 置き場が同じ名前の札を「, 」でつなぐことがある。2 つの札が重なると両方が効くので、1 つだけを求める
@@ -61,11 +60,11 @@ export function judgePolicy(headerText, kind) {
   if (kind === 'kobo' || kind === 'kobo-ai') {
     if (!only(p['script-src'], "'self'")) return { ok: false, 詳しく: 'script-src が self だけではない' };
     if (!only(p['default-src'], "'self'")) return { ok: false, 詳しく: 'default-src が self ではない' };
-    if (kind === 'kobo' && !only(p['connect-src'], "'self'")) return { ok: false, 詳しく: 'connect-src が self ではない' };
-    if (kind === 'kobo-ai' && !only(p['connect-src'], "'self'", ENDPOINT, GH_API)) return { ok: false, 詳しく: 'connect-src が self と AI の送り先と GitHub だけではない' };
+    if (!only(p['connect-src'], "'self'")) return { ok: false, 詳しく: 'connect-src が self ではない' };
     if (!only(p['frame-ancestors'], "'none'")) return { ok: false, 詳しく: 'frame-ancestors が none ではない' };
     if (!only(p['object-src'], "'none'")) return { ok: false, 詳しく: 'object-src が none ではない' };
-    if (!only(p['frame-src'], "'self'")) return { ok: false, 詳しく: 'frame-src が self ではない' };
+    if (kind === 'kobo' && !only(p['frame-src'], "'self'")) return { ok: false, 詳しく: 'frame-src が self ではない' };
+    if (kind === 'kobo-ai' && !only(p['frame-src'], "'self'", KAGI_ORIGIN)) return { ok: false, 詳しく: 'frame-src が self と鍵の窓だけではない' };
     if (!only(p['base-uri'], "'none'")) return { ok: false, 詳しく: 'base-uri が none ではない' };
     if (!only(p['form-action'], "'none'")) return { ok: false, 詳しく: 'form-action が none ではない' };
     if ((p['script-src'] || []).concat(p['default-src'] || []).some((t) => BAD_SRC.test(t))) return { ok: false, 詳しく: '許してはいけない書き方がある' };

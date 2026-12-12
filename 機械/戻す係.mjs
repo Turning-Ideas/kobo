@@ -13,7 +13,7 @@ import { ACTION_LABELS } from '../public/net/gh-call.mjs';
 import { doRevert, VERSION } from '../戻す機械.mjs';
 import { makeGh } from './gh.mjs';
 import { stateLine } from './段の行.mjs';
-import { ROOT, loadConfig, ready, readEvent, isWriter, isRevertBranch } from './共通.mjs';
+import { ROOT, loadConfig, ready, readEvent, isWriter, isRevertBranch, signedOk, firstSigned } from './共通.mjs';
 
 const REVERT_TO = /<!-- kobo:revert-to=(kobo-ban-\d{8}-\d{4}) -->/;
 
@@ -29,7 +29,7 @@ function pushBranch(branch, { token, repo, cwd = ROOT }) {
   }
 }
 
-export async function runRevert({ event, gh, cfg, revert = (v, n) => doRevert({ version: v, cwd: ROOT, n }), push = (b) => pushBranch(b, { token: process.env.KOBO_TOKEN, repo: gh.repo }) }) {
+export async function runRevert({ event, gh, cfg, revert = (v, n) => doRevert({ version: v, cwd: ROOT, n, stage: cfg.stage }), push = (b) => pushBranch(b, { token: process.env.KOBO_TOKEN, repo: gh.repo }) }) {
   if (!ready(cfg)) return { did: 'notReady' };
   const issueNo = event?.issue?.number;
   if (event?.action !== 'labeled' || event?.label?.name !== ACTION_LABELS.revert || !Number.isInteger(issueNo)) return { did: 'skip' };
@@ -54,6 +54,10 @@ async function revertInner({ event, gh, cfg, revert, push, issueNo }) {
   if (issue.isPull || issue.state !== 'open' || !issue.labels.includes(ACTION_LABELS.revert)) return { did: 'notRequest' };
   const m = REVERT_TO.exec(issue.body);
   if (!m || !VERSION.test(m[1])) { await failRevert(gh, issueNo, '版の名前の形が違います'); return { did: 'badVersion' }; }
+  // 押した証し: 頼みの欄を書いた人が印を付け、本文に鍵の窓の署名がある時だけ(20-7 の 2)
+  if (issue.user?.login !== sender.login || !(await signedOk(cfg, { text: issue.body, action: 'revert', version: m[1] }, gh.repo))) { await failRevert(gh, issueNo, '鍵の窓で押した頼みではありません'); return { did: 'notSigned' }; }
+  // 戻すの署名にも欄の番号が入らないので、同じ署名を別の欄に写して動かす事を止める(点検 M-3)
+  if (!(await firstSigned(cfg, { text: issue.body, issue: issueNo }, gh))) { await failRevert(gh, issueNo, '鍵の窓で押した頼みではありません'); return { did: 'notSigned' }; }
   const r = revert(m[1], issueNo); // 枝の名前に頼みの番号を付ける(同じ版をもう一度戻す時にぶつからない。ミスの記録 B-13)
   if (!r.ok) { await failRevert(gh, issueNo, r.reason); return { did: 'refused', reason: r.reason }; }
   try { push(r.branch); } catch (e) { await failRevert(gh, issueNo, '枝を上げられませんでした'); return { did: 'pushFailed' }; }

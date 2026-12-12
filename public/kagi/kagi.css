@@ -1,0 +1,19 @@
+/* 鍵の窓の見た目(読みやすさだけ。工房の CSS は使わない) */
+:root { color-scheme: light; }
+body { margin: 0; font-family: system-ui, "Hiragino Sans", "Yu Gothic UI", sans-serif; background: #f6f4ef; color: #1d1d1b; }
+.k-wrap { max-width: 34rem; margin: 0 auto; padding: 1.25rem 1rem 2rem; }
+.k-title { font-size: 1.25rem; margin: 0 0 .25rem; }
+.k-lead, .k-line { font-size: .95rem; line-height: 1.6; }
+.k-say { font-weight: 600; min-height: 1.5em; }
+.k-act { font-size: 1.1rem; margin: 1rem 0 .5rem; padding: .5rem .75rem; background: #fff; border-left: .3rem solid #5a3fc0; }
+.k-dl { display: grid; grid-template-columns: max-content 1fr; gap: .35rem .75rem; margin: .5rem 0 1rem; }
+.k-dl dt { color: #555; }
+.k-dl dd { margin: 0; word-break: break-word; }
+.k-area, .k-input { width: 100%; box-sizing: border-box; font: inherit; font-size: 1rem; padding: .5rem; border: 1px solid #999; border-radius: .25rem; background: #fff; }
+.k-acts { display: flex; gap: .75rem; justify-content: flex-end; margin: 1rem 0; }
+.k-btn { font: inherit; font-size: 1rem; padding: .6rem 1rem; border-radius: .3rem; border: 1px solid #777; background: #fff; cursor: pointer; }
+.k-main { background: #5a3fc0; color: #fff; border-color: #5a3fc0; }
+.k-btn:disabled { opacity: .45; cursor: not-allowed; }
+.k-warn { color: #8a1c1c; }
+.k-device { margin-top: 1.5rem; font-size: .9rem; }
+.k-pre { white-space: pre-wrap; word-break: break-all; background: #fff; padding: .5rem; border: 1px solid #ccc; }

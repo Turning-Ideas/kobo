@@ -17,9 +17,15 @@ const ownerPath = join(top, '..', 'ノーコードサイト工房_使いなが�
 test('TB-1 デザイナーの手引き: 工房の鍵を貼るだけ。GitHub のアカウント・鍵づくり・招待は無い', () => {
   assert.ok(designerPath, 'デザイナーの手引きが無い');
   const t = readFileSync(designerPath, 'utf8');
-  assert.match(t, /工房の鍵を貼る/);
+  // 2026-12-12: 鍵は工房に貼らず、鍵の窓に入れる形になった(設計書 20 章。点検 D-2)
+  assert.match(t, /鍵は工房には貼らず、\*\*\[鍵の窓を開く\]\*\*/);
+  assert.match(t, /工房の鍵を貼り、\*\*\[鍵を入れる\]\*\*/);
+  assert.match(t, /押す人の名簿/);
+  assert.match(t, /\[この中身で行う\]/);
+  assert.match(t, /\[鍵の窓で戻す\]/);
+  assert.doesNotMatch(t, /鍵を工房に貼|このブラウザにだけ残ります/);
   assert.match(t, /`kobo1:`/);
-  assert.match(t, /GitHub のアカウントも、鍵づくりも要りません/);
+  assert.match(t, /GitHub のアカウントは要りません/);
   assert.match(t, /依頼者/);
   for (const old of [/Fine-grained tokens/, /Resource owner/, /\[Join\]/, /承認するまで使えません/, /Generate token/]) assert.doesNotMatch(t, old, String(old));
   const prep = t.slice(t.indexOf('## はじめに 1 回だけ'), t.indexOf('## 頼む'));
@@ -44,7 +50,7 @@ test('TB-2 持ち主の準備: 工房専用の組織・招待なし・持ち主�
 
 test('TB-3 デザイナーの手引き: 鍵はもう一度もらう・準備中は持ち主へ(校閲 2026-12-10。ミスの記録 A-22)', () => {
   const t = readFileSync(designerPath, 'utf8');
-  assert.match(t, /持ち主にもう一度もらって貼ります/);
+  assert.match(t, /持ち主にもう一度もらってください/);
   assert.match(t, /「まだ準備中です」: [^\n]*持ち主に知らせ/);
   assert.doesNotMatch(t, /別のパソコンでは、もう一度貼ります/);
   assert.doesNotMatch(t, /準備中[^\n]*作り手に渡/);

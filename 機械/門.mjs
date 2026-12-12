@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { readState, BIG_LABEL } from '../public/net/gh-call.mjs';
 import { makeGh } from './gh.mjs';
 import { stateLine } from './段の行.mjs';
-import { loadConfig, ready, readEvent, setOutput, isWriter, jstDayStart } from './共通.mjs';
+import { loadConfig, ready, readEvent, setOutput, isWriter, jstDayStart, signedOk, firstSigned } from './共通.mjs';
 
 export const CLAUDE_FILE = 'kobo-claude.yml';
 export const CLAUDE_JOB = 'claude';
@@ -25,10 +25,10 @@ export function triggerOf(event) {
   if (!issue || !Number.isInteger(issue.number)) return null;
   if (event.comment) {
     if (event.action !== 'created') return null;
-    return { issue: issue.number, who: event.comment.user, text: String(event.comment.body || '') };
+    return { issue: issue.number, who: event.comment.user, text: String(event.comment.body || ''), title: String(issue.title || '') };
   }
   if (event.action !== 'opened') return null;
-  return { issue: issue.number, who: issue.user, text: String(issue.body || '') };
+  return { issue: issue.number, who: issue.user, text: String(issue.body || ''), title: String(issue.title || '') };
 }
 
 // 前。戻り { go, why }。段の行を書いた時は why にその言葉の名前
@@ -40,6 +40,12 @@ export async function gateBefore({ event, gh, cfg, now = Date.now(), runId = 0 }
   const issue = await gh.issue(t.issue);
   if (issue.isPull || issue.state !== 'open' || !issue.labels.includes(BIG_LABEL)) return { go: false, why: 'notRequest' };
   if (!isWriter(await gh.permission(t.who.login))) return { go: false, why: 'notWriter' };
+  // 押した証し: 鍵の窓の確かめの窓で押した頼み・言い直しだけ(GitHub の鍵だけでは動かない。20-7 の 2)
+  if (!(await signedOk(cfg, event.comment ? { text: t.text, action: 'again', issue: t.issue } : { text: t.text, action: 'request', title: t.title }, gh.repo))) return { go: false, why: 'notSigned' };
+  // 言い直しの時は、AI に渡す頼みの本文も、押した証しのある物か確かめ直す(GitHub の鍵だけで本文を書きかえても AI に入らない。安全点検 中-1)
+  if (event.comment && !(await signedOk(cfg, { text: String(event.issue?.body || ''), action: 'request', title: t.title, maxAge: Infinity }, gh.repo))) return { go: false, why: 'notSigned' };
+  // 頼むの署名には欄の番号が入らないので、同じ署名を別の欄に写して動かす事を止める(点検 M-3)
+  if (!event.comment && !(await firstSigned(cfg, { text: t.text, issue: t.issue }, gh))) return { go: false, why: 'notSigned' };
 
   // 頼み 1 つで 4 回(入れるアプリの working の行)
   const comments = await gh.comments(t.issue);
@@ -75,7 +81,7 @@ export async function gateBefore({ event, gh, cfg, now = Date.now(), runId = 0 }
   if (cfg.limits.person !== null && mine >= cfg.limits.person) { await gh.comment(t.issue, stateLine({ state: 'limit' }, 'limitPerson')); return { go: false, why: 'limitPerson' }; }
   }
 
-  const history = await historyOf({ event, gh, comments });
+  const history = await historyOf({ event, gh, comments, verify: (body) => signedOk(cfg, { text: body, action: 'again', issue: t.issue, maxAge: Infinity }, gh.repo) });
   await gh.comment(t.issue, stateLine({ state: 'working' }, 'working'));
   return { go: true, why: 'ok', issue: t.issue, history };
 }
@@ -156,8 +162,9 @@ export function afterArgs(argv) {
   return { claude, dasu, refused, redo };
 }
 
-// 言い直しの時に AI に渡す、前の書きこみ(書く権限のある人の @claude だけ。今回の分は入れない。古い順に 5 つまで)
-export async function historyOf({ event, gh, comments }) {
+// 言い直しの時に AI に渡す、前の書きこみ(書く権限のある人の @claude で、押した証しのある物だけ。今回の分は入れない。古い順に 5 つまで)
+// verify が無い時は何も入れない(確かめずに AI に渡さない。安全点検 中-1)
+export async function historyOf({ event, gh, comments, verify }) {
   const now = event?.comment?.id;
   const allowed = new Map();
   const out = [];
@@ -165,7 +172,7 @@ export async function historyOf({ event, gh, comments }) {
     if (out.length >= 5) break;
     if (c.id === now || c.user.type !== 'User' || !TRIGGER.test(c.body)) continue;
     if (!allowed.has(c.user.login)) allowed.set(c.user.login, isWriter(await gh.permission(c.user.login)));
-    if (allowed.get(c.user.login)) out.unshift(c.body.slice(0, 2000));
+    if (allowed.get(c.user.login) && typeof verify === 'function' && (await verify(c.body))) out.unshift(c.body.slice(0, 2000));
   }
   return out;
 }

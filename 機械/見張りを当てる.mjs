@@ -4,9 +4,9 @@
 //   作り手の一覧の人なら「作り手の形」、ほかは「段 1 の形」。通れば 0・落ちれば 1(理由を 1 行ずつ)
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { collect, checkChange } from '../見張り.mjs';
-import { ROOT, loadConfig } from './共通.mjs';
+import { ROOT, loadConfig, siteChecker } from './共通.mjs';
 
 const SHA = /^[0-9a-f]{40}$/;
 
@@ -16,11 +16,17 @@ export function ensureCommit(sha, cwd = ROOT) {
   execFileSync('git', ['fetch', '--no-tags', '--quiet', 'origin', sha], { cwd, stdio: 'ignore' });
 }
 
+export function isAncestor(base, head, cwd = ROOT) {
+  try { execFileSync('git', ['merge-base', '--is-ancestor', base, head], { cwd, stdio: 'ignore' }); return true; } catch { return false; }
+}
+
 // 戻り { ok, reasons, needOwner, files }(files は collect の結果。配る係が重ねる時に使う)
-export async function watchAt({ base, head, mode = 'stage1', cwd = ROOT }) {
+export async function watchAt({ base, head, mode = 'stage1', cwd = ROOT, cfg = loadConfig(cwd) }) {
   if (!SHA.test(base) || !SHA.test(head)) return { ok: false, reasons: ['指紋の形が違います'], needOwner: false, files: [] };
   ensureCommit(base, cwd); ensureCommit(head, cwd);
-  const { checkSite } = await import(pathToFileURL(path.join(cwd, 'public', 'shared', 'model.mjs')).href);
+  // 見る差(基...先)と、本当に入る差を同じにする: 基(今の main)が、先(申し出)の祖先である事。枝が古い・合流点が 2 つある形は通さない(点検 2026-12-12 M-2)
+  if (!isAncestor(base, head, cwd)) return { ok: false, reasons: ['申し出の枝が、今の main から始まっていません(枝を最新にしてから確かめ直します)'], needOwner: false, files: [] };
+  const checkSite = await siteChecker(cfg, cwd);
   const change = collect(base, head, cwd);
   const r = checkChange(change, { checkSite, mode });
   return { ...r, files: change.files };

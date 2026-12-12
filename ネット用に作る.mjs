@@ -31,6 +31,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { makeZip } from './public/core/zip.mjs';
+import { ownerOnly } from './見張り.mjs';
+import { KAGI_ORIGIN } from './public/net/gh-config.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(ROOT, 'public');
@@ -150,7 +152,10 @@ export * from '../net/kuchi-net.mjs';
 function escAttr(s) { return s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
 
 function buildV4Index(origin, have) {
-  let html = fs.readFileSync(path.join(PUBLIC, 'v4', 'index.html'), 'utf8');
+  return v4IndexFrom(fs.readFileSync(path.join(PUBLIC, 'v4', 'index.html'), 'utf8'), origin, have);
+}
+// 試験できるように、字から作る所を分けた
+export function v4IndexFrom(html, origin, have = new Set()) {
   const a = '<link rel="stylesheet" href="/v4/editor.css">';
   const b = '<script type="module" src="/v4/app.js"></script>';
   if (!html.includes(a) || !html.includes(b)) throw fail('v4/index.html の形が変わっています(足す位置が見つかりません)');
@@ -158,7 +163,33 @@ function buildV4Index(origin, have) {
   if (have.has('net/net-panel.css')) head += '\n<link rel="stylesheet" href="/net/net-panel.css">';
   let tail = `${b}\n<script type="module" src="/net/fuda-check.mjs"></script>`;
   if (have.has('net/net-panel.js')) tail += '\n<script type="module" src="/net/net-panel.js"></script>';
-  return html.replace(a, () => head).replace(b, () => tail);
+  return withWipe(html.replace(a, () => head).replace(b, () => tail), 'v4/index.html');
+}
+
+// 前の作りの鍵を消す script を <head> のいちばん上に置く(AI の書いた物より先に動かす。安全点検 中-2)。
+// 字の位置でなく形で見る: ページは「<!doctype html> → <html …> → <head>」で始まり、その前に何も無い事(注釈・title・template で <head> の字を包む形を通さない。点検 2026-12-12 S-2)。
+// script の無いページには入れない(動く物が無いので、鍵を読めない)。工房の住所に載る HTML の全部に当てる(canvas.html は砂場の中で保存に届かないので別。T-4)
+export const WIPE = '<script src="/net/wipe-old.js"></script>';
+const HEAD_START = /^\uFEFF?\s*<!doctype html>\s*<html(?:\s[^<>]*)?>\s*<head>/i;
+export function withWipe(html, name = 'ページ') {
+  if (!/<script/i.test(html)) return html;
+  const m = HEAD_START.exec(html);
+  if (!m) throw fail(`${name} の始まりが「<!doctype html> <html> <head>」の形ではありません(古い鍵を消す script を、いちばん先に置けません)`);
+  if ((html.match(/<head[\s>]/gi) || []).length !== 1) throw fail(`${name} の <head> が 1 つではありません`);
+  const out = html.slice(0, m[0].length) + '\n' + WIPE + html.slice(m[0].length);
+  if (out.search(/<script/i) !== out.indexOf(WIPE)) throw fail(`${name} で、古い鍵を消す script より前に script があります`);
+  return out;
+}
+
+// 絵(.svg)は、直接開くと工房の住所の文書として動く。動く物(script・foreignObject・ほかの文書を入れる物・on…=・javascript:)を、名前空間の頭つきでも落とす(点検 2026-12-12 S-4)
+export function svgProblem(text) {
+  const t = String(text);
+  if (/<\s*(?:[\w.-]+\s*:\s*)?script[\s>\/]/i.test(t)) return '絵(.svg)の中の <script';
+  if (/<\s*(?:[\w.-]+\s*:\s*)?(?:foreignObject|iframe|embed|object|handler|listener|set|animate\w*)[\s>\/]/i.test(t) && /<\s*(?:[\w.-]+\s*:\s*)?(?:foreignObject|iframe|embed|object|handler|listener)[\s>\/]/i.test(t)) return '絵(.svg)の中の、ほかの文書を入れる物';
+  if (/[\s"'\/]on[a-z]+\s*=/i.test(t)) return '絵(.svg)の中の on…= の命令';
+  if (/(?:href|src)\s*=\s*["']?\s*(?:javascript|data\s*:\s*text\/html)/i.test(t)) return '絵(.svg)の中の javascript: の行き先';
+  if (/<!ENTITY/i.test(t)) return '絵(.svg)の中の ENTITY';
+  return null;
 }
 
 export function zipFingerprint(files) {
@@ -173,9 +204,36 @@ function scanBad(p, buf) {
   for (const re of BAD_WORDS) if (re.test(text)) throw fail(`${p} に、入れてはいけない言葉・道の形があります(${re})。直してから作ってください`);
 }
 
+const FOLDER_SKIP = [/^kagi\//, /\.md$/, /\.tmpl$/, /^net\/名簿\.json$/];
+// public の下のフォルダを、近道(リンク)を通らずにたどる。道は public からの「/」区切り。近道があれば止める
+export function byFolder({ folders = [], skip = new Set(), walk = walkPublic }) {
+  const out = [];
+  for (const dir of folders) {
+    if (!/^[a-z0-9-]+\/$/.test(dir)) throw fail(`名簿の「フォルダ」の形が違います: ${dir}`);
+    for (const p of walk(dir)) if (!skip.has(p) && !FOLDER_SKIP.some((re) => re.test(p)) && !out.includes(p)) out.push(p);
+  }
+  return out;
+}
+export function walkPublic(dir, base = PUBLIC) {
+  const out = [];
+  const go = (rel) => {
+    const abs = path.join(base, ...rel.split('/').filter(Boolean));
+    if (!fs.existsSync(abs)) return;
+    for (const e of fs.readdirSync(abs, { withFileTypes: true })) {
+      const p = rel + e.name;
+      if (e.isSymbolicLink()) throw fail(`近道(リンク)は載せません: ${p}`);
+      if (e.isDirectory()) go(p + '/');
+      else if (e.isFile()) out.push(p);
+    }
+  };
+  go(dir);
+  return out.sort();
+}
+
 // 中身の全ファイルを集める(まだ書かない)。{ files:[{道,データ}], 窓の指紋, 欠け:[道…] }
-export function collect({ origin, 試し = false, 工房 = null }) {
+export function collect({ origin, 試し = false, 工房 = null, 鍵の窓 = KAGI_ORIGIN }) {
   checkOrigin(origin);
+  checkOrigin(鍵の窓);
   const r = readRoster();
   const sec = 試し ? { 写す: r.試し.写す, 作る: r.試し.作る, あれば: r.試し.あれば } : { 写す: r.写す, 作る: r.作る, あれば: r.あれば };
   const files = new Map();
@@ -184,6 +242,9 @@ export function collect({ origin, 試し = false, 工房 = null }) {
     if (prob) throw fail(`名簿の ${p}: ${prob}`);
     if (files.has(p)) throw fail(`名簿に同じ道が 2 つあります: ${p}`);
     scanBad(p, data);
+    const ext = path.extname(p).toLowerCase();
+    if (ext === '.svg') { const sp = svgProblem(data.toString('utf8')); if (sp) throw fail(`${p}: ${sp} は載せません`); }
+    if (ext === '.html' && p !== 'canvas.html' && p !== 'v4/index.html') data = Buffer.from(withWipe(data.toString('utf8'), p), 'utf8');
     files.set(p, data);
   };
   for (const p of sec.写す) {
@@ -191,6 +252,9 @@ export function collect({ origin, 試し = false, 工房 = null }) {
     if (!fs.existsSync(f)) throw fail(`名簿にあるファイルがありません: ${p}`);
     put(p, fs.readFileSync(f));
   }
+  // フォルダの決まり(20-7 の 8): 本番は、名簿の「フォルダ」の下の物を、名簿に無くても載せる(AI が足した新しいファイルも載る)。
+  // 載せないのは、鍵の窓(kagi/。別に作る)・説明(.md)・札の型(.tmpl)・名簿そのもの・作る物・あれば の物だけ。ほかは上と同じ確かめ(rosterProblem・scanBad)を通す
+  if (!試し) for (const p of byFolder({ folders: r.フォルダ, skip: new Set([...files.keys(), ...sec.作る, ...sec.あれば]) })) put(p, fs.readFileSync(path.join(PUBLIC, p)));
   const have = new Set();
   const missing = [];
   for (const p of sec.あれば) {
@@ -202,7 +266,7 @@ export function collect({ origin, 試し = false, 工房 = null }) {
   if (!tmpl.includes('{{窓の指紋}}')) throff('_headers.tmpl に {{窓の指紋}} がありません');
   const made = {
     'canvas.html': canvas.html,
-    _headers: tmpl.split('{{窓の指紋}}').join(canvas.指紋),
+    _headers: tmpl.split('{{窓の指紋}}').join(canvas.指紋).split('{{鍵の窓}}').join(鍵の窓),
     'index.html': 試し ? TRIAL_INDEX_HTML : INDEX_HTML,
     '404.html': NOT_FOUND_HTML,
     'shared/kuchi.mjs': KUCHI_MJS,
@@ -226,15 +290,97 @@ export function collect({ origin, 試し = false, 工房 = null }) {
 }
 function throff(m) { throw fail(m); }
 
+// ---- 鍵の窓(設計書_使いながら直すAI 20 章)----
+// 鍵の窓に載せるのは public/kagi/ の中と、下の持ち主の net の物だけ。どれも持ち主の物(見張りの OWNER_ONLY)でなければ作らない。
+export const KAGI_NET = Object.freeze(['net/gh-call.mjs', 'net/gh-key.mjs', 'net/ai-key.mjs', 'net/kobo-key.mjs', 'net/ai-call.mjs', 'net/ai-schema.mjs', 'net/ai-prompt.mjs',
+  'net/ai-budget.mjs', 'net/ai-voice-schema.mjs', 'net/ai-voice-prompt.mjs', 'net/gh-config.mjs', 'net/ai-page-data.mjs']);
+
+// JS の読みこみの道を集める。戻り { specs:[…], dynamic:bool }。字でない import() は dynamic
+export function importsOf(text) {
+  const t = String(text).replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/[^\n]*/g, '$1');
+  const specs = [];
+  for (const m of t.matchAll(/\b(?:import|export)\s*(?:[\w*{}\s,$]+?\s*from\s*)?(['"])([^'"\n]+)\1/g)) specs.push(m[2]);
+  return { specs, dynamic: /\bimport\s*\(/.test(t) };
+}
+// HTML の読みこみ(script の src・link の href)
+export function htmlRefs(text) {
+  return [...String(text).matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)\s*=\s*"([^"]+)"/gi)].map((m) => m[1]);
+}
+
+// 鍵の窓の中身を集める(書かない)。main: 工房の本番の住所
+export function collectKagi({ origin, root = PUBLIC }) {
+  checkOrigin(origin);
+  const host = new URL(origin).host;
+  const files = new Map();
+  const add = (rel) => {
+    const prob = rosterProblem(rel);
+    if (prob) throw fail(`鍵の窓の ${rel}: ${prob}`);
+    if (!ownerOnly('public/' + rel)) throw fail(`鍵の窓に、持ち主の物でない物があります: ${rel}`);
+    const f = path.join(root, ...rel.split('/'));
+    if (!fs.existsSync(f) || fs.lstatSync(f).isSymbolicLink() || !fs.statSync(f).isFile()) throw fail(`鍵の窓のファイルがありません: ${rel}`);
+    const data = fs.readFileSync(f);
+    scanBad(rel, data);
+    files.set(rel, data);
+  };
+  const dir = path.join(root, 'kagi');
+  for (const name of fs.readdirSync(dir).sort()) {
+    if (name === '_headers.tmpl') continue;
+    if (fs.lstatSync(path.join(dir, name)).isDirectory()) throw fail(`鍵の窓にフォルダは置けません: kagi/${name}`);
+    add('kagi/' + name);
+  }
+  for (const rel of KAGI_NET) add(rel);
+  // 読みこみの道が閉じているか(鍵の窓の外の物・AI の書いた物を読まない。20-7 の 8)
+  for (const [rel, data] of files) {
+    const text = data.toString('utf8');
+    let refs = [];
+    if (/\.m?js$/.test(rel)) {
+      const im = importsOf(text);
+      if (im.dynamic) throw fail(`鍵の窓では import() を使えません: ${rel}`);
+      refs = im.specs;
+    } else if (rel.endsWith('.html')) refs = htmlRefs(text);
+    for (const ref of refs) {
+      if (!/^\.{1,2}\//.test(ref)) throw fail(`鍵の窓の ${rel} が、外の物を読みます: ${ref}`);
+      const to = path.posix.normalize(path.posix.join(path.posix.dirname(rel), ref));
+      if (!files.has(to)) throw fail(`鍵の窓の ${rel} が、鍵の窓に無い物を読みます: ${to}`);
+    }
+  }
+  const tmpl = fs.readFileSync(path.join(dir, '_headers.tmpl'), 'utf8');
+  if (!tmpl.includes('{{本番}}') || !tmpl.includes('{{置き場}}')) throw fail('kagi/_headers.tmpl に {{本番}} か {{置き場}} がありません');
+  files.set('_headers', Buffer.from(tmpl.split('{{本番}}').join(origin).split('{{置き場}}').join(host), 'utf8'));
+  const list = [...files.entries()].map(([道, データ]) => ({ 道, データ }));
+  const roster = { 版: 1, 鍵の窓: true, 本番: origin, ファイル: list.map((f) => ({ 道: f.道, 大きさ: f.データ.length, 指紋: sha256hex(f.データ) })).sort((x, y) => (x.道 < y.道 ? -1 : 1)) };
+  list.push({ 道: '名簿.json', データ: Buffer.from(JSON.stringify(roster, null, 1) + '\n', 'utf8') });
+  list.sort((x, y) => (x.道 < y.道 ? -1 : x.道 > y.道 ? 1 : 0));
+  return { files: list };
+}
+
+export function buildKagi({ origin, outBase = OUT_BASE, now = new Date() } = {}) {
+  const base = path.resolve(outBase);
+  const rel = path.relative(path.resolve(ROOT, '出力'), base);
+  if (rel.startsWith('..') || path.isAbsolute(rel)) throw fail('作る場所は、工房の 出力/ の中だけです');
+  const c = collectKagi({ origin });
+  fs.mkdirSync(base, { recursive: true });
+  const stamp = stampName(now) + '-鍵の窓';
+  let dir = path.join(base, stamp);
+  for (let n = 2; fs.existsSync(dir); n++) dir = path.join(base, `${stamp}-${n}`);
+  const root = path.join(dir, '中身');
+  for (const f of c.files) {
+    const dest = path.join(root, ...f.道.split('/'));
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.writeFileSync(dest, f.データ, { flag: 'wx' });
+  }
+  return { dir, 中身: root, 数: c.files.length };
+}
+
 // 作って書く。{ dir, 中身, zipPath, zipName, 数, 指紋, 窓の指紋, 欠け }
-export function build({ origin, 試し = false, outBase = OUT_BASE, now = new Date(), 工房 = null } = {}) {
+export function build({ origin, 試し = false, outBase = OUT_BASE, now = new Date(), 工房 = null, 鍵の窓 = KAGI_ORIGIN } = {}) {
   // 近道(リンク)で外へ出られないよう、まだ無い所は手前の在る所まで戻って本物の道に直してから比べる
   const realDeep = (p) => { let cur = path.resolve(p); const rest = []; for (;;) { try { return path.join(fs.realpathSync(cur), ...rest.reverse()); } catch { const up = path.dirname(cur); if (up === cur) return path.resolve(p); rest.push(path.basename(cur)); cur = up; } } };
   const allowed = realDeep(path.resolve(ROOT, '出力'));
   const base = realDeep(outBase);
   const rel = path.relative(allowed, base);
   if (rel.startsWith('..') || path.isAbsolute(rel)) throw fail('作る場所は、工房の 出力/ の中だけです');
-  const c = collect({ origin, 試し, 工房 });
+  const c = collect({ origin, 試し, 工房, 鍵の窓 });
   fs.mkdirSync(base, { recursive: true });
   const stamp = stampName(now) + (試し ? '-試し' : '');
   let dir = path.join(base, stamp);
@@ -261,6 +407,12 @@ function main(argv) {
   try {
     if (argv.includes('--help') || argv.length === 0) { console.log('使い方: node ネット用に作る.mjs --出どころ https://名前.pages.dev [--試し]'); return argv.length === 0 ? 2 : 0; }
     const out = get('--出力先');
+    if (argv.includes('--鍵の窓')) {
+      const k = buildKagi({ origin: get('--出どころ'), outBase: out ? path.resolve(out) : OUT_BASE });
+      console.log(`中身: ${k.中身}`);
+      console.log(`ファイルの数: ${k.数}(鍵の窓)`);
+      return 0;
+    }
     // 版の見張り(設計書 改善を集めるAI B4): 本番の時、最後の版より後に public/ が変わっていて新しい版が無い・形の版が違う なら止める
     let 工房 = null;
     try {

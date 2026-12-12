@@ -238,6 +238,8 @@ test('B6: public の fetch・fetchFn・call は、/api/ か /site-img/ の相対
       if (f === 'public/net/ai-call.mjs' && m[1] === 'fetchFn' && /^endpoint,/.test(arg)) continue;
       // 大きい直し(設計書_使いながら直すAI 14 章): ai-big-ui.js の call(gh.○○, …) は gh-call.mjs の関数への中継(道は gh-call.mjs の中で組み、send が GitHub の 2 つの道だけに絞る。tests/gh-call.test.mjs)
       if (f === 'public/net/ai-big-ui.js' && m[1] === 'call' && /^gh\.[A-Za-z]+,/.test(arg)) continue;
+      // 鍵の窓(設計書_使いながら直すAI 20 章): kagi-client.mjs の call('名前', …) は、鍵の窓の橋への postMessage(送り先は KAGI_ORIGIN だけ。tests/kagi.test.mjs)
+      if (f === 'public/net/kagi-client.mjs' && m[1] === 'call' && /^'[A-Za-z]+'/.test(arg)) continue;
       const url = urlOf(m[1], arg);
       assert.match(url, f.startsWith('public/net/') ? new RegExp(`${/^[`'"]\/(api|site-img)\//.source}|${NET_OK.source}`) : /^[`'"]\/(api|site-img)\//, `${f}: ${m[0].slice(0, 100)}`);
     }
@@ -267,7 +269,7 @@ test('B6: ネット版の足した道の見方は、外の相手・変数の道�
 for (const f of B6_FILES) {
   test(`B6: ${f} のコードに、消す関数も、シェルの文字列も無い`, () => {
     const c = codeOf(f);
-    assert.ok(c.length > (f === 'public/net/gh-config.mjs' ? 60 : 200)); // gh-config.mjs は置き場の名前など 3 行だけの短いファイル
+    assert.ok(c.length > (f === 'public/net/gh-config.mjs' || /^public\/kagi\/[a-z]+-start\.mjs$/.test(f) ? 60 : 200)); // gh-config.mjs は置き場の名前など 3 行だけの短いファイル。鍵の窓の入口(*-start.mjs)も短い
     assert.ok(!DELETE.test(c), `消す関数: ${(DELETE.exec(c) || [])[0]}`);
     assert.ok(!SHELL.test(c), `シェルの文字列: ${(SHELL.exec(c) || [])[0]}`);
   });

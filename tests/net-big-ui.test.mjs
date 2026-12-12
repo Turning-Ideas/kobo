@@ -139,7 +139,9 @@ function makeFakeEnv() {
     return out;
   };
   const byAi = (root, name) => findAll(root, (e) => e.getAttribute('data-ai') === name);
-  return { doc: {}, make: mkEl, button, store, win, log, timers, tickAll, findAll, byAi };
+  // 鍵の窓のにせ物(鍵はある・確かめの窓は押されたことにする。設計書_使いながら直すAI 20 章)
+  const kagi = { opened: [], hasGh: () => true, open(action) { this.opened.push(action); return Promise.resolve({ ok: true }); } };
+  return { doc: {}, make: mkEl, button, store, win, log, timers, tickAll, findAll, byAi, kagi };
 }
 
 test('UI-9 直しの歴史に reverted(ver つき)も出し、題は戻した版なら決まった字(ver 無し・failed は出さない)', async () => {

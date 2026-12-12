@@ -14,10 +14,11 @@ import { fileURLToPath } from 'node:url';
 import { readState, BIG_LABEL, ACTION_LABELS } from '../public/net/gh-call.mjs';
 import { makeGh } from './gh.mjs';
 import { stateLine } from './段の行.mjs';
-import { loadConfig, ready, readEvent, isWriter, banName, authorKind, sameRepoToMain, modeOf } from './共通.mjs';
+import { loadConfig, ready, readEvent, isWriter, banName, authorKind, sameRepoToMain, modeOf, signedOk } from './共通.mjs';
 import { watchAt } from './見張りを当てる.mjs';
 
 const SEEN = /<!-- kobo:seen sha=([0-9a-f]{40}) -->/;
+const CLOSE = /<!-- kobo:close -->/;
 export const CHECK_FILE = 'kobo-check.yml';
 
 // その指紋の確かめが ✓ か(いちばん新しい実行。申し出の出来事の物だけ)
@@ -68,7 +69,11 @@ export async function runPut({ event, gh, cfg, watch = watchAt, now = Date.now()
     const comments = await gh.comments(issueNo);
     const st = readState(comments, [cfg.putApp]);
 
+    const mine = comments.filter((c) => c.user.login === sender.login && c.user.type === 'User');
     if (label === ACTION_LABELS.close) {
+      // やめる: 印を付けた人の、署名つきの「やめる」の行が要る(20-7 の 2)
+      const lastClose = mine.filter((c) => CLOSE.test(c.body)).pop();
+      if (!(await signedOk(cfg, { text: lastClose?.body, action: 'close', issue: issueNo }, gh.repo))) return { did: 'notSigned' };
       if (st?.pr) { const p = await gh.pull(st.pr); if (p.state === 'open' && authorKind(p, cfg) && sameRepoToMain(p, gh.repo)) await gh.closePull(st.pr); }
       await gh.comment(issueNo, stateLine({ state: 'closed' }, 'closed'));
       await gh.closeIssue(issueNo);
@@ -78,8 +83,10 @@ export async function runPut({ event, gh, cfg, watch = watchAt, now = Date.now()
     // 試しの工房ができる前(passed でない)は何もしない(画面は passed の時だけ押せる。段の行は増やさない)
     if (!st || st.state !== 'passed' || !st.pr || !st.sha || !st.base) return { did: 'notPassed' };
     // 見た指紋: 印を付けた人の、いちばん新しい行
-    const seen = comments.filter((c) => c.user.login === sender.login && c.user.type === 'User').map((c) => SEEN.exec(c.body)).filter(Boolean).pop();
+    const seenC = mine.filter((c) => SEEN.test(c.body)).pop();
+    const seen = seenC && SEEN.exec(seenC.body);
     if (!seen || seen[1] !== st.sha) return { did: 'seenMismatch' }; // 工房の画面が「もう一度開いてください」を出す
+    if (!(await signedOk(cfg, { text: seenC.body, action: 'merge', issue: issueNo, sha: st.sha }, gh.repo))) return { did: 'notSigned' };
     const r = await mergeChecked({ gh, cfg, issue: issueNo, pr: st.pr, sha: st.sha, base: st.base, labeler: sender.login, watch, now });
     if (r.ok) {
       await gh.comment(issueNo, stateLine({ state: 'merged', pr: st.pr, sha: st.sha, ...(r.ver ? { ver: r.ver } : {}) }, 'merged'));

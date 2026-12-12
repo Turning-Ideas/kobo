@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { overlayOk } from '../見張り.mjs';
+import { overlayOk, overlayDelOk } from '../見張り.mjs';
 import { makeGh } from './gh.mjs';
 import { stateLine } from './段の行.mjs';
 import { ROOT, loadConfig, ready, readEvent, setOutput, issueOfPull, authorKind, sameRepoToMain, modeOf } from './共通.mjs';
@@ -41,13 +41,23 @@ const SHA = /^[0-9a-f]{40}$/;
 export const previewOrigin = (cfg, pr) => `https://pr-${pr}.${cfg.pages}.pages.dev`;
 export const mainOrigin = (cfg) => `https://${cfg.pages}.pages.dev`;
 
-// 段 1 の物を直すだけの物を、作業場に重ねる(見張りの overlayOk。JS は重ねない=安全点検 1。外へ書かない)
+// 持ち主の物の外を足す・直す物を、作業場に重ねる(見張りの overlayOk。設計書_使いながら直すAI 20-3。外へ書かない)
 export function overlay(files, root = ROOT) {
   const done = [];
   for (const f of files) {
+    // 消す直しは、試しの工房からも消す(全員に入る物と同じに見せる。安全点検 低-5)。ふつうのファイルだけ
+    if (overlayDelOk(f)) {
+      const gone = path.resolve(root, ...f.path.split('/'));
+      if (!gone.startsWith(path.resolve(root) + path.sep)) continue;
+      let st = null;
+      try { st = fs.lstatSync(gone); } catch { st = null; }
+      if (st && st.isFile()) { fs.unlinkSync(gone); done.push(f.path); }
+      continue;
+    }
     if (!overlayOk(f)) continue;
     const dest = path.resolve(root, ...f.path.split('/'));
     if (!dest.startsWith(path.resolve(root) + path.sep)) continue;
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.writeFileSync(dest, f.after);
     done.push(f.path);
   }
@@ -89,7 +99,16 @@ export async function deliverBefore({ event, gh, cfg, mainSha, watch = watchAt, 
   // 段「全部」で持ち主の確かめが要る申し出(段 1 の外にかかる)は、試しを作らず持ち主に回す(安全点検 1。設計書 19-2)
   if (mode === 'all' && w.needOwner) { await line('failed', 'ownerOnly'); return { go: false, why: 'owner', issue }; }
   const laid = put(w.files);
-  return { go: true, why: 'ok', issue, pr: prNo, sha: wr.head_sha, base: mainSha, origin: previewOrigin(cfg, prNo), laid };
+  return { go: true, why: 'ok', issue, pr: prNo, sha: wr.head_sha, base: mainSha, origin: previewOrigin(cfg, prNo), laid, mode };
+}
+
+// 秘密の無い作る job で: 前の job が通した指紋に、同じ見張りを当て直してから重ねる(鍵を持つ job では重ねない・作らない。20-7 の 1)
+export const MODES = Object.freeze(['stage1', 'all', 'maker']);
+export async function layAgain({ sha, base, mode, watch = watchAt, put = overlay }) {
+  if (!SHA.test(sha || '') || !SHA.test(base || '') || !MODES.includes(mode)) return { ok: false, why: 'shape' };
+  const w = await watch({ base, head: sha, mode });
+  if (!w.ok) return { ok: false, why: 'watchFail' };
+  return { ok: true, why: 'ok', laid: put(w.files) };
 }
 
 export async function deliverAfter({ gh, cfg, pr, sha, base, issue, watch = watchAt, now = Date.now() }) {
@@ -109,7 +128,7 @@ export async function deliverAfter({ gh, cfg, pr, sha, base, issue, watch = watc
     await gh.closeIssue(issue).catch(() => {});
     return { did: 'changed' };
   }
-  // 戻す申し出: 入れる係と同じ確かめで入れる。持ち主の印は要らない(戻す機械は段 1 の中だけ戻す。見張りも段 1 の形で当てる)
+  // 戻す申し出: 入れる係と同じ確かめで入れる。持ち主の印は要らない(戻す機械は設定の段の中だけ戻す。見張りも同じ段の形で当てる。20-7 の 10)
   const reqIssue = await gh.issue(issue);
   const r = await mergeChecked({ gh, cfg, issue, pr, sha, base, labeler: reqIssue.user.login, watch, now });
   if (r.ok) {
@@ -129,27 +148,37 @@ async function main(argv) {
   const cfg = loadConfig();
   if (argv[0] === '出どころ') { if (!cfg.pages) { console.log('試しの置き場の名前がありません'); return 2; } setOutput('origin', mainOrigin(cfg)); return 0; }
   if (argv[0] === '場所') {
-    const base = path.join(ROOT, '出力', '配る');
-    const dirs = fs.existsSync(base) ? fs.readdirSync(base, { withFileTypes: true }).filter((d) => d.isDirectory() && /^[0-9-]{1,30}$/.test(d.name)) : [];
+    // 場所 [出力/配る | 出力/鍵の窓](鍵の窓の作った物は、名前の後ろに -鍵の窓 が付く)
+    const top = argv[1] === '出力/鍵の窓' ? '出力/鍵の窓' : '出力/配る';
+    const base = path.join(ROOT, ...top.split('/'));
+    const dirs = fs.existsSync(base) ? fs.readdirSync(base, { withFileTypes: true }).filter((d) => d.isDirectory() && /^[0-9-]{1,30}(?:-鍵の窓)?$/.test(d.name)) : [];
     if (dirs.length !== 1) { console.log('作った物の場所が 1 つではありません'); return 2; }
-    setOutput('dir', `出力/配る/${dirs[0].name}/`);
+    setOutput('dir', `${top}/${dirs[0].name}/`);
     return 0;
   }
   if (!ready(cfg) || !cfg.pages) { console.log('機械の準備がまだです'); setOutput('go', 'false'); return 0; }
+  if (argv[0] === '重ねる') {
+    const head = envSha('KOBO_SHA'); const base0 = envSha('KOBO_BASE');
+    const here = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
+    if (here !== base0) { console.log('main の指紋が、前の job と違います'); return 2; }
+    const r = await layAgain({ sha: head, base: base0, mode: process.env.KOBO_MODE });
+    console.log('配る係(重ねる): ' + r.why);
+    return r.ok ? 0 : 1;
+  }
   const gh = makeGh({ token: process.env.KOBO_TOKEN, repo: process.env.GITHUB_REPOSITORY });
   if (argv[0] === '前') {
     const mainSha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
-    const r = await deliverBefore({ event: readEvent(), gh, cfg, mainSha });
+    const r = await deliverBefore({ event: readEvent(), gh, cfg, mainSha, put: () => 0 }); // 鍵を持つこの job では重ねない(重ねて作るのは秘密の無い job。20-7 の 1)
     console.log('配る係(前): ' + r.why);
     setOutput('go', r.go ? 'true' : 'false');
-    if (r.go) { setOutput('pr', r.pr); setOutput('sha', r.sha); setOutput('base', r.base); setOutput('issue', r.issue || 0); setOutput('origin', r.origin); }
+    if (r.go) { setOutput('pr', r.pr); setOutput('sha', r.sha); setOutput('base', r.base); setOutput('issue', r.issue || 0); setOutput('origin', r.origin); setOutput('mode', r.mode); }
     return 0;
   }
   const pr = envNum('KOBO_PR'); const sha = envSha('KOBO_SHA'); const base = envSha('KOBO_BASE'); const issue = envNum('KOBO_ISSUE');
   if (!pr || !sha || !base) { console.log('値の形が違います'); return 2; }
   if (argv[0] === '後') { const r = await deliverAfter({ gh, cfg, pr, sha, base, issue }); console.log('配る係(後): ' + r.did); return 0; }
   if (argv[0] === '落ちた') { if (issue) await gh.comment(issue, stateLine({ state: 'failed', pr, sha }, 'buildFail')); return 0; }
-  console.log('使い方: node 機械/配る係.mjs 前 | 後 | 落ちた | 出どころ');
+  console.log('使い方: node 機械/配る係.mjs 前 | 重ねる | 後 | 落ちた | 出どころ | 場所');
   return 2;
 }
 

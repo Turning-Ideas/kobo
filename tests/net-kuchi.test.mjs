@@ -339,9 +339,9 @@ test('10: 代わりの保存(名前つきダウンロードが働かない時): 
 
 // ---------------- 起動の確かめ ----------------
 const KOBO_PLAIN = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; worker-src 'none'";
-// 編集画面(/v4/)の札は、AI の送り先 1 つを足した形(AI チャット欄 4-3)
-// 編集画面の道: self と AI の送り先と GitHub(大きい直し。設計書_使いながら直すAI 14 章)の 3 つちょうど
-const KOBO = KOBO_PLAIN.replace("connect-src 'self';", "connect-src 'self' https://api.anthropic.com/v1/messages https://api.github.com;");
+// 編集画面の道(鍵の窓 20 章): 通信は self だけ。小窓は self と鍵の窓(橋)の 2 つちょうど
+const KAGI = 'https://kagi.no-ko-do.pages.dev';
+const KOBO = KOBO_PLAIN.replace("frame-src 'self';", `frame-src 'self' ${KAGI};`);
 const MADO = "default-src 'none'; script-src 'sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU='; style-src 'self'; img-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox allow-scripts";
 function headFetch({ kobo = KOBO, mado = MADO, koboOk = true, madoOk = true, boom = false } = {}) {
   const calls = [];
@@ -431,7 +431,7 @@ test('14: ソースの守り: 外の部品・eval・innerHTML・外の住所・�
   }
 });
 
-test('13b: AI の送り先: 編集画面の道だけ self と Anthropic の 1 つちょうど。ほかの道・ゆるい形は止める', async () => {
+test('13b: 鍵の窓の札: 編集画面の道だけ frame-src が self と鍵の窓の 2 つちょうど・通信はどの道も self だけ。ゆるい形は止める', async () => {
   assert.equal(fuda.kindForPath('/v4/'), 'kobo-ai');
   assert.equal(fuda.kindForPath('/v4/index.html'), 'kobo-ai');
   assert.equal(fuda.kindForPath('/v4'), 'kobo-ai');
@@ -439,13 +439,14 @@ test('13b: AI の送り先: 編集画面の道だけ self と Anthropic の 1 �
   assert.equal(fuda.kindForPath('/net/about.html'), 'kobo');
   assert.equal(fuda.judgePolicy(KOBO, 'kobo-ai').ok, true);
   assert.equal(fuda.judgePolicy(KOBO_PLAIN, 'kobo').ok, true);
-  assert.equal(fuda.judgePolicy(KOBO, 'kobo').ok, false, 'ほかの道に Anthropic が入っていたら止める');
-  assert.equal(fuda.judgePolicy(KOBO_PLAIN, 'kobo-ai').ok, false);
-  for (const loose of ['https://api.anthropic.com', 'https:', '*', 'https://evil.example/v1/messages', 'https://api.anthropic.com/v1/messages https://evil.example',
-    'https://api.anthropic.com/v1/messages', 'https://api.anthropic.com/v1/messages https://api.github.com https://evil.example',
-    'https://api.anthropic.com/v1/messages https://github.com', 'https://api.anthropic.com/v1/messages https://*.github.com', 'https://api.github.com https://api.anthropic.com/v1/messages']) {
-    assert.equal(fuda.judgePolicy(KOBO_PLAIN.replace("connect-src 'self';", "connect-src 'self' " + loose + ";"), 'kobo-ai').ok, false, loose);
+  assert.equal(fuda.judgePolicy(KOBO, 'kobo').ok, false, 'ほかの道に鍵の窓が入っていたら止める');
+  assert.equal(fuda.judgePolicy(KOBO_PLAIN, 'kobo-ai').ok, false, '編集画面に鍵の窓が無いと止める');
+  for (const loose of ['https://api.anthropic.com/v1/messages', 'https://api.github.com', 'https:', '*', 'https://evil.example', KAGI]) {
+    assert.equal(fuda.judgePolicy(KOBO.replace("connect-src 'self';", "connect-src 'self' " + loose + ";"), 'kobo-ai').ok, false, 'connect-src ' + loose);
+  }
+  for (const loose of ['https:', '*', 'https://*.no-ko-do.pages.dev', `${KAGI} https://evil.example`, 'https://evil.example', `${KAGI}/kagi/`, `http://kagi.no-ko-do.pages.dev`]) {
+    assert.equal(fuda.judgePolicy(KOBO_PLAIN.replace("frame-src 'self';", "frame-src 'self' " + loose + ";"), 'kobo-ai').ok, false, 'frame-src ' + loose);
   }
   const r = await fuda.checkStartup({ ...base(), path: '/', fetchFn: headFetch({ kobo: KOBO }) });
-  assert.equal(r.理由, '札', 'はじめの道(/)で AI の送り先が入っていたら止める');
+  assert.equal(r.理由, '札', 'はじめの道(/)で鍵の窓が入っていたら止める');
 });
