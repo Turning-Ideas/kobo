@@ -1,7 +1,8 @@
 {
  "版": 1,
- "説明": "ネット用に作る道具(ネット用に作る.mjs)が読む、載せるファイルの一覧。パスは public/ からの道。指紋は道具が作る名簿.json に入れる(ここには書かない)。",
+ "説明": "ネット用に作る道具(ネット用に作る.mjs)が読む、載せるファイルの一覧。パスは public/ からの道。指紋は道具が作る名簿.json に入れる(ここには書かない)。 「フォルダ」の下の物は、名簿に無くても本番に載る(AI が足した新しいファイルも載る。kagi/・.md・.tmpl は載せない。設計書_使いながら直すAI 20-7 の 8)。",
  "写す": [
+  "net/wipe-old.js",
   "canvas.js",
   "core/export-core.mjs",
   "core/image-core.mjs",
@@ -34,6 +35,7 @@
   "net/gh-call.mjs",
   "net/gh-config.mjs",
   "net/gh-key.mjs",
+  "net/kagi-client.mjs",
   "net/kobo-key.mjs",
   "net/kuchi-net.mjs",
   "net/licenses.html",
@@ -148,6 +150,14 @@
   "v4/tree.js",
   "v4/words.mjs"
  ],
+ "フォルダ": [
+  "core/",
+  "kits/",
+  "net/",
+  "shared/",
+  "templates/",
+  "v4/"
+ ],
  "作る": [
   "404.html",
   "_headers",
@@ -168,8 +178,14 @@
    "net/ai-call.mjs",
    "net/ai-prompt.mjs",
    "net/ai-schema.mjs",
+   "net/ai-key.mjs",
    "net/fuda-check.mjs",
-   "net/page.css"
+   "net/gh-call.mjs",
+   "net/gh-config.mjs",
+   "net/gh-key.mjs",
+   "net/kagi-client.mjs",
+   "net/page.css",
+   "net/wipe-old.js"
   ],
   "あれば": [
    "net/kakunin.html",

@@ -288,11 +288,11 @@ const ALL = { checkSite, mode: 'all' };
 const jsM = (p = 'public/v4/app.js') => ({ path: p, status: 'M', added: 3, removed: 1, before: 'a();\n', after: 'b();\n' });
 const cssM = (after = '.a{color:blue}') => ({ path: 'public/v4/editor.css', status: 'M', added: 1, removed: 1, before: '.a{color:red}', after });
 
-test('U19-1 全部: 段 1 の外の直し(JS・足す・net・core・public の外)は通るが、持ち主の確かめが要る', () => {
+test('U19-1 全部: 持ち主の物の外の直し(JS・足す・net・core・public の外・消す)は通り、持ち主の確かめは要らない(20-3)', () => {
   for (const f of [jsM(), { ...jsM('public/v4/new.js'), status: 'A', before: undefined }, jsM('public/net/ai-chat.js'), jsM('public/core/save-data.mjs'), jsM('public/shared/render.mjs'), jsM('server.mjs'), jsM('README.md'), { path: 'public/shared/hajime.mjs', status: 'D' }]) {
     const r = checkChange({ files: [f] }, ALL);
     assert.equal(r.ok, true, f.path + ' ' + r.reasons.join());
-    assert.equal(r.needOwner, true, f.path);
+    assert.equal(r.needOwner, false, f.path);
   }
 });
 
@@ -319,13 +319,13 @@ test('U19-4 全部: 段 1 の物の確かめは全部の時も効く(危ない C
   assert.equal(checkChange({ files: [jsM(), cssM('.a{behavior:url(x)}')] }, ALL).ok, false);
 });
 
-test('U19-5 全部: 大きさの上限は 20 個・2000 行', () => {
-  assert.equal(LIMITS_ALL.files, 20); assert.equal(LIMITS_ALL.lines, 2000);
-  const many = Array.from({ length: 21 }, (_, i) => jsM('public/v4/a' + i + '.js'));
+test('U19-5 全部: 大きさの上限は 100 個・10000 行', () => {
+  assert.equal(LIMITS_ALL.files, 100); assert.equal(LIMITS_ALL.lines, 10000);
+  const many = Array.from({ length: 101 }, (_, i) => jsM('public/v4/a' + i + '.js'));
   assert.equal(checkChange({ files: many }, ALL).ok, false);
-  assert.equal(checkChange({ files: many.slice(0, 20) }, ALL).ok, true);
-  assert.equal(checkChange({ files: [{ ...jsM(), added: 1500, removed: 501 }] }, ALL).ok, false);
-  assert.equal(checkChange({ files: [{ ...jsM(), added: 1500, removed: 500 }] }, ALL).ok, true);
+  assert.equal(checkChange({ files: many.slice(0, 100) }, ALL).ok, true);
+  assert.equal(checkChange({ files: [{ ...jsM(), added: 8000, removed: 2001 }] }, ALL).ok, false);
+  assert.equal(checkChange({ files: [{ ...jsM(), added: 8000, removed: 2000 }] }, ALL).ok, true);
 });
 
 test('U19-6 段 1 のまま(mode を付けない)なら、JS は今までどおり落ちる', () => {
@@ -333,7 +333,66 @@ test('U19-6 段 1 のまま(mode を付けない)なら、JS は今までどお�
   assert.equal(r.ok, false); assert.equal(r.needOwner, false);
 });
 
-test('U19-7 試しに重ねてよい物: 段 1 の物を直すだけ(JS・svg・足す・net・core・外・守りは重ねない。安全点検 1)', () => {
-  assert.equal(overlayOk(cssM()), true);
-  for (const f of [jsM(), jsM('public/templates/cafe/x.svg'), { ...jsM('public/v4/new.js'), status: 'A' }, jsM('public/net/ai-call.mjs'), jsM('public/core/zip.mjs'), jsM('public/shared/render.mjs'), jsM('server.mjs'), jsM('public/v4/../net/x.js'), { ...jsM(), after: undefined }, { path: 'public/v4/app.js', status: 'D' }, null]) assert.equal(overlayOk(f), false, JSON.stringify(f && f.path));
+test('U19-7 試しに重ねてよい物: 持ち主の物の外を足す・直す(消す・持ち主の物・道のずる・中身なし・近道は重ねない)', () => {
+  for (const f of [cssM(), jsM(), jsM('public/templates/cafe/x.svg'), { ...jsM('public/v4/new.js'), status: 'A' }, jsM('public/core/save-data.mjs'), jsM('public/shared/render.mjs'), jsM('server.mjs'), { ...jsM(), mode: '100755' }]) assert.equal(overlayOk(f), true, f.path);
+  for (const f of [jsM('public/net/ai-call.mjs'), jsM('public/net/gh-key.mjs'), jsM('public/kagi/a.mjs'), jsM('public/core/zip.mjs'), jsM('機械/a.mjs'), jsM('public/v4/../net/x.js'), { ...jsM(), after: undefined }, { path: 'public/v4/app.js', status: 'D' }, { ...jsM(), mode: '120000' }, { ...jsM(), mode: '160000' }, null]) assert.equal(overlayOk(f), false, JSON.stringify(f && f.path));
+});
+
+test('U20-1 全部: 鍵の窓と鍵の部品は持ち主の物(AI には変えられない)・近道と下の置き場は落ちる・ふつうの種類は通る', () => {
+  for (const p of ['public/kagi/index.html', 'public/kagi/x/y.mjs', 'public/net/gh-key.mjs', 'public/net/ai-key.mjs', 'public/net/kobo-key.mjs', 'public/net/kagi-client.mjs', 'public/net/ai-page-data.mjs', 'public/net/ai-voice-schema.mjs', 'public/net/ai-voice-prompt.mjs', 'public/net/gh-config.mjs', 'public/net/gh-call.mjs', 'public/net/ai-call.mjs', '機械/押す人の名簿.json']) {
+    const r = checkChange({ files: [jsM(p)] }, ALL);
+    assert.equal(r.ok, false, p); assert.match(r.reasons.join(), /機械と守り/);
+  }
+  for (const mode of ['120000', '160000', '040000']) assert.equal(checkChange({ files: [{ ...jsM(), mode }] }, ALL).ok, false, mode);
+  for (const mode of ['100644', '100755', undefined]) assert.equal(checkChange({ files: [{ ...jsM(), mode }] }, ALL).ok, true, String(mode));
+  assert.equal(checkChange({ files: [{ path: 'public/v4/a.js', status: 'D', mode: '100644' }] }, ALL).ok, true);
+});
+
+// ---- 本物の git から種類を取る(点検 2 回目 T-5)----
+import { execFileSync } from 'node:child_process';
+import { collect } from '../見張り.mjs';
+import { safeCleanTmp } from './_片づけ.mjs';
+
+test('U20-2 collect: 小さい git の置き場で 100644・100755・近道(120000)・日本語の道の種類を取り、全部の見張りが近道だけ落とす(T-5)', (t) => {
+  const tmp = path.join(ROOT, '出力', '_tmp', `mihari-git-${process.pid}-${Date.now()}`);
+  fs.mkdirSync(tmp, { recursive: true });
+  t.after(() => { try { safeCleanTmp(tmp, { workDir: ROOT, maxEntries: 200 }); } catch (e) { console.log('掃除できませんでした: ' + e.message); } });
+  const g = (...a) => execFileSync('git', ['-C', tmp, '-c', 'core.quotepath=false', '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', ...a], { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
+  // 置き場の中の工房のフォルダ(本物と同じく、置き場の下の道。collect は道の頭を外す)
+  const SUB = '入れ物/工房';
+  const w = (rel, s) => { const f = path.join(tmp, SUB, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, s); };
+  g('init', '-q', '-b', 'main');
+  g('config', 'core.symlinks', 'false'); // Windows でも同じに動くよう、近道と実行の印は git の索引に直接入れる
+  w('public/v4/app.js', 'a();\n');
+  fs.writeFileSync(path.join(tmp, 'そと.txt'), 'x\n'); // 工房の外の物は出てこない
+  g('add', '-A'); g('commit', '-q', '-m', 'base');
+  const base = g('rev-parse', 'HEAD').trim();
+  w('public/v4/app.js', 'b();\n');                       // 100644 を直す
+  w('public/v4/run.js', 'c();\n');                       // 100755 を足す
+  w('public/v4/日本語 の名前.js', 'd();\n');              // 日本語と空白の道
+  fs.writeFileSync(path.join(tmp, 'そと.txt'), 'y\n');
+  g('add', '-A');
+  g('update-index', '--chmod=+x', `${SUB}/public/v4/run.js`);
+  const blob = execFileSync('git', ['-C', tmp, 'hash-object', '-w', '--stdin'], { input: '/etc/passwd', encoding: 'utf8' }).trim();
+  g('update-index', '--add', '--cacheinfo', `120000,${blob},${SUB}/public/v4/link.js`); // 近道
+  g('commit', '-q', '-m', 'head');
+  const head = g('rev-parse', 'HEAD').trim();
+
+  const { files } = collect(base, head, path.join(tmp, SUB));
+  const by = Object.fromEntries(files.map((f) => [f.path, f]));
+  assert.deepEqual(Object.keys(by).sort(), ['public/v4/app.js', 'public/v4/link.js', 'public/v4/run.js', 'public/v4/日本語 の名前.js'].sort(), '道の頭が外れ、工房の外は出ない');
+  assert.equal(by['public/v4/app.js'].mode, '100644');
+  assert.equal(by['public/v4/app.js'].status, 'M');
+  assert.equal(by['public/v4/app.js'].after, 'b();\n');
+  assert.equal(by['public/v4/run.js'].mode, '100755');
+  assert.equal(by['public/v4/link.js'].mode, '120000');
+  assert.equal(by['public/v4/日本語 の名前.js'].mode, '100644', '日本語の道でも種類が取れる(取れないと undefined になり、見張りが通してしまう)');
+  assert.equal(by['public/v4/日本語 の名前.js'].after, 'd();\n');
+  for (const f of files) assert.notEqual(f.mode, undefined, `種類が取れていない: ${f.path}`);
+
+  // 全部の見張り: 近道を入れた差は落ち、近道を除けば通る
+  assert.equal(checkChange({ files }, ALL).ok, false, '近道が入ると落ちる');
+  assert.equal(checkChange({ files: files.filter((f) => f.mode !== '120000') }, ALL).ok, true, '100644・100755・日本語の道は通る');
+  assert.equal(overlayOk(by['public/v4/link.js']), false, '近道は試しに重ねない');
+  assert.equal(overlayOk(by['public/v4/run.js']), true);
 });

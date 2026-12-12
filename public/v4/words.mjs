@@ -6,6 +6,8 @@
 
 // ---- 名前(キーは ASCII。値は 1〜6 字) ----
 export const NAMES = {
+  aiOpenKagi: '鍵の窓を開く',
+  bigHistKagi: '鍵の窓で戻す',
   // 左の帯(絵記号あり)
   add: '足す', pages: 'ページ', layers: 'レイヤー', assets: '絵', templates: 'テンプレート',
   // 上の帯(絵記号あり)
@@ -233,6 +235,11 @@ export const NOTICES = {
   aiKeyTitle: '持ち主からもらった工房の鍵を貼ってください',
   aiKeyLine: '鍵はこのブラウザに置き、工房には送りません',
   aiKeyWarn: 'お客さんの名前や連絡先は入れたまま送らないでください',
+  aiKeyKagi: '鍵は、工房とは別の「鍵の窓」に入れます。下のボタンで開きます',
+  aiKeyWaiting: '鍵の窓で鍵を入れてください',
+  aiKeyNotYet: 'まだ鍵が入っていません。もう一度、鍵の窓を開いてください',
+  aiTrial: '試しの工房からは、AI を呼べない段です',
+  aiProto: '工房と鍵の窓の版が合いません。画面を読み直してください',
   aiKeyShape: '鍵の形が違います。もう一度見てください',
   aiKeyMasked: '伏せ字(…)の鍵です。作った時の全部の字を写す',
   aiKeyPrefix: '鍵の始まりは sk-ant-api か sk-ant-usr',

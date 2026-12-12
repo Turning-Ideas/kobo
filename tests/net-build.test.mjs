@@ -102,6 +102,7 @@ const replaceIn = (name, a, b) => (files) => {
   files.set(name, Buffer.from(t.replace(a, () => b), 'utf8'));
 };
 
+const GOOD_SVG = '<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>';
 // 悪い見本 1 つ: 作る → 確かめる → 理由の文まで見る → 片づける
 function mustStop(label, dir, re, opts = { 本番: true }) {
   try {
@@ -201,6 +202,8 @@ const BAD = [
   ['札: 窓の style-src が self だけでない', (f) => f.set('_headers', Buffer.from(f.get('_headers').toString('utf8').replace("script-src 'sha256-{{", "script-src 'sha256-{{").replace(/(sha256-[A-Za-z0-9+/]{43}='; style-src) 'self'/, "$1 'self' 'unsafe-inline'"), 'utf8')), /札が基準に合いません/],
   ['.svg の中に <script', (f) => f.set('net/mihon.svg', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>1</script></svg>', 'utf8')), /<script/],
   ['.svg の中に onload=', (f) => f.set('net/mihon.svg', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" onload="x()"></svg>', 'utf8')), /on…=/],
+  ['絵があるのに、絵の道の札が無い', (f) => { f.set('net/mihon.svg', Buffer.from(GOOD_SVG, 'utf8')); f.set('_headers', Buffer.from(f.get('_headers').toString('utf8').replace('/*.svg', '/x.svg'), 'utf8')); }, /「\/\*\.svg」の規則がありません/],
+  ['絵の道の札に sandbox が無い', (f) => { f.set('net/mihon.svg', Buffer.from(GOOD_SVG, 'utf8')); f.set('_headers', Buffer.from(f.get('_headers').toString('utf8').replace("img-src 'self' data:; sandbox;", "img-src 'self' data:;"), 'utf8')); }, /sandbox がありません/],
   ['.svg の中に外の住所', (f) => f.set('net/mihon.svg', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><image href="https://evil.example.net/a.png"/></svg>', 'utf8')), /外の住所/],
   ['https: の無い外の住所 //名前.名前', append('net/kakunin.js', '\nconst u = "//evil.example.net/x.js";'), /外の住所/],
   // --- AI の欄(AI チャット欄 A9b): Anthropic の住所は net/ai-call.mjs の 1 か所・1 つの道だけ ---
@@ -271,9 +274,10 @@ test('7 道具は見るだけ: フォルダの中身を書きかえない・通�
   assert.ok(!/\bfetch\s*\(|node:http|node:https|node:net\b|child_process|writeFile|unlink|rmSync|rmdir/.test(src), '見るだけの道具に、書く・消す・通信の命令がある');
 });
 
-test('A9b 本番の形: 編集画面の 3 つの道だけ、札に AI の送り先が 1 つある。ほかの道には無い', () => {
+test('A9b 本番の形(鍵の窓 20 章): 工房の札には AI と GitHub の送り先がどこにも無い。編集画面の 3 つの道だけ、小窓に鍵の窓を入れてよい', () => {
   const h = fullBuildFiles().get('_headers').toString('utf8');
   const blocks = h.split(/\r?\n(?=\S)/);
-  const withAi = blocks.filter((b) => b.includes('https://api.anthropic.com/v1/messages')).map((b) => b.split(/\r?\n/)[0].trim()).sort();
-  assert.deepEqual(withAi, ['/v4', '/v4/', '/v4/index.html']);
+  assert.deepEqual(blocks.filter((b) => b.includes('api.anthropic.com') || b.includes('api.github.com')), []);
+  const withKagi = blocks.filter((b) => b.includes('frame-src \'self\' https://kagi.')).map((b) => b.split(/\r?\n/)[0].trim()).sort();
+  assert.deepEqual(withKagi, ['/v4', '/v4/', '/v4/index.html']);
 });

@@ -5,6 +5,8 @@
 //   → 7 保存したファイルを開く → 8 同じ形(指紋)→ 9 書き出す(ZIP)→ 10 保存の HTML を file:// で開く → 12 止まる画面 4 つ
 // 項目ごとに ○×。出来ない物は「未」と理由(○にしない)。待ちは、印(data- の属性・画面の状態)を待つ(ミスの記録 T2。時間は上限だけ)。
 // 動かし方: node tests/net-flow-browser.mjs   (本物の Chrome・頭なし。この PC の中・127.0.0.1 だけ。外へ通信しない)
+// 鍵の窓(設計書_使いながら直すAI 20 章)の形: 工房と鍵の窓を、127.0.0.1 の 2 つの番号で配る(tests/kagi-browser-lib.mjs の startTwo。置き場は「準備中」=repo '')。
+// 工房の編集画面は鍵の窓の小窓(橋 /kagi/bridge.html)を読む。本番の名前(*.no-ko-do.pages.dev)・api.github.com・api.anthropic.com は、ブラウザの名前引きで行き先なしにする。
 // 番号は全部 0(空き番号)。8830・8765・8770・4800・4801・4910・8807・8820 には触れない。
 // 書き先: 出力/_tmp/net22-<pid>-<時刻>/(一時。NET22_KEEP=1 なら残す)・出力/_tmp/net-flow-browser-result.json・出力/点検/net/(撮った絵)
 import fs from 'node:fs';
@@ -12,15 +14,15 @@ import net from 'node:net';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { safeCleanTmp } from './_片づけ.mjs';
 import { BROWSERS, sleep, launch } from '../試し/cdp-lib.mjs';
-import { build } from '../ネット用に作る.mjs';
 import { startOkiba } from './net-okiba.mjs';
+import { startTwo } from './kagi-browser-lib.mjs';
 import { readSaveHtml } from '../public/core/save-data.mjs';
 import { readZip } from '../public/core/zip.mjs';
-import { judgePolicy, kindForPath } from '../public/net/fuda-check.mjs';
 import { NOTICES } from '../public/v4/words.mjs';
+// 札の見分け(judgePolicy)は、作った物の写しの net/fuda-check.mjs を使う(その写しの gh-config.mjs の鍵の窓=この試験の 127.0.0.1 の番号で見る。鍵の窓 20 章)
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TMP = path.join(ROOT, '出力', '_tmp', `net22-${process.pid}-${Date.now()}`);
@@ -31,6 +33,8 @@ const R = { when: new Date().toISOString(), 項目: {}, 未: {}, 接続: {} };
 const ok = (name, pass, detail) => { R.項目[name] = { pass: !!pass, ...detail }; console.log(pass ? '○' : '×', name, JSON.stringify(detail).slice(0, 500)); };
 const miss = (name, reason) => { R.未[name] = reason; console.log('未', name, reason); };
 const BLOCKED = [8830, 4800, 4801, 4910, 8765, 8770, 8807, 8820];
+// 外へ出ない: 本番の名前と GitHub・Anthropic を、ブラウザの名前引きで行き先なしにする(tests/kagi-browser.mjs と同じ)
+const NO_OUT = ['--host-resolver-rules=MAP api.anthropic.com ~NOTFOUND, MAP api.github.com ~NOTFOUND, MAP *.no-ko-do.pages.dev ~NOTFOUND'];
 
 // ---------- 見本の絵(撮影情報のにせ物つきの PNG) ----------
 const GPS = [['tEXt', 'GPSLatitude\0fake 35.0'], ['tEXt', 'DateTime\0fake']];
@@ -75,6 +79,7 @@ function watch(cdp) {
 }
 
 // ---------- 画面 ----------
+let KAGI_ORIGIN_NOW = ''; // この試験の鍵の窓の住所(main で決める)。窓の中に入る時、鍵の窓の橋の小窓を除くため
 async function openWin(cdp, url, w, h, pre) {
   const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank' });
   const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
@@ -102,7 +107,18 @@ async function openWin(cdp, url, w, h, pre) {
     return r.result.value;
   };
   const fev = async (expr) => {
-    const k = kids.filter((x) => x.type === 'iframe').pop();
+    // 鍵の窓(20 章)の橋も、別の出どころの小窓(iframe)としてつながる。編集の窓(canvas)は、鍵の窓の住所でない小窓のうち最後の物
+    const frames = kids.filter((x) => x.type === 'iframe');
+    let k = null;
+    for (let i = frames.length - 1; i >= 0 && !k; i--) {
+      const x = frames[i];
+      if (x.kagi === undefined) {
+        const hr = await cdp.send('Runtime.evaluate', { expression: 'location.href', returnByValue: true }, x.sessionId).then((r) => String((r.result || {}).value || '')).catch(() => '');
+        if (hr && hr !== 'about:blank') x.kagi = !!KAGI_ORIGIN_NOW && hr.startsWith(KAGI_ORIGIN_NOW + '/');
+        else if (!hr) continue;
+      }
+      if (!x.kagi) k = x;
+    }
     if (!k) throw new Error('窓の中に入れません');
     const r = await cdp.send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true }, k.sessionId);
     if (r.exceptionDetails) throw new Error('窓の評価の失敗');
@@ -187,10 +203,25 @@ const hostOf = (u) => { try { return new URL(u).host; } catch { return ''; } };
 
 async function main() {
   // ===== 準備: ネット用に作る → 置き場のまねで配る =====
-  const P = await freePort();
-  const ORIGIN = `http://127.0.0.1:${P}`;
-  const built = build({ origin: ORIGIN, outBase: path.join(TMP, 'build') });
-  R.作った = { ファイル数: built.数, 指紋: built.指紋 };
+  // 工房(ORIGIN)と鍵の窓(KORIGIN)を、2 つの空き番号で配る(置き場は「準備中」=repo ''。本物の今の template と同じ)
+  const two = await startTwo({ tmp: TMP, freePort, repo: '' });
+  const { ORIGIN, KORIGIN } = two;
+  KAGI_ORIGIN_NOW = KORIGIN;
+  const P =Number(new URL(ORIGIN).port);
+  const KP = Number(new URL(KORIGIN).port);
+  const built = two.main;
+  R.作った = { ファイル数: built.数, 指紋: built.指紋, 鍵の窓: KORIGIN };
+  // startTwo は作った物の写しの net/gh-config.mjs を試験の値に書きかえる。確かめのページ(N22-13)が名簿の指紋で見るので、
+  // その 1 ファイルの指紋だけ、写しの名簿(名簿.json)を書きかえた中身に合わせる(元のファイル・ほかの指紋は触らない)
+  {
+    const rosterFile = path.join(built.中身, '名簿.json');
+    const roster = JSON.parse(fs.readFileSync(rosterFile, 'utf8'));
+    const ent = roster.ファイル.find((f) => f.道 === 'net/gh-config.mjs');
+    if (!ent) throw new Error('名簿に net/gh-config.mjs がありません');
+    ent.指紋 = crypto.createHash('sha256').update(fs.readFileSync(path.join(built.中身, 'net', 'gh-config.mjs'))).digest('hex');
+    fs.writeFileSync(rosterFile, JSON.stringify(roster, null, 2));
+  }
+  const { judgePolicy, kindForPath } = await import(pathToFileURL(path.join(built.中身, 'net', 'fuda-check.mjs')).href);
   // 診断用(通常は使わない): NET22_TRY_PATCH=1 のとき、作った中身の写しの v4/start.js の「同じ名前の宣言が 2 つ」(const panel と let panel)を、
   // 作った物の中だけで直して、そのあとの項目まで見る。本体(public/)は直さない。使ったら結果に「診断パッチ」と出る(合格にはならない)。
   if (process.env.NET22_TRY_PATCH === '1') {
@@ -211,7 +242,8 @@ async function main() {
     R.診断 = '名のりの待ちを ' + process.env.NET22_SLOW_CLAIM + 'ms にした(作った中身の中だけ)';
     console.log('診断: 名のりの待ち ' + process.env.NET22_SLOW_CLAIM + 'ms(合格にはなりません)');
   }
-  let okiba = await startOkiba(built.中身, { port: P });
+  let okiba = two.servers.main;
+  let kagiOkiba = two.servers.kagi;
   let brA = null;
   let brB = null;
   let okiba2 = null;
@@ -220,7 +252,11 @@ async function main() {
     PHASE = '準備';
     const hv = await fetch(`${ORIGIN}/v4/`, { method: 'HEAD' });
     const hc = await fetch(`${ORIGIN}/canvas.html`, { method: 'HEAD' });
-    const pol = { 工房: judgePolicy(hv.headers.get('content-security-policy'), kindForPath('/v4/')), 窓: judgePolicy(hc.headers.get('content-security-policy'), 'mado') };
+    const cspV4 = hv.headers.get('content-security-policy') || '';
+    const pol = { 工房: judgePolicy(cspV4, kindForPath('/v4/')), 窓: judgePolicy(hc.headers.get('content-security-policy'), 'mado') };
+    // 鍵の窓 20 章: 編集画面の札の frame-src は「自分と、この試験の鍵の窓」だけ。本番の名前(kagi.no-ko-do.pages.dev)は入っていない
+    const frameSrc = ((cspV4.split(';').map((s) => s.trim()).find((s) => s.startsWith('frame-src ')) || '').split(/\s+/)).slice(1);
+    pol.小窓 = { frameSrc, ok: frameSrc.length === 2 && frameSrc[0] === "'self'" && frameSrc[1] === KORIGIN && kindForPath('/v4/') === 'kobo-ai' };
 
     let cdpB = null;
     let flowDead = false;
@@ -228,7 +264,7 @@ async function main() {
     // Linux で文字の設定(ロケール)が無いと、Chrome は日本語の入ったダウンロードの置き場・ファイルの名前を使えず、
     // 「download」という名前でカレントに落とす(N22-5 が落ちた原因。2026-12-08 に確かめた)。UTF-8 の設定を子のブラウザに渡す
     if (process.platform === 'linux' && !/utf-?8/i.test(process.env.LC_ALL || process.env.LANG || '')) process.env.LC_ALL = 'C.UTF-8';
-    brA = await launch(BROWSERS[0], path.join(TMP, 'profileA'));
+    brA = await launch(BROWSERS[0], path.join(TMP, 'profileA'), NO_OUT);
     R.ブラウザ = brA.version;
     const cdpA = brA.cdp;
     watch(cdpA);
@@ -243,8 +279,8 @@ async function main() {
     const stopShown0 = await top.ev(`!!document.querySelector("[data-np=stop]")`);
     const where0 = await top.ev('location.pathname + location.search');
     const hasOpenBtn = await top.wait('!!document.querySelector("[data-np=start] .np-file")', 8000);
-    ok('N22-0 起動: 札が効いている置き場で開く(はじめの画面・止まる画面なし・ファイルを開くが出る・工房と窓の札が合格)',
-      up0 && !stopShown0 && where0 === '/v4/' && hasOpenBtn && pol.工房.ok && pol.窓.ok && top.errors.length === 0, { 道: where0, 止まる画面: stopShown0, 開くボタン: hasOpenBtn, 札: pol, エラー: top.errors.slice(0, 3) });
+    ok('N22-0 起動: 札が効いている置き場で開く(はじめの画面・止まる画面なし・ファイルを開くが出る・工房と窓の札が合格・編集画面の frame-src は自分と鍵の窓だけ)',
+      up0 && !stopShown0 && where0 === '/v4/' && hasOpenBtn && pol.工房.ok && pol.窓.ok && pol.小窓.ok && top.errors.length === 0, { 道: where0, 止まる画面: stopShown0, 開くボタン: hasOpenBtn, 札: pol, エラー: top.errors.slice(0, 3) });
     await top.shot(path.join(SHOT, 'はじめの画面_1280.png'));
     await top.resize(1024, 768); await sleep(150); await top.shot(path.join(SHOT, 'はじめの画面_1024.png'));
     await top.resize(390, 800); await sleep(150); await top.shot(path.join(SHOT, 'はじめの画面_390.png'));
@@ -272,6 +308,15 @@ async function main() {
     let w = await openWin(cdpA, `${ORIGIN}/v4/?site=${siteId}`, 1280, 800, null);
     await w.wait(EDITOR_UP, 25000);
     const pid = await w.ev('v4studio.page()');
+
+    // ----- 16 鍵の窓の小窓(橋)が、この試験の鍵の窓から読まれ、工房の窓の保存に鍵の名前が無い(鍵の窓 20 章) -----
+    PHASE = '16 鍵の窓の橋';
+    const BRIDGE = KORIGIN + '/kagi/bridge.html';
+    const bridgeUp = await w.wait(`[...document.querySelectorAll('iframe')].some((f) => f.getAttribute('src') === ${JSON.stringify(BRIDGE)})`, 15000);
+    const bridgeLoaded = bridgeUp && await (async () => { const t = Date.now(); for (;;) { if (CONN.some((c) => c.url.split('#')[0] === BRIDGE)) return true; if (Date.now() - t > 10000) return false; await sleep(60); } })();
+    const keyNames = await w.ev("JSON.stringify(Object.keys(localStorage).filter((k) => /nocode-koubou-(gh|ai)-key/.test(k)))").then(JSON.parse);
+    ok('N22-16 鍵の窓の橋(小窓)が試験の鍵の窓(127.0.0.1 の 2 つ目の番号)から読まれる・工房の窓の保存に鍵が無い・エラー 0',
+      bridgeUp && bridgeLoaded && keyNames.length === 0 && w.errors.length === 0, { 橋: BRIDGE, 小窓あり: bridgeUp, 読んだ: bridgeLoaded, 工房の鍵: keyNames, エラー: w.errors.slice(0, 3) });
 
     // ----- 2 字を直す -----
     PHASE = '2 字を直す';
@@ -375,7 +420,7 @@ async function main() {
 
     // =================== 入れ物 B(新しいプロファイル=新しい人の形) ===================
     PHASE = '6 新しい入れ物';
-    brB = await launch(BROWSERS[0], path.join(TMP, 'profileB'));
+    brB = await launch(BROWSERS[0], path.join(TMP, 'profileB'), NO_OUT);
     cdpB = brB.cdp;
     watch(cdpB);
     const dlB = path.join(TMP, 'dlB');
@@ -447,7 +492,7 @@ async function main() {
       if (brA) { await killBrowser(brA); brA = null; }
     }
     if (!brB) {
-      brB = await launch(BROWSERS[0], path.join(TMP, 'profileB'));
+      brB = await launch(BROWSERS[0], path.join(TMP, 'profileB'), NO_OUT);
       cdpB = brB.cdp;
       watch(cdpB);
     }
@@ -505,6 +550,7 @@ async function main() {
     await em.close();
     await okiba2.close(); okiba2 = null;
     okiba = null;
+    await kagiOkiba.close(); kagiOkiba = null;
 
     // ===== 通しの間の接続と札の違反(全部の窓・全部の入れ物) =====
     const probs = []; const kinds = {};
@@ -513,19 +559,22 @@ async function main() {
       kinds[sch] = (kinds[sch] || 0) + 1;
       if (sch === 'http:' || sch === 'https:' || sch === 'ws:' || sch === 'wss:') {
         const hostPort = hostOf(c.url);
-        const own = hostPort === `127.0.0.1:${P}` || (hostPort === `localhost:${P}` && c.phase === '12 出どころ');
+        // 鍵の窓(20 章): 鍵の窓の番号へは、/kagi/ の下の読みこみ(橋の小窓と、その部品)だけを許す
+        let kpath = ''; try { kpath = new URL(c.url).pathname; } catch { kpath = ''; }
+        const own = hostPort === `127.0.0.1:${P}` || (hostPort === `localhost:${P}` && c.phase === '12 出どころ') || (hostPort === `127.0.0.1:${KP}` && /^\/(kagi|net)\//.test(kpath));
         if (!own || (c.method !== 'GET' && c.method !== 'HEAD')) probs.push(`${c.phase} ${c.method} ${c.url.slice(0, 80)}`);
       } else if (!['blob:', 'data:', 'about:', 'file:', 'chrome:', 'chrome-untrusted:', 'devtools:'].includes(sch)) probs.push(`${c.phase} 変な行き先 ${c.url.slice(0, 80)}`);
     }
     const fileOnlyIn10 = CONN.filter((c) => c.url.startsWith('file:')).every((c) => c.phase === '10 file で開く');
     R.接続 = { 数: CONN.length, 種類: kinds, 外れ: probs.slice(0, 10) };
-    ok('N22-14 通しの間の接続が全部、試験の置き場(127.0.0.1 の自分の番号)への GET・HEAD だけ(ほかの行き先 0・POST 0)', CONN.length > 50 && probs.length === 0 && fileOnlyIn10, { 接続の数: CONN.length, 種類: kinds, 外れ: probs.slice(0, 6) });
+    ok('N22-14 通しの間の接続が全部、試験の置き場(127.0.0.1 の自分の番号と、鍵の窓の番号の /kagi/・/net/)への GET・HEAD だけ(ほかの行き先 0・POST 0)', CONN.length > 50 && probs.length === 0 && fileOnlyIn10, { 接続の数: CONN.length, 種類: kinds, 外れ: probs.slice(0, 6) });
     ok('N22-15 札の違反 0(ブラウザの記録に「Content Security Policy」「Refused to」が 0)', VIOL.length === 0, { 違反: VIOL.slice(0, 5) });
   } finally {
     if (brA) await killBrowser(brA);
     if (brB) await killBrowser(brB);
     if (okiba) await okiba.close();
     if (okiba2) await okiba2.close();
+    if (kagiOkiba) await kagiOkiba.close();
   }
 }
 

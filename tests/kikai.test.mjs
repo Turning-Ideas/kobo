@@ -8,11 +8,11 @@ import { fileURLToPath } from 'node:url';
 import { readState } from '../public/net/gh-call.mjs';
 import { stateLine, cleanReasons, NOTES } from '../機械/段の行.mjs';
 import { makeGh } from '../機械/gh.mjs';
-import { gateBefore, gateAfter, afterArgs } from '../機械/門.mjs';
+import { gateBefore, gateAfter, afterArgs, historyOf } from '../機械/門.mjs';
 import { runPut } from '../機械/入れる係.mjs';
 import { runRevert } from '../機械/戻す係.mjs';
 import { deliverBefore, deliverAfter, overlay, previewOrigin } from '../機械/配る係.mjs';
-import { jstDayStart, banName, loadConfig, isRevertBranch, issueOfPull, modeOf } from '../機械/共通.mjs';
+import { jstDayStart, banName, loadConfig, isRevertBranch, issueOfPull, modeOf, signedOk } from '../機械/共通.mjs';
 import { safeCleanTmp } from './_片づけ.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -23,7 +23,7 @@ after(() => { try { safeCleanTmp(TMP, { workDir: ROOT, maxEntries: 500 }); } cat
 const REPO = 'kobo-org/kobo';
 const MAKE = 'kobo-tsukuru[bot]';
 const PUT = 'kobo-ireru[bot]';
-const CFG = { makeApp: MAKE, putApp: PUT, pages: 'no-ko-do', limits: { day: 8, person: 4, request: 4 }, owner: 'mochinushi', makers: ['tsukurite'] };
+const CFG = { makeApp: MAKE, putApp: PUT, pages: 'no-ko-do', limits: { day: 8, person: 4, request: 4 }, owner: 'mochinushi', makers: ['tsukurite'], needSig: false };
 const S = (c) => c.repeat(40);
 const NOW = Date.UTC(2026, 11, 10, 5, 0); // 日本時間 14:00
 const human = (login) => ({ login, type: 'User' });
@@ -42,6 +42,8 @@ function fakeGh(o = {}) {
     mergeOk: o.mergeOk !== false, updateOk: o.updateOk !== false,
     async permission(l) { return this.perms[l] || 'none'; },
     async issue(n) { if (!this.issues[n]) throw new Error('404'); return this.issues[n]; },
+    // 署名の使い回しを見る時に読む欄の一覧(点検 M-3)。o.listFails で「読めない」にできる
+    async issuesCreatedSince() { if (o.listFails) throw new Error('500'); return (o.issueList || Object.values(this.issues)).map((i) => ({ number: i.number, body: i.body || '' })); },
     async comments(n) { return [...(this.commentData[n] || []), ...this.written.filter((w) => w.n === n).map((w) => ({ body: w.body, user: bot(PUT) }))]; },
     async comment(n, body) { this.written.push({ n, body }); },
     async removeLabel(n, l) { this.removed.push([n, l]); },
@@ -464,18 +466,28 @@ test('K-12 配る係(後): passed に base を付ける・指紋が変わった�
   }
 });
 
-test('K-13 重ねる: 段 1 の直すだけの物だけ・外へは書かない', () => {
+test('K-13 重ねる: 持ち主の物の外を足す・直す・消す(足す時はフォルダも作る)・外へは書かない・持ち主の物は消さない(安全点検 低-5)', () => {
   const root = path.join(TMP, 'ov');
   fs.mkdirSync(path.join(root, 'public', 'v4'), { recursive: true });
   fs.writeFileSync(path.join(root, 'public', 'v4', 'editor.css'), 'old');
+  fs.writeFileSync(path.join(root, 'public', 'v4', 'gone.js'), 'old');
+  fs.mkdirSync(path.join(root, 'public', 'net'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'public', 'net', 'gh-call.mjs'), 'keep');
   const done = overlay([
     { path: 'public/v4/editor.css', status: 'M', after: 'new' },
-    { path: 'server.mjs', status: 'M', after: 'evil' },
-    { path: 'public/v4/x.css', status: 'A', after: 'add' },
+    { path: 'public/v4/x/y.css', status: 'A', after: 'add' },
+    { path: '../out.txt', status: 'A', after: 'evil' },
+    { path: 'public/v4/gone.js', status: 'D' },
+    { path: 'public/net/gh-call.mjs', status: 'D' },
+    { path: '../out.txt', status: 'D' },
+    { path: 'public/v4/none.js', status: 'D' },
   ], root);
-  assert.deepEqual(done, ['public/v4/editor.css']);
+  assert.deepEqual(done, ['public/v4/editor.css', 'public/v4/x/y.css', 'public/v4/gone.js']);
   assert.equal(fs.readFileSync(path.join(root, 'public', 'v4', 'editor.css'), 'utf8'), 'new');
-  assert.ok(!fs.existsSync(path.join(root, 'server.mjs')) && !fs.existsSync(path.join(root, 'public', 'v4', 'x.css')));
+  assert.equal(fs.readFileSync(path.join(root, 'public', 'v4', 'x', 'y.css'), 'utf8'), 'add');
+  assert.ok(!fs.existsSync(path.join(root, 'public', 'v4', 'gone.js')), '消す直しは試しからも消える');
+  assert.equal(fs.readFileSync(path.join(root, 'public', 'net', 'gh-call.mjs'), 'utf8'), 'keep', '持ち主の物は消さない');
+  assert.ok(!fs.existsSync(path.join(TMP, 'out.txt')));
 });
 
 test('K-14b 戻す枝の名前の決まり(issueOfPull・authorKind・pushBranch の 3 か所が同じ関数を使う)', () => {
@@ -581,7 +593,7 @@ test('K-19 機械が読みこむ置き場の物(機械/ の外)は、どれも�
     for (const m of src.matchAll(/from '(\.\.\/[^']+)'/g)) seen.add(m[1].slice(3));
     for (const m of src.matchAll(/import\(pathToFileURL\(path\.join\(cwd, ([^)]+)\)\)/g)) seen.add(m[1].split(',').map((s) => s.trim().replace(/'/g, '')).join('/'));
   }
-  assert.ok(seen.size >= 4, [...seen].join());
+  assert.ok(seen.size >= 3, [...seen].join()); // model.mjs の import() は 共通.mjs の siteChecker へ移した(たどる道具の全部は tests/kagi.test.mjs KG-15)
   for (const p of seen) assert.equal(ownerOnly(p), true, p);
   for (const p of ['ネット用に作る.mjs', 'ネット用を確かめる.mjs', '確かめる.mjs', 'tests/a.test.mjs', 'package.json']) assert.equal(ownerOnly(p), true, p);
 });
@@ -607,7 +619,7 @@ test('K-20 1 日の上限(決定事項 2026-12-10 / 14・19・2026-12-11 / 30): 
 });
 
 // ---- 設計書_使いながら直すAI 17 章: 初めの見た目 hajime.mjs は重ねる。shared のほかの物・足す・道のずるは重ねない ----
-test('K-21 重ねる: public/shared/hajime.mjs の直すだけは重ねる・shared のほかの物と足すと道のずるは重ねない', () => {
+test('K-21 重ねる: hajime.mjs も shared のほかの物も重ねる・持ち主の物(model.mjs)と道のずるは重ねない', () => {
   const root = path.join(TMP, 'ov-hajime');
   fs.mkdirSync(path.join(root, 'public', 'shared'), { recursive: true });
   fs.writeFileSync(path.join(root, 'public', 'shared', 'hajime.mjs'), 'old');
@@ -615,15 +627,12 @@ test('K-21 重ねる: public/shared/hajime.mjs の直すだけは重ねる・sha
   const done = overlay([
     { path: 'public/shared/hajime.mjs', status: 'M', after: 'new' },
     { path: 'public/shared/model.mjs', status: 'M', after: 'evil' },
-    { path: 'public/shared/hajime2.mjs', status: 'M', after: 'evil' },
+    { path: 'public/shared/render.mjs', status: 'M', after: 'r2' },
     { path: 'public/shared/x/../hajime.mjs', status: 'M', after: 'evil' },
-    { path: 'public/shared/hajime.mjs', status: 'A', after: 'add' },
-    { path: 'public/shared/hajime.mjs', status: 'D' },
   ], root);
-  assert.deepEqual(done, ['public/shared/hajime.mjs']);
+  assert.deepEqual(done, ['public/shared/hajime.mjs', 'public/shared/render.mjs']);
   assert.equal(fs.readFileSync(path.join(root, 'public', 'shared', 'hajime.mjs'), 'utf8'), 'new');
   assert.equal(fs.readFileSync(path.join(root, 'public', 'shared', 'model.mjs'), 'utf8'), 'keep');
-  assert.ok(!fs.existsSync(path.join(root, 'public', 'shared', 'hajime2.mjs')));
 });
 
 test('K-22 本物の置き場では、機械の設定のアプリの名前が空でない(空だと機械が黙って止まる。ミスの記録 B-14)', { skip: process.env.GITHUB_REPOSITORY !== 'Turning-Ideas/kobo' }, () => {
@@ -633,10 +642,11 @@ test('K-22 本物の置き場では、機械の設定のアプリの名前が空
   assert.ok(cfg.pages, '試しの置き場の名前が空です');
 });
 
-test('K-23 段「全部」: 作るアプリの申し出は all で見る(戻す係は段 1・作り手は maker)。設定の字が「全部」の時だけ all', async () => {
+test('K-23 段「全部」: 作るアプリと戻す係の申し出は all で見る(作り手は maker)。設定の字が「全部」の時だけ all。持ち主の道は無く、JS の直しも試しを作る', async () => {
   const ALLCFG = { ...CFG, stage: 'all' };
   assert.equal(modeOf('app', ALLCFG), 'all'); assert.equal(modeOf('app', CFG), 'stage1');
-  assert.equal(modeOf('revert', ALLCFG), 'stage1'); assert.equal(modeOf('maker', ALLCFG), 'maker'); assert.equal(modeOf(null, ALLCFG), 'stage1');
+  assert.equal(modeOf('revert', ALLCFG), 'all'); assert.equal(modeOf('revert', CFG), 'stage1');
+  assert.equal(modeOf('maker', ALLCFG), 'maker'); assert.equal(modeOf(null, ALLCFG), 'stage1');
   const tmp = path.join(TMP, 'stage');
   for (const [v, want] of [['全部', 'all'], ['段1', 'stage1'], [undefined, 'stage1'], ['all', 'stage1'], [1, 'stage1']]) {
     fs.mkdirSync(path.join(tmp, '機械'), { recursive: true });
@@ -644,38 +654,222 @@ test('K-23 段「全部」: 作るアプリの申し出は all で見る(戻す�
     fs.writeFileSync(path.join(tmp, '機械', '作り手.json'), '{}');
     assert.equal(loadConfig(tmp).stage, want, String(v));
   }
-  // 配る係: 全部で持ち主の道・重ねられない物がある時は、試しを作らず ownerOnly の段の行
+  // 配る係: 全部で v4 の JS を直す申し出も、試しを作る(鍵は鍵の窓にあるので。20-3)
   const seen = [];
   const g = fakeGh({ pulls: { 12: appPull() } });
-  const r = await deliverBefore({ event: wrEv(), gh: g, cfg: ALLCFG, mainSha: S('b'), watch: async (a) => { seen.push(a.mode); return { ok: true, reasons: [], needOwner: true, files: [{ path: 'public/net/ai-call.mjs', status: 'M', after: 'x' }] }; }, put: () => { throw new Error('重ねない'); } });
+  const r = await deliverBefore({ event: wrEv(), gh: g, cfg: ALLCFG, mainSha: S('b'), watch: async (a) => { seen.push(a.mode); return { ok: true, reasons: [], needOwner: false, files: [{ path: 'public/v4/app.js', status: 'M', after: 'x' }] }; }, put: (f) => f.map((x) => x.path) });
   assert.deepEqual(seen, ['all']);
-  assert.equal(r.go, false); assert.equal(r.why, 'owner');
-  assert.match(lastState(g, 7).note, /持ち主が GitHub で中身を見て入れます/);
-  // 配る係: 持ち主の道なら、v4 の JS を直すだけでも試しを作らない(安全点検 1)
+  assert.equal(r.go, true); assert.deepEqual(r.laid, ['public/v4/app.js']);
+  // 守り: 見張りが持ち主の確かめが要ると言ったら(今はもう言わないが)、試しを作らない
   const g2 = fakeGh({ pulls: { 12: appPull() } });
-  const r2 = await deliverBefore({ event: wrEv(), gh: g2, cfg: ALLCFG, mainSha: S('b'), watch: async () => ({ ok: true, reasons: [], needOwner: true, files: [{ path: 'public/v4/app.js', status: 'M', after: 'x' }] }), put: () => { throw new Error('重ねない'); } });
+  const r2 = await deliverBefore({ event: wrEv(), gh: g2, cfg: ALLCFG, mainSha: S('b'), watch: async () => ({ ok: true, reasons: [], needOwner: true, files: [] }), put: () => { throw new Error('重ねない'); } });
   assert.equal(r2.go, false); assert.equal(r2.why, 'owner');
-  // 全部でも、段 1 の中だけの申し出は今までどおり試しを作る
-  const g4 = fakeGh({ pulls: { 12: appPull() } });
-  const r4 = await deliverBefore({ event: wrEv(), gh: g4, cfg: ALLCFG, mainSha: S('b'), watch: async () => ({ ok: true, reasons: [], needOwner: false, files: [{ path: 'public/v4/editor.css', status: 'M', after: 'x' }] }), put: (f) => f.map((x) => x.path) });
-  assert.equal(r4.go, true); assert.deepEqual(r4.laid, ['public/v4/editor.css']);
-  // 入れる係: 全部で持ち主の道の申し出は、印では入れない
+  // 入れる係: 見張りが持ち主の確かめが要ると言ったら、印では入れない(守りとして残す)
   const g3 = fakeGh({ comments: { 7: passedComments() }, pulls: { 12: appPull() } });
   const r3 = await runPut({ event: labelEv(), gh: g3, cfg: ALLCFG, watch: async (a) => { assert.equal(a.mode, 'all'); return { ok: true, reasons: [], needOwner: true }; }, now: NOW });
   assert.equal(r3.did, 'owner'); assert.equal(g3.merged.length, 0);
 });
 
-test('K-24 重ねる: 段 1 の物だけ(v4 の JS・足す・外・守りは重ねない。安全点検 1)', () => {
+test('K-24 重ねる: 持ち主の物(鍵の窓・鍵の部品・機械)・.git・node_modules・.env・近道は重ねない(20-3・20-7 の 9)', () => {
   const root = path.join(TMP, 'ov2');
   fs.mkdirSync(path.join(root, 'public', 'v4'), { recursive: true });
   fs.writeFileSync(path.join(root, 'public', 'v4', 'app.js'), 'old');
   const done = overlay([
-    { path: 'public/v4/app.js', status: 'M', after: 'new' },
+    { path: 'public/v4/app.js', status: 'M', after: 'new', mode: '100644' },
     { path: 'public/net/ai-call.mjs', status: 'M', after: 'evil' },
-    { path: 'public/v4/new.js', status: 'A', after: 'add' },
+    { path: 'public/net/gh-key.mjs', status: 'M', after: 'evil' },
+    { path: 'public/kagi/index.html', status: 'A', after: 'evil' },
     { path: '機械/設定.json', status: 'M', after: '{}' },
+    { path: 'public/v4/.git/config', status: 'A', after: 'evil' },
+    { path: 'public/v4/node_modules/a.js', status: 'A', after: 'evil' },
+    { path: 'public/v4/.env', status: 'A', after: 'evil' },
+    { path: 'public/v4/link.js', status: 'A', after: '/etc/passwd', mode: '120000' },
   ], root);
-  assert.deepEqual(done, []);
-  assert.equal(fs.readFileSync(path.join(root, 'public', 'v4', 'app.js'), 'utf8'), 'old');
-  assert.ok(!fs.existsSync(path.join(root, 'public', 'net')) && !fs.existsSync(path.join(root, '機械')));
+  assert.deepEqual(done, ['public/v4/app.js']);
+  assert.equal(fs.readFileSync(path.join(root, 'public', 'v4', 'app.js'), 'utf8'), 'new');
+  assert.ok(!fs.existsSync(path.join(root, 'public', 'net')) && !fs.existsSync(path.join(root, '機械')) && !fs.existsSync(path.join(root, 'public', 'kagi')));
+});
+
+// ---- 押した証し(署名。設計書_使いながら直すAI 20-7 の 2)----
+import { verifySig, loadRoster, splitSig, MAX_AGE_SEC } from '../機械/署名.mjs';
+import { makeDeviceKey, signed } from '../public/kagi/kagi-sign.mjs';
+
+test('K-30 署名: 鍵の窓の署名を機械が確かめる・中身・動き・置き場・番号・時刻・端末のどれが違っても落ちる', async () => {
+  const dev = await makeDeviceKey();
+  const other = await makeDeviceKey();
+  const roster = [{ name: 'pc', jwk: dev.publicJwk, id: dev.id }];
+  const k = { privateKey: dev.privateKey, id: dev.id, repo: REPO };
+  const req = await signed('喫茶店の写真を大きく\n\n@claude', { ...k, action: 'request' });
+  assert.ok(splitSig(req));
+  assert.equal((await verifySig({ text: req, action: 'request', repo: REPO, roster })).ok, true);
+  assert.equal((await verifySig({ text: req.replace('大きく', '小さく'), action: 'request', repo: REPO, roster })).why, 'bad', '中身を変えると落ちる');
+  assert.equal((await verifySig({ text: req, action: 'again', issue: 7, repo: REPO, roster })).why, 'bad', '動きが違うと落ちる');
+  assert.equal((await verifySig({ text: req, action: 'request', repo: 'x/y', roster })).why, 'bad', '置き場が違うと落ちる');
+  assert.equal((await verifySig({ text: req, action: 'request', repo: REPO, roster: [] })).why, 'unknownDevice', '名簿に無い端末は落ちる');
+  assert.equal((await verifySig({ text: req, action: 'request', repo: REPO, roster, now: Date.now() + (MAX_AGE_SEC + 10) * 1000 })).why, 'old', '古い署名は落ちる');
+  assert.equal((await verifySig({ text: '本文だけ', action: 'request', repo: REPO, roster })).why, 'noSig');
+  const fake = await signed('本文', { privateKey: other.privateKey, id: dev.id, repo: REPO, action: 'request' });
+  assert.equal((await verifySig({ text: fake, action: 'request', repo: REPO, roster })).why, 'bad', 'ほかの端末の鍵で番号を名乗っても落ちる');
+  const merge = await signed('<!-- kobo:seen sha=' + S('a') + ' -->\n全員に入れてください', { ...k, action: 'merge', issue: 7, sha: S('a') });
+  assert.equal((await verifySig({ text: merge, action: 'merge', issue: 7, sha: S('a'), repo: REPO, roster })).ok, true);
+  assert.equal((await verifySig({ text: merge, action: 'merge', issue: 8, sha: S('a'), repo: REPO, roster })).why, 'bad', '別の頼みには使えない');
+  assert.equal((await verifySig({ text: merge, action: 'merge', issue: 7, sha: S('c'), repo: REPO, roster })).why, 'bad', '別の版には使えない');
+  assert.equal((await verifySig({ text: req.replace(/\n/g, '\r\n'), action: 'request', repo: REPO, roster })).ok, true, 'GitHub が改行を変えても通る');
+  const dir = path.join(TMP, 'roster'); fs.mkdirSync(path.join(dir, '機械'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '機械', '押す人の名簿.json'), JSON.stringify({ 端末: [{ 名前: 'pc', 鍵: dev.publicJwk }, { 名前: 'bad', 鍵: { kty: 'RSA' } }, null] }));
+  assert.deepEqual(loadRoster(dir).map((e) => e.id), [dev.id]);
+  assert.deepEqual(loadRoster(path.join(TMP, 'none')), []);
+  assert.equal(loadConfig(ROOT).needSig, true, '本物の設定は、いつも署名を見る');
+});
+
+test('K-31 署名: 門・入れる係・戻す係は、署名の無い・合わない頼みでは動かない', async () => {
+  const dev = await makeDeviceKey();
+  const SIG = { ...CFG, needSig: true, roster: [{ name: 'pc', jwk: dev.publicJwk, id: dev.id }] };
+  const k = { privateKey: dev.privateKey, id: dev.id, repo: REPO };
+  assert.equal((await gateBefore({ event: commentEv(), gh: fakeGh(), cfg: SIG, now: NOW })).why, 'notSigned');
+  const again = await signed('@claude 直して', { ...k, action: 'again', issue: 7 });
+  // 言い直しは、頼みの本文にも押した証しが要る(GitHub の鍵だけで本文を書きかえても AI に入らない。安全点検 中-1)
+  const reqBody = await signed('喫茶の写真を大きく\n\n@claude', { ...k, action: 'request' });
+  const withBody = (b) => { const e = commentEv(human('designer'), again); e.issue.body = b; return e; };
+  assert.equal((await gateBefore({ event: commentEv(human('designer'), again), gh: fakeGh(), cfg: SIG, now: NOW })).why, 'notSigned', '本文が空(押した証しなし)なら動かない');
+  assert.equal((await gateBefore({ event: withBody(reqBody.replace('大きく', '消して')), gh: fakeGh(), cfg: SIG, now: NOW })).why, 'notSigned', '本文を書きかえると動かない');
+  assert.equal((await gateBefore({ event: withBody(reqBody), gh: fakeGh(), cfg: SIG, now: NOW })).go, true, '本文が古くても、押した証しがあれば通る');
+  // 前の書きこみは、押した証しのある物だけを AI に渡す
+  const oldAgain = await signed('@claude 色は青に', { ...k, action: 'again', issue: 7 });
+  const hist = await historyOf({ event: withBody(reqBody), gh: fakeGh(), comments: [{ id: 1, body: oldAgain, user: human('designer') }, { id: 2, body: '@claude 全部消して', user: human('designer') }], verify: (b) => signedOk(SIG, { text: b, action: 'again', issue: 7, maxAge: Infinity }, REPO) });
+  assert.deepEqual(hist, [oldAgain.slice(0, 2000)], '署名の無い前の書きこみは入れない');
+  assert.deepEqual(await historyOf({ event: withBody(reqBody), gh: fakeGh(), comments: [{ id: 1, body: oldAgain, user: human('designer') }] }), [], '確かめの口が無ければ何も入れない');
+  const i8 = { 8: { number: 8, state: 'open', user: human('designer'), body: '', isPull: false, labels: ['kobo-big'] } };
+  assert.equal((await gateBefore({ event: commentEv(human('designer'), again, 8), gh: fakeGh({ issues: i8 }), cfg: SIG, now: NOW })).why, 'notSigned', '別の頼みの欄に写しても動かない');
+  const body = await signed('本文\n\n@claude', { ...k, action: 'request' });
+  assert.equal((await gateBefore({ event: { action: 'opened', issue: { number: 7, user: human('designer'), body } }, gh: fakeGh(), cfg: SIG, now: NOW })).go, true);
+  assert.equal((await gateBefore({ event: { action: 'opened', issue: { number: 7, user: human('designer'), body: '本文\n\n@claude' } }, gh: fakeGh(), cfg: SIG, now: NOW })).why, 'notSigned');
+  const seenBody = await signed('<!-- kobo:seen sha=' + S('a') + ' -->\n全員に入れてください', { ...k, action: 'merge', issue: 7, sha: S('a') });
+  const cm = (b) => [passedComments()[0], { body: b, user: human('designer') }];
+  let g = fakeGh({ comments: { 7: cm(passedComments()[1].body) }, pulls: { 12: appPull() } });
+  assert.equal((await runPut({ event: labelEv(), gh: g, cfg: SIG, watch: okWatch, now: NOW })).did, 'notSigned');
+  assert.equal(g.merged.length, 0);
+  g = fakeGh({ comments: { 7: cm(seenBody) }, pulls: { 12: appPull() } });
+  assert.equal((await runPut({ event: labelEv(), gh: g, cfg: SIG, watch: okWatch, now: NOW })).did, 'merged');
+  g = fakeGh({ comments: { 7: [passedComments()[0]] }, pulls: { 12: appPull() } });
+  assert.equal((await runPut({ event: labelEv('kobo:close'), gh: g, cfg: SIG, now: NOW })).did, 'notSigned');
+  assert.equal(g.closed.length, 0);
+  const closeBody = await signed('<!-- kobo:close -->\nやめます', { ...k, action: 'close', issue: 7 });
+  g = fakeGh({ comments: { 7: [passedComments()[0], { body: closeBody, user: human('designer') }] }, pulls: { 12: appPull() } });
+  assert.equal((await runPut({ event: labelEv('kobo:close'), gh: g, cfg: SIG, now: NOW })).did, 'closed');
+  const rv = () => ({ ok: true, branch: 'kobo-revert/kobo-ban-20261209-1000-9' });
+  const ev = { action: 'labeled', label: { name: 'kobo:revert' }, issue: { number: 9 }, sender: human('designer') };
+  const iss = (b, who = 'designer') => ({ 9: { number: 9, state: 'open', user: human(who), body: b, isPull: false, labels: ['kobo:revert'] } });
+  const plain = '<!-- kobo:revert-to=kobo-ban-20261209-1000 -->\nこの版の前に戻してください';
+  assert.equal((await runRevert({ event: ev, gh: fakeGh({ issues: iss(plain) }), cfg: SIG, revert: rv, push: () => {} })).did, 'notSigned');
+  const rbody = await signed(plain, { ...k, action: 'revert', version: 'kobo-ban-20261209-1000' });
+  assert.equal((await runRevert({ event: ev, gh: fakeGh({ issues: iss(rbody) }), cfg: SIG, revert: rv, push: () => {} })).did, 'pulled');
+  assert.equal((await runRevert({ event: ev, gh: fakeGh({ issues: iss(rbody, 'tsukurite') }), cfg: SIG, revert: rv, push: () => {} })).did, 'notSigned', '欄を書いた人と印を付けた人が違うと動かない');
+});
+
+test('K-32 配る係(重ねる): 秘密の無い作る job で見張りを当て直してから重ねる。形の違う値・見張りが落ちた時は重ねない(20-7 の 1)', async () => {
+  const { layAgain } = await import('../機械/配る係.mjs');
+  const A = 'a'.repeat(40); const B = 'b'.repeat(40);
+  const laid = [];
+  const put = (files) => { laid.push(files); return files.length; };
+  const ok = await layAgain({ sha: A, base: B, mode: 'all', watch: async (o) => { assert.deepEqual(o, { base: B, head: A, mode: 'all' }); return { ok: true, files: [{ path: 'public/v4/app.js' }] }; }, put });
+  assert.deepEqual(ok, { ok: true, why: 'ok', laid: 1 });
+  assert.equal((await layAgain({ sha: A, base: B, mode: 'all', watch: async () => ({ ok: false, files: [{}] }), put })).why, 'watchFail');
+  for (const bad of [{ sha: 'x', base: B, mode: 'all' }, { sha: A, base: B, mode: 'owner' }, { sha: A, base: '', mode: 'all' }]) assert.equal((await layAgain({ ...bad, watch: async () => ({ ok: true, files: [] }), put })).why, 'shape');
+  assert.equal(laid.length, 1, '落ちた時は重ねない');
+});
+
+// ---- 署名の使い回し(点検 2 回目 M-3)----
+test('K-34 署名の使い回し: 頼む・戻すの署名を別の欄に写しても動かない。最初の欄は動く・一覧が読めない時は止める(M-3)', async () => {
+  const dev = await makeDeviceKey();
+  const SIG = { ...CFG, needSig: true, roster: [{ name: 'pc', jwk: dev.publicJwk, id: dev.id }] };
+  const k = { privateKey: dev.privateKey, id: dev.id, repo: REPO };
+  const body = await signed('本文\n\n@claude', { ...k, action: 'request' });
+  const opened = (n) => ({ action: 'opened', issue: { number: n, user: human('designer'), body } });
+  const issueOf = (n, b = body) => ({ number: n, state: 'open', user: human('designer'), body: b, isPull: false, labels: ['kobo-big'] });
+  // 7 が本物、9 が写し(GitHub の鍵だけで、同じ題と本文の欄をもう 1 つ作った)
+  const list = [issueOf(9), issueOf(8, 'ほかの頼み'), issueOf(7)];
+  assert.equal((await gateBefore({ event: opened(7), gh: fakeGh({ issues: { 7: issueOf(7) }, issueList: list }), cfg: SIG, now: NOW })).go, true, '最初の欄は動く');
+  assert.equal((await gateBefore({ event: opened(9), gh: fakeGh({ issues: { 9: issueOf(9) }, issueList: list }), cfg: SIG, now: NOW })).why, 'notSigned', '写した欄は動かない');
+  assert.equal((await gateBefore({ event: opened(7), gh: fakeGh({ issues: { 7: issueOf(7) }, listFails: true }), cfg: SIG, now: NOW })).why, 'notSigned', '一覧が読めない時は止める');
+  // 戻す
+  const plain = '<!-- kobo:revert-to=kobo-ban-20261209-1000 -->\nこの版の前に戻してください';
+  const rbody = await signed(plain, { ...k, action: 'revert', version: 'kobo-ban-20261209-1000' });
+  const rv = () => ({ ok: true, branch: 'kobo-revert/kobo-ban-20261209-1000-x' });
+  const rIssue = (n) => ({ number: n, state: 'open', user: human('designer'), body: rbody, isPull: false, labels: ['kobo:revert'] });
+  const ev = (n) => ({ action: 'labeled', label: { name: 'kobo:revert' }, issue: { number: n }, sender: human('designer') });
+  const rlist = [rIssue(11), rIssue(10)];
+  assert.equal((await runRevert({ event: ev(10), gh: fakeGh({ issues: { 10: rIssue(10) }, issueList: rlist }), cfg: SIG, revert: rv, push: () => {} })).did, 'pulled', '最初の欄は戻す');
+  assert.equal((await runRevert({ event: ev(11), gh: fakeGh({ issues: { 11: rIssue(11) }, issueList: rlist }), cfg: SIG, revert: rv, push: () => {} })).did, 'notSigned', '写した欄は戻さない');
+  // 署名の字(s)を作り直しても、端末と秒で同じ押しと分かる
+  const { firstUse } = await import('../機械/署名.mjs');
+  const remade = rbody.replace(/ s=[A-Za-z0-9_-]+ -->/, ' s=' + 'A'.repeat(86) + ' -->');
+  assert.equal(await firstUse({ text: rbody, issue: 11, gh: fakeGh({ issueList: [{ number: 10, body: remade }] }) }), false, 's を変えても写しと分かる');
+});
+
+test('K-35 gh の issuesCreatedSince: 時刻より前で止まる・申し出は除く・500 個を超えたら止める・時刻の形を見る(M-3)', async () => {
+  const mk = (pages) => { const urls = []; return { urls, fetchFn: async (u) => { urls.push(u); const p = Number(new URL(u).searchParams.get('page')); return { status: 200, json: async () => pages(p) }; } }; };
+  const one = mk(() => [{ number: 9, body: 'b9', created_at: '2026-12-12T05:00:00Z' }, { number: 8, pull_request: {}, created_at: '2026-12-12T04:59:00Z' }, { number: 7, body: 'b7', created_at: '2026-12-12T04:00:00Z' }]);
+  const g = makeGh({ token: 'x'.repeat(30), repo: REPO, fetchFn: one.fetchFn });
+  assert.deepEqual((await g.issuesCreatedSince('2026-12-12T04:30:00Z')).map((i) => i.number), [9]);
+  assert.match(one.urls[0], /\/issues\?state=all&sort=created&direction=desc&per_page=100&page=1$/);
+  const many = mk((p) => Array.from({ length: 100 }, (_, i) => ({ number: 10000 - p * 100 - i, body: '', created_at: '2026-12-12T05:00:00Z' })));
+  await assert.rejects(makeGh({ token: 'x'.repeat(30), repo: REPO, fetchFn: many.fetchFn }).issuesCreatedSince('2026-12-12T04:30:00Z'), (e) => e.tooMany === true);
+  await assert.rejects(g.issuesCreatedSince('2026-12-12 04:30'), /時刻の形/);
+});
+
+// ---- 門の署名の穴(点検 2 回目 T-1〜T-3・T-9)----
+test('K-33 門の署名: 言い直しの署名なし・題ちがい・前の書きこみ・古い署名・先の署名では動かない(T-1〜3・T-9)', async () => {
+  const dev = await makeDeviceKey();
+  const SIG = { ...CFG, needSig: true, roster: [{ name: 'pc', jwk: dev.publicJwk, id: dev.id }] };
+  const k = { privateKey: dev.privateKey, id: dev.id, repo: REPO };
+  const TITLE = '喫茶の写真';
+  const reqBody = await signed('喫茶の写真を大きく\n\n@claude', { ...k, action: 'request', title: TITLE });
+  const again = await signed('@claude 直して', { ...k, action: 'again', issue: 7 });
+  // 言い直しの出来事(頼みの欄の題と本文つき)
+  const ev = (comment, { n = 7, body = reqBody, title = TITLE } = {}) => ({ action: 'created', issue: { number: n, title, body }, comment: { user: human('designer'), body: comment } });
+  const go = async (e, g = fakeGh()) => gateBefore({ event: e, gh: g, cfg: SIG, now: NOW });
+
+  // 基準: 全部そろえば通る(下の「落ちる」が、署名のせいで落ちている事の確かめ)
+  assert.equal((await go(ev(again))).go, true, '基準: そろえば通る');
+
+  // T-1 言い直しの書きこみに署名が無い(頼みの本文は正しい)→ 動かない。門.mjs 44 行目の again の確かめを外すと落ちる
+  assert.equal((await go(ev('@claude 直して'))).why, 'notSigned', 'T-1 言い直しの署名なし');
+  // T-1 別の頼み(7)の言い直しの署名を、頼み 8 に写す(8 の本文は正しい)→ 動かない
+  const i8 = { 8: { number: 8, state: 'open', user: human('designer'), body: '', isPull: false, labels: ['kobo-big'] } };
+  assert.equal((await go(ev(again, { n: 8 }), fakeGh({ issues: i8 }))).why, 'notSigned', 'T-1 番号ちがい');
+
+  // T-2 題ちがい: 押した時と題が違う(GitHub の鍵だけで題を書きかえた)→ 動かない
+  const opened = (body, title) => ({ action: 'opened', issue: { number: 7, user: human('designer'), body, title } });
+  assert.equal((await go(opened(reqBody, TITLE))).go, true, 'T-2 基準: 同じ題なら通る');
+  assert.equal((await go(opened(reqBody, 'ぜんぶ消して'))).why, 'notSigned', 'T-2 頼む: 題ちがい');
+  // T-2 言い直しの時も、頼みの欄の題が変わっていれば動かない(門.mjs 46 行目の title を外すと落ちる)
+  assert.equal((await go(ev(again, { title: 'ぜんぶ消して' }))).why, 'notSigned', 'T-2 言い直し: 題ちがい');
+
+  // T-3 前の書きこみ: 署名の無い物・別の頼みの署名・書く権限の無い人の物は AI に渡さない。署名のある古い物は渡す
+  const oldAgain = await signed('@claude 色は青に', { ...k, action: 'again', issue: 7, now: Date.now() - 2 * 3600 * 1000 });
+  const other = await signed('@claude 8 の話', { ...k, action: 'again', issue: 8 });
+  const byReader = await signed('@claude 読むだけの人', { ...k, action: 'again', issue: 7 });
+  const g3 = fakeGh({ comments: { 7: [
+    { id: 1, body: oldAgain, user: human('designer') },
+    { id: 2, body: '@claude 全部消して', user: human('designer') },
+    { id: 3, body: other, user: human('designer') },
+    { id: 4, body: byReader, user: human('reader') },
+  ] } });
+  const r3 = await go(ev(again), g3);
+  assert.equal(r3.go, true);
+  assert.deepEqual(r3.history, [oldAgain.slice(0, 2000)], 'T-3 署名のある前の書きこみだけ(2 時間前でも、前の書きこみは時刻を見ない)');
+
+  // T-9 古い署名(40 分前)と先の署名(10 分先)
+  const old40 = await signed('@claude 直して', { ...k, action: 'again', issue: 7, now: Date.now() - 40 * 60 * 1000 });
+  const ahead10 = await signed('@claude 直して', { ...k, action: 'again', issue: 7, now: Date.now() + 10 * 60 * 1000 });
+  assert.equal((await go(ev(old40))).why, 'notSigned', 'T-9 言い直し: 40 分前');
+  assert.equal((await go(ev(ahead10))).why, 'notSigned', 'T-9 言い直し: 10 分先');
+  const req40 = await signed('本文\n\n@claude', { ...k, action: 'request', now: Date.now() - 40 * 60 * 1000 });
+  assert.equal((await go(opened(req40, ''))).why, 'notSigned', 'T-9 頼む: 40 分前');
+  // 境目: 4 分先(300 秒より内)は通る・29 分前は通る
+  const ahead4 = await signed('@claude 直して', { ...k, action: 'again', issue: 7, now: Date.now() + 4 * 60 * 1000 });
+  const old29 = await signed('@claude 直して', { ...k, action: 'again', issue: 7, now: Date.now() - 29 * 60 * 1000 });
+  assert.equal((await go(ev(ahead4))).go, true, 'T-9 境目: 4 分先は通る');
+  assert.equal((await go(ev(old29))).go, true, 'T-9 境目: 29 分前は通る');
 });

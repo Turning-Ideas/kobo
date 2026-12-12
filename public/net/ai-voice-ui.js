@@ -4,7 +4,7 @@
 // data-ai: voice・v-log・v-chip-*・v-input・v-send・v-self・v-count・v-sheet-open・v-memo(data-state)・v-add・v-skip・v-undo・
 //   v-sheet・v-summary・v-copy・v-save・v-clear・v-back・v-self-box・v-self-title・v-self-trouble・v-self-add・v-self-cancel・v-new
 import { NAMES, NOTICES } from '../v4/words.mjs';
-import { buildVoiceData, buildVoiceBody, readVoiceAnswer, VOICE_MAX_TOKENS, MAX_TURNS } from './ai-voice-schema.mjs';
+import { buildVoiceData, readVoiceAnswer, MAX_TURNS } from './ai-voice-schema.mjs';
 import { readMemos, addMemo, removeMemo, clearMemos, restoreMemos, toMarkdown } from './ai-voice-memos.mjs';
 import { maskText, hasKeyLoose } from './ai-page-data.mjs';
 import { mountBig } from './ai-big-ui.js';
@@ -12,7 +12,7 @@ import { mountBig } from './ai-big-ui.js';
 const ROSTER_URL = '/%E5%90%8D%E7%B0%BF.json';
 const LONG_TURNS = 12; // 会話がこれより長いと「新しく始める」を出す
 
-export function mountVoice({ doc, make, button, studio, store, askVoice, needKey, hasKeyFn, win, fetchSame, ghFetch, ghRepo, ghBots }) {
+export function mountVoice({ doc, make, button, studio, store, askVoice, needKey, hasKeyFn, win, fetchSame, kagi, ghRepo, ghBots }) {
   const el = make('div', 'ai-pane ai-voice');
   el.setAttribute('data-ai', 'voice');
   el.hidden = true;
@@ -44,7 +44,7 @@ export function mountVoice({ doc, make, button, studio, store, askVoice, needKey
   const sheetBtn = button('ai-btn', NAMES.vSheet, () => openSheet());
   sheetBtn.setAttribute('data-ai', 'v-sheet-open');
   // 大きい直し(紫のカード・頼みの段・歴史。ai-big-ui.js)。置き場の設定が空なら頼まない
-  const big = mountBig({ doc, make, button, store, win, log, fetchFn: ghFetch, ...(ghRepo !== undefined ? { repo: ghRepo } : {}), ...(ghBots !== undefined ? { bots: ghBots } : {}) });
+  const big = mountBig({ doc, make, button, store, win, log, kagi, ...(ghRepo !== undefined ? { repo: ghRepo } : {}), ...(ghBots !== undefined ? { bots: ghBots } : {}) });
   bar.append(count, selfBtn, sheetBtn, big.histOpen);
 
   // まとめの面(小窓の中に重ねる)
@@ -177,17 +177,16 @@ export function mountVoice({ doc, make, button, studio, store, askVoice, needKey
     const text = typeof textIn === 'string' ? textIn.trim() : '';
     if (busy || !text) return false;
     if (hasKeyLoose(text)) { input.value = ''; say(NOTICES.keyInText, 'error'); return false; } // 安全点検 中-1
-    if (!hasKeyFn()) { needKey(() => send(text), () => { say(NOTICES.vNoKeyHint, 'ai'); input.value = text; }); input.value = ''; return false; }
+    if (!(await hasKeyFn())) { needKey(() => send(text), () => { say(NOTICES.vNoKeyHint, 'ai'); input.value = text; }); input.value = ''; return false; }
     if (turns.length >= LONG_TURNS) { say(NOTICES.vLong, 'error'); showNew(); return false; }
     if (input.value.trim() === text) input.value = '';
     say(text, 'me');
     turns.push({ who: 'me', text });
     const data = buildVoiceData({ turns, ctx: ctx(), askedOnce, maskFn: maskText });
-    const chars = JSON.stringify(data).length;
     busy = true;
     sendBtn.disabled = true;
     const thinking = say(NOTICES.aiThinking, 'ai');
-    const r = await askVoice(buildVoiceBody(data), { chars, maxTokens: VOICE_MAX_TOKENS });
+    const r = await askVoice(data);
     thinking.remove();
     busy = false;
     sendBtn.disabled = false;

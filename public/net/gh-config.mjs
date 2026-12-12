@@ -9,3 +9,6 @@ export const BOTS = Object.freeze(['kobo-ireru[bot]']);
 export const TRIAL_HOST = 'no-ko-do.pages.dev';
 // STAGE: 機械の設定(機械/設定.json の「変えてよい所」)と同じにする。'all' = どの要望にも紫のカード / 'stage1' = 見た目・テンプレートだけ(設計書 19 章。試験が 2 つを比べる)
 export const STAGE = 'all';
+// 鍵の窓(設計書_使いながら直すAI 20 章): 工房の本番の住所と、鍵の窓の住所(同じ Pages の置き場の枝 kagi)
+export const MAIN_ORIGIN = 'https://' + TRIAL_HOST;
+export const KAGI_ORIGIN = 'https://kagi.' + TRIAL_HOST;

@@ -119,7 +119,9 @@ test('KY-3 取り出しは全部 persist-credentials: false・配る係と入れ
     for (const [name, job] of jobsOf(f)) {
       for (const s of steps(job).filter((x) => x.uses === 'actions/checkout@v4')) {
         assert.equal(s.with?.['persist-credentials'], false, `${f} ${name}`);
-        if (f !== 'kobo-check.yml' || name === 'watch') assert.equal(s.with?.ref, 'main', `${f} ${name}: main を取り出す`);
+        // 配る係の作る job は、決める job が見た main の指紋(base)か、push された main の指紋を取り出す(どちらも main の物。20-7 の 1)
+        const okRef = f === 'kobo-kubaru.yml' ? ['main', '${{ needs.preview-judge.outputs.base }}', '${{ github.sha }}'] : ['main'];
+        if (f !== 'kobo-check.yml' || name === 'watch') assert.ok(okRef.includes(s.with?.ref), `${f} ${name}: main を取り出す(${s.with?.ref})`);
       }
     }
   }
@@ -254,12 +256,41 @@ test('KY-7 配る係と入れる係: 動く出来事・印ごとの job・確か
   assert.deepEqual(k.on.workflow_run, { workflows: ['kobo-check'], types: ['completed'] });
   assert.deepEqual(k.on.push, { branches: ['main'] });
   assert.equal(wf['kobo-check.yml'].name, 'kobo-check', '配る係が見る名前と同じ');
-  assert.ok(steps(k.jobs.preview).some((s) => s.run === 'node 機械/配る係.mjs 後'));
-  assert.ok(steps(k.jobs.preview).some((s) => /failure\(\)/.test(s.if || '') && s.run === 'node 機械/配る係.mjs 落ちた'));
-  for (const s of steps(k.jobs.preview).filter((x) => x.run && /wrangler/.test(x.run))) assert.match(s.run, /--branch "pr-\$KOBO_PR"/);
+  assert.deepEqual(Object.keys(k.jobs).sort(), ['preview-after', 'preview-build', 'preview-judge', 'preview-upload', 'production-build', 'production-upload']);
+  assert.ok(steps(k.jobs['preview-after']).some((s) => s.run === 'node 機械/配る係.mjs 後' && /preview-upload\.result == 'success'/.test(s.if)));
+  assert.ok(steps(k.jobs['preview-after']).some((s) => s.run === 'node 機械/配る係.mjs 落ちた' && /preview-upload\.result != 'success'/.test(s.if)));
+  assert.match(k.jobs['preview-after'].if, /always\(\)/, '作る・上げるが落ちても failed を書く');
+  for (const s of steps(k.jobs['preview-upload']).filter((x) => x.run && /wrangler/.test(x.run))) assert.match(s.run, /--branch "pr-\$KOBO_PR"/);
+  assert.ok(steps(k.jobs['production-upload']).some((s) => /wrangler@[0-9.]+ pages deploy kagi .*--branch kagi$/.test(s.run || '')), '鍵の窓は kagi の枝');
+  assert.ok(steps(k.jobs['production-build']).some((s) => /ネット用に作る\.mjs --鍵の窓 /.test(s.run || '')));
+  assert.ok(!steps(k.jobs['preview-build']).some((s) => /--鍵の窓/.test(s.run || '')), '試しでは鍵の窓を作らない');
   const i = wf['kobo-iru.yml'];
   assert.deepEqual(i.on, { issues: { types: ['labeled'] } });
   assert.match(i.jobs.put.if, /kobo:merge/); assert.match(i.jobs.put.if, /kobo:close/);
   assert.match(i.jobs.revert.if, /kobo:revert/);
   assert.ok(i.concurrency?.group);
+});
+
+test('KY-8 配る係の鍵の分け方(20-7 の 1): 重ねて作る job は秘密なし・Environment なし。上げる job は取り出さず node を動かさず、wrangler は正確な版', () => {
+  const k = wf['kobo-kubaru.yml'];
+  const text = (job) => JSON.stringify(job);
+  for (const n of ['preview-build', 'production-build']) {
+    const j = k.jobs[n];
+    assert.equal(j.environment, undefined, n);
+    assert.ok(!/secrets\.|vars\.|steps\.token/.test(text(j)), n + ': 秘密が無い');
+    assert.deepEqual(j.permissions, { contents: 'read' }, n);
+  }
+  assert.ok(steps(k.jobs['preview-build']).some((s) => s.run === 'node 機械/配る係.mjs 重ねる'), '重ねるのは作る job');
+  for (const n of ['preview-judge', 'preview-upload', 'preview-after', 'production-upload']) {
+    assert.ok(!steps(k.jobs[n]).some((s) => /重ねる|ネット用に作る|ネット用を確かめる/.test(s.run || '')), n + ': 鍵のある job では重ねない・作らない');
+  }
+  for (const n of ['preview-upload', 'production-upload']) {
+    const st = steps(k.jobs[n]);
+    assert.ok(!st.some((s) => s.uses === 'actions/checkout@v4' || s.uses === 'actions/setup-node@v4'), n + ': 取り出さない');
+    assert.ok(st.filter((s) => s.run).every((s) => /^npx --yes wrangler@\d+\.\d+\.\d+ pages deploy (site|kagi) /.test(s.run)), n + ': wrangler だけ・正確な版');
+    assert.deepEqual(k.jobs[n].permissions, {}, n);
+  }
+  for (const [n, j] of Object.entries(k.jobs)) if (/CLOUDFLARE_API_TOKEN/.test(text(j))) assert.ok(/-upload$/.test(n), n + ': Cloudflare の鍵は上げる job だけ');
+  for (const [n, j] of Object.entries(k.jobs)) if (/KOBO_IRERU_KEY/.test(text(j))) assert.ok(['preview-judge', 'preview-after'].includes(n), n + ': GitHub アプリの鍵は決める・書く job だけ');
+  assert.ok(!/wrangler@4 /.test(raw['kobo-kubaru.yml']), '版の幅(@4)で取らない');
 });

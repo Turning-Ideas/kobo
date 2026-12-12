@@ -149,3 +149,19 @@ test('U9-7 hajime.mjs を変えた版は戻せる(中身が前の版と同じ)�
   assert.equal(p.ok, false);
   assert.match(p.reason, /段 1 の外.*public\/shared\/model\.mjs/);
 });
+
+test('U9-11 段「全部」: JS を直し・足した版も戻せる(足した物は消える)。持ち主の物にかかる版は名前を出さずに断る(20-7 の 10)', () => {
+  const JS = 'public/v4/app.js';
+  const NEW = 'public/v4/new-panel.js';
+  const dir = makeRepo([[V0, { ...base, [JS]: 'export const a = 0;\n' }], [V1, { [JS]: 'export const a = 1;\n', [NEW]: 'export const p = 1;\n' }]]);
+  assert.equal(planRevert({ version: V1, cwd: dir }).ok, false, '段 1 では今までどおり断る');
+  const r = doRevert({ version: V1, cwd: dir, stage: 'all' });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(read(dir, JS).toString(), 'export const a = 0;\n');
+  assert.equal(fs.existsSync(path.join(dir, NEW)), false, '足した物は戻すと無くなる');
+  const own = makeRepo([[V0, base], [V1, { '機械/設定.json': '{}\n', [CSS]: '.a{color:green}\n.b{color:blue}\n' }]]);
+  const p = planRevert({ version: V1, cwd: own, stage: 'all' });
+  assert.equal(p.ok, false);
+  assert.match(p.reason, /機械と守りの物にかかる版.*1 個/);
+  assert.doesNotMatch(p.reason, /設定\.json/);
+});

@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { zipFingerprint, checkOrigin, rosterProblem } from './ネット用に作る.mjs';
+import { zipFingerprint, checkOrigin, rosterProblem, svgProblem } from './ネット用に作る.mjs';
 import { W, re } from './外に出さない言葉.mjs';
 import { readZip } from './public/core/zip.mjs';
 import { stripMeta, detectType } from './public/core/strip-meta.mjs';
@@ -43,7 +43,7 @@ const KEYS = [
 ];
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}/;
 const NET_WORDS = [[/sendBeacon/, 'sendBeacon'], [/\bWebSocket\b/, 'WebSocket'], [/\bEventSource\b/, 'EventSource'], [/\bXMLHttpRequest\b/, 'XMLHttpRequest']];
-const BIG_OK = Object.freeze({ 'net/gh-call.mjs': ['https://api.github.com', 'https://api.github.com/user'], 'net/ai-big-ui.js': ['https://pr-${pr'] }); // 住所の拾い方(urlsIn)は } の前で切るので、試しの工房の形 `https://pr-${pr}.${host}` はこの字で見える
+const BIG_OK = Object.freeze({ 'net/gh-call.mjs': ['https://api.github.com', 'https://api.github.com/user'], 'net/ai-big-ui.js': ['https://pr-${pr'], 'net/gh-config.mjs': ['https://', 'https://kagi.'] }); // gh-config.mjs: 本番と鍵の窓の住所を TRIAL_HOST から組む 2 つ(設計書_使いながら直すAI 20 章) // 住所の拾い方(urlsIn)は } の前で切るので、試しの工房の形 `https://pr-${pr}.${host}` はこの字で見える
 const URL_OK = [/^http:\/\/www\.w3\.org\//, /^https:\/\/(www\.)?(github\.com|lucide\.dev|opensource\.org|creativecommons\.org)\b/];
 
 function walk(dir, base, out, bad) {
@@ -165,7 +165,7 @@ export function check(inputDir, { 本番 = false, rosterPath = path.join(ROOT, '
     const licenseLike = n.endsWith('LICENSE') || n === 'net/licenses.html';
     if (isText && EMAIL.test(text) && !licenseLike) add(`${n}: メールの形が入っています`);
     if (isText && !licenseLike && n !== '名簿.json' && (ext === '.js' || ext === '.mjs' || ext === '.html' || ext === '.svg')) {
-      if (ext === '.svg') { hit(/<script/i, '絵(.svg)の中の <script'); hit(/\son[a-z]+\s*=/i, '絵(.svg)の中の on…= の命令'); }
+      if (ext === '.svg') { const sp = svgProblem(files[n].toString('utf8')); if (sp) add(`${n}: ${sp}`); }
       NET_WORDS.forEach(([re, l]) => hit(re, `通信の命令(${l})`));
       for (const u of urlsIn(text)) {
         if (URL_OK.some((re) => re.test(u))) continue;
@@ -205,6 +205,19 @@ export function check(inputDir, { 本番 = false, rosterPath = path.join(ROOT, '
     const star = byRoute.get('/*');
     if (!star) add('_headers に「/*」の規則がありません');
     else if (star.札.some(([k]) => k === 'content-security-policy' || k === 'x-frame-options')) add('_headers の「/*」に CSP か X-Frame-Options があります(重なって窓が止まります)');
+    // 絵(.svg)を載せる時は、絵の道の札(CSP 1 つ・script を動かさない)がある事(点検 2026-12-12 S-4)
+    if (names.some((n) => n.endsWith('.svg'))) {
+      const sv = byRoute.get('/*.svg');
+      const c = sv ? sv.札.filter(([k]) => k === 'content-security-policy') : [];
+      if (!sv) add('絵(.svg)があるのに、_headers に「/*.svg」の規則がありません');
+      else if (c.length !== 1) add(`/*.svg: CSP が ${c.length} 個です(1 個だけ)`);
+      else {
+        const pol = parsePolicy(c[0][1]);
+        if (!pol['default-src'] || pol['default-src'].join(' ') !== "'none'") add("/*.svg: default-src が 'none' ではありません");
+        if (pol['script-src']) add('/*.svg: script-src があります(絵で script を動かさない)');
+        if (!('sandbox' in pol)) add('/*.svg: sandbox がありません');
+      }
+    }
     for (const n of names) {
       if (!n.endsWith('.html')) continue;
       const kind = n === 'canvas.html' ? 'mado' : 'kobo';

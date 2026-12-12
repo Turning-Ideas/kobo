@@ -7,6 +7,30 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 const BOT = /^[A-Za-z0-9-]{1,39}\[bot\]$/;
 
+import { loadRoster, verifySig, firstUse } from './署名.mjs';
+
+// 署名を確かめる。cfg.needSig が false の時(試験の古い形)だけ確かめない。戻り true/false
+export async function signedOk(cfg, args, repo) {
+  if (cfg.needSig === false) return true;
+  const r = await verifySig({ ...args, repo, roster: cfg.roster || [] });
+  return r.ok;
+}
+
+// 頼む・戻すの署名が、この欄で初めて使われたか(点検 M-3)。cfg.needSig が false の時だけ見ない
+export async function firstSigned(cfg, { text, issue }, gh) {
+  if (cfg.needSig === false) return true;
+  return firstUse({ text, issue, gh });
+}
+
+// サイトの形の確かめ(public/shared/model.mjs の checkSite)を読む。段「全部」では AI が model.mjs を書けるので、鍵を持つ job では読まない
+// (読むと、AI が書いたコードが鍵のそばで動く。設計書_使いながら直すAI 20-7 の 1)。その時は JSON として読めるか・外の URL が無いかだけを見て、形は確かめ(試験。秘密なし)に任せる
+export async function siteChecker(cfg, root = ROOT) {
+  if (!cfg || cfg.stage === 'all') return undefined;
+  const { pathToFileURL } = await import('node:url');
+  const { checkSite } = await import(pathToFileURL(path.join(root, 'public', 'shared', 'model.mjs')).href);
+  return checkSite;
+}
+
 export function loadConfig(root = ROOT) {
   const c = JSON.parse(fs.readFileSync(path.join(root, '機械', '設定.json'), 'utf8'));
   const m = JSON.parse(fs.readFileSync(path.join(root, '機械', '作り手.json'), 'utf8'));
@@ -22,11 +46,15 @@ export function loadConfig(root = ROOT) {
     stage: c.変えてよい所 === '全部' ? 'all' : 'stage1',
     owner: LOGIN.test(m.持ち主 || '') ? m.持ち主 : '',
     makers: (Array.isArray(m.作り手) ? m.作り手 : []).filter((x) => typeof x === 'string' && LOGIN.test(x)),
+    // 押した証し(設計書_使いながら直すAI 20-7 の 2): 本物はいつも署名を確かめる(設定のファイルでは外せない)
+    needSig: true,
+    roster: loadRoster(root),
   };
 }
 
-// 見張りの形: 作り手=maker / 作るアプリ=設定の段 / 戻す係ほか=段 1(戻す機械は段 1 の中だけ戻すため。設計書 19-2)
-export const modeOf = (kind, cfg) => (kind === 'maker' ? 'maker' : kind === 'app' && cfg.stage === 'all' ? 'all' : 'stage1');
+// 見張りの形: 作り手=maker / 作るアプリと戻す係=設定の段(段「全部」の戻す機械は、持ち主の物の外を戻す。20-7 の 10)/ ほか=段 1
+// 戻す申し出も、段「全部」の時は全部の見張り(AI の足した JS も戻せる。設計書_使いながら直すAI 20-7 の 10)
+export const modeOf = (kind, cfg) => (kind === 'maker' ? 'maker' : (kind === 'app' || kind === 'revert') && cfg.stage === 'all' ? 'all' : 'stage1');
 
 // 準備ができているか(アプリの名前が空のあいだは、機械は何もしない)
 export const ready = (cfg) => !!(cfg.makeApp && cfg.putApp);

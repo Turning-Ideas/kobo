@@ -77,6 +77,21 @@ export function makeGh({ token, repo, fetchFn = globalThis.fetch, timeoutMs = 20
       }
       return out;
     },
+    // 決まった時刻(ISO・秒まで)から後に作られた欄(申し出を除く)を新しい順に。5 ページ(500 個)を超えたら tooMany(閉じる側に倒す。点検 M-3)
+    async issuesCreatedSince(iso) {
+      if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(String(iso))) throw new Error('時刻の形');
+      const out = [];
+      for (let page = 1; page <= 5; page++) {
+        const { data } = await call('GET', `/issues?state=all&sort=created&direction=desc&per_page=100&page=${page}`);
+        const list = Array.isArray(data) ? data : [];
+        for (const i of list) {
+          if (String(i.created_at || '') < iso) return out;
+          if (!i.pull_request) out.push({ number: i.number, body: typeof i.body === 'string' ? i.body : '', created_at: String(i.created_at || '') });
+        }
+        if (list.length < 100) return out;
+      }
+      const e = new Error('欄が多すぎて読みきれません'); e.tooMany = true; throw e;
+    },
     async comment(n, body) {
       if (!NUM(n) || typeof body !== 'string' || body.length > 3000) throw new Error('書きこみの形');
       await call('POST', `/issues/${n}/comments`, { body });

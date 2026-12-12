@@ -1,0 +1,29 @@
+# 鍵の窓の札(設計書_使いながら直すAI 20-2・20-7 の 5・7・8)。ネット用に作る.mjs --鍵の窓 が {{本番}} と {{置き場}} を入れて _headers にする。
+# 通信は GitHub と AI の送り先だけ。字・見た目・絵は自分の住所だけ。橋(bridge.html)は工房の本番と pr-N の試しの小窓にだけ入れる。確かめの窓はどこにも入れない。
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  X-Robots-Tag: noindex
+  Origin-Agent-Cluster: ?1
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), usb=(), payment=()
+  Cache-Control: no-cache
+
+/kagi/confirm.html
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Cross-Origin-Opener-Policy: same-origin
+  X-Frame-Options: DENY
+
+/kagi/confirm
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Cross-Origin-Opener-Policy: same-origin
+  X-Frame-Options: DENY
+
+/kagi/bridge.html
+  Content-Security-Policy: default-src 'none'; script-src 'self'; connect-src https://api.github.com https://api.anthropic.com/v1/messages; base-uri 'none'; form-action 'none'; frame-ancestors {{本番}} https://*.{{置き場}}
+
+/kagi/bridge
+  Content-Security-Policy: default-src 'none'; script-src 'self'; connect-src https://api.github.com https://api.anthropic.com/v1/messages; base-uri 'none'; form-action 'none'; frame-ancestors {{本番}} https://*.{{置き場}}
+
+/
+  Content-Security-Policy: default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  X-Frame-Options: DENY

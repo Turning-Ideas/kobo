@@ -7,12 +7,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { checkChange, kindOf, LIMITS, LIMITS_ALL } from '../見張り.mjs';
 import { makeGh } from './gh.mjs';
 import { cleanReasons } from './段の行.mjs';
 import { ensureCommit } from './見張りを当てる.mjs';
-import { loadConfig, ready, readEvent, setOutput, ROOT } from './共通.mjs';
+import { loadConfig, ready, readEvent, setOutput, ROOT, siteChecker } from './共通.mjs';
 import { hasKey } from './作る係/鍵の形.mjs';
 
 export const REFUSE_MARK = '<!-- kobo:to-maker -->';
@@ -196,7 +196,7 @@ async function main() {
   const gh = makeGh({ token: env.KOBO_TOKEN, repo: env.GITHUB_REPOSITORY });
   const base = env.KOBO_BASE || '';
   ensureCommit(base);
-  const { checkSite } = await import(pathToFileURL(path.join(ROOT, 'public', 'shared', 'model.mjs')).href);
+  const checkSite = await siteChecker(cfg);
   return run({
     gh, event: readEvent(), bundle: env.KOBO_BUNDLE, base, runId: env.GITHUB_RUN_ID, refused: env.KOBO_REFUSED,
     turns: env.KOBO_TURNS, cost: env.KOBO_COST, secrets: [env.KOBO_TOKEN],
