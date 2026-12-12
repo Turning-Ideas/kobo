@@ -40,8 +40,9 @@ export function verLabel(ver) {
 export const cleanPublic = (v) => maskText(hideGh(typeof v === 'string' ? v : '')).text;
 
 // 変える所の字(look / template / それ以外=工房の動き)
-export const whereName = (area) => (area === 'template' ? NAMES.bigTemplate : area === 'look' ? NAMES.bigLook : NAMES.bigWork);
-// カードを出すか: 段 1 は見た目・テンプレートだけ。全部の時は、メモがある全部の要望(設計書 19 章)
+export const whereName = (area) => (area === 'template' ? NAMES.bigTemplate : area === 'look' ? NAMES.bigLook : area === 'maker' ? NAMES.bigMaker : NAMES.bigWork);
+// カードを出すか: 段 1 は見た目・テンプレートだけ。全部の時は、メモがある全部の要望(設計書 19 章)。大きさで分けない(21-12)
+// maker(機械の AI が守りのために断る所)も、段「全部」ならカードを出し、[それでも頼む] にする(21-11 の Q21-4。maker は守りではない)
 export const showCard = (area, stage = cfg.STAGE) => area === 'look' || area === 'template' || stage === 'all';
 
 export function requestText(memo, area) {
@@ -50,7 +51,12 @@ export function requestText(memo, area) {
   const where = whereName(area);
   return {
     title: [...s(m.title)].slice(0, 40).join(''),
-    body: [`${NAMES.bigQWhere}: ${s(m.scene)}`, `${NAMES.bigQTrouble}: ${s(m.trouble)}`, `${NAMES.bigQWant}: ${s(m.idea)}`, `${NAMES.bigWhere}: ${where}`].join('\n'),
+    // 「つまり」は画面の AI のまとめ。人の言葉の 3 行と食い違えば、機械の AI は人の言葉を取る(21-11 の Q21-5。置き場の型/CLAUDE.md の 4)
+    body: [
+      ...(typeof m.intent === 'string' && cleanPublic(m.intent).trim() ? [`${NOTICES.bigQIntent}: ${s(m.intent)}`] : []),
+      `${NAMES.bigQWhere}: ${s(m.scene)}`, `${NAMES.bigQTrouble}: ${s(m.trouble)}`, `${NAMES.bigQWant}: ${s(m.idea)}`, `${NAMES.bigWhere}: ${where}`,
+      ...(m.unsure === true ? [NOTICES.bigUnsureLine] : []),
+    ].join('\n'),
   };
 }
 
@@ -154,6 +160,7 @@ export function mountBig({ doc, make, button, store, win, log, kagi, repo = cfg.
 
   // ---- 状態 ----
   let pending = null;        // 本文の面で送る { title, body }
+  let lastCard = null;       // いちばん新しい紫のカード { box, askB, state }
   let run = null;            // 動いている頼みの画面 { issue, box, ... }
   let visible = false;
   let timer = null;
@@ -174,6 +181,8 @@ export function mountBig({ doc, make, button, store, win, log, kagi, repo = cfg.
 
   // ---- 紫のカード ----
   function card(memo, area) {
+    // 新しい下書きが来たら、カードを出さない時も、まだ送っていない前のカードは押せなくする(コード点検 2026-12-13 の 11)
+    if (memo) retireLast();
     if (!memo || !showCard(area, stage)) return null;
     const req = requestText(memo, area);
     const box = make('div', 'ai-card ai-big');
@@ -181,13 +190,17 @@ export function mountBig({ doc, make, button, store, win, log, kagi, repo = cfg.
     box.dataset.state = 'new';
     box.appendChild(make('p', 'ai-big-kind', NAMES.bigKind));
     box.appendChild(make('p', 'ai-card-what', req.title));
-    const rows = [[NAMES.bigWhat, typeof memo.idea === 'string' && memo.idea ? memo.idea : req.title], [NAMES.bigWhere, whereName(area)], [NAMES.bigWho, NOTICES.bigWho], [NAMES.bigCost, NOTICES.bigCostLine]];
+    const intent = typeof memo.intent === 'string' ? cleanPublic(memo.intent).trim() : '';
+    const rows = [...(intent ? [[NAMES.vIntent, intent]] : []), [NAMES.bigWhat, typeof memo.idea === 'string' && memo.idea ? memo.idea : req.title], [NAMES.bigWhere, whereName(area)], [NAMES.bigWho, NOTICES.bigWho], [NAMES.bigCost, NOTICES.bigCostLine]];
     for (const [k, v] of rows) box.appendChild(make('p', 'ai-card-why', `${k}: ${v}`));
+    if (area === 'maker') { const n = make('p', 'ai-card-why', NOTICES.bigMakerNote); n.setAttribute('data-ai', 'big-maker'); box.appendChild(n); }
+    if (memo.unsure === true) { const n = make('p', 'ai-card-why', NOTICES.vUnsure); n.setAttribute('data-ai', 'big-unsure'); box.appendChild(n); }
     const acts = make('div', 'ai-card-acts');
     const state = make('span', 'ai-card-state');
     state.setAttribute('data-ai', 'big-state');
     state.setAttribute('aria-live', 'polite');
-    const askB = button('ai-btn ai-btn-big', NAMES.bigAsk, () => {
+    const askB = button('ai-btn ai-btn-big', area === 'maker' ? NAMES.bigAskAnyway : NAMES.bigAsk, () => {
+      if (box.dataset.state === 'old') return;
       if (!ready) { state.textContent = NOTICES.bigNotReady; return; }
       if (run && !run.done && !run.stopAsked) { state.textContent = NOTICES.bigResume; run.box.scrollIntoView({ block: 'nearest' }); return; }
       const go = () => { pending = { ...req, card: box, state }; bodyText.textContent = `${req.title}\n\n${req.body}`; bodyMsg.hidden = true; bodySheet.hidden = false; bodySend.focus(); };
@@ -196,9 +209,19 @@ export function mountBig({ doc, make, button, store, win, log, kagi, repo = cfg.
     askB.setAttribute('data-ai', 'big-ask');
     acts.append(askB, state);
     box.appendChild(acts);
+    lastCard = { box, askB, state };
     log.appendChild(box);
     scrollDown();
     return box;
+  }
+
+  // 新しい下書きが出たら、まだ送っていない前のカードは押せなくする(言い直しの取り違えを防ぐ。21-10 の 1)
+  function retireLast() {
+    if (!lastCard || lastCard.box.dataset.state !== 'new') return;
+    lastCard.box.dataset.state = 'old';
+    lastCard.askB.disabled = true;
+    lastCard.state.textContent = NOTICES.bigNewer;
+    if (pending && pending.card === lastCard.box) { pending = null; bodySheet.hidden = true; }
   }
 
   async function sendRequest() {
@@ -476,6 +499,7 @@ export function mountBig({ doc, make, button, store, win, log, kagi, repo = cfg.
     sheets,
     histOpen,
     card,
+    stage,
     show(on) {
       visible = !!on;
       if (visible) { resume(); if (run && !run.done) { poll(); startPoll(); } resumeRevertPolls(); }

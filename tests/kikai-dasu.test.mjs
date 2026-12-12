@@ -82,7 +82,8 @@ test('DS-1 直し: 枝 1・commit 1・申し出 1・書きこみ 2。作る係�
 });
 
 test('DS-2 断り: 決まった字と帳面だけ。印と変更が両方あっても commit しない', async () => {
-  for (const o of [{ refused: 'true' }, { an: `${REFUSE_MARK}\n秘密の長い話\n` }]) {
+  // 理由の行が無い断りは、決まった字だけ(AI の長い話は出さない)
+  for (const o of [{ refused: 'true' }, { an: `${REFUSE_MARK}\n` }, { an: `${REFUSE_MARK}\n${REFUSE_TEXT.split('\n')[1]}\n` }]) {
     const r = await go(o);
     assert.equal(r.code, 0);
     assert.deepEqual(r.gh.writes().map((c) => c[0]), ['comment', 'comment']);
@@ -91,6 +92,22 @@ test('DS-2 断り: 決まった字と帳面だけ。印と変更が両方あっ�
   }
   const rules = fs.readFileSync(path.join(TEMPLATE_ROOT, 'CLAUDE.md'), 'utf8').replace(/\r\n/g, '\n');
   assert.ok(rules.includes('```\n' + REFUSE_TEXT + '\n```'), '決まりの断りの字と同じ');
+});
+
+test('DS-2b 断りの理由: 整えて決まった字の下と門への出力に出す。URL・@・番号の # は消える。長くしない', async () => {
+  const r = await go({ an: `${REFUSE_MARK}\n理由: どのボタンか分かりません。@someone https://evil.example/x #12 を見て\n2 行目の長い話\n` });
+  assert.equal(r.code, 0);
+  const c0 = r.gh.of('comment')[0][2];
+  assert.ok(c0.startsWith(REFUSE_TEXT + '\n理由(AI の説明): どのボタンか分かりません。'), c0);
+  assert.doesNotMatch(c0, /evil\.example|@someone|#12|2 行目/);
+  assert.equal(r.outputs.refused, 'true');
+  assert.equal(r.outputs.redo, c0.split('理由(AI の説明): ')[1], '門に渡す理由は、頼みの欄の理由と同じ');
+  assert.ok(r.outputs.redo.length <= 100);
+  assert.deepEqual(r.gh.writes().map((x) => x[0]), ['comment', 'comment']);
+  // 長い理由は 100 字で切る・「理由:」が無くても最初の 1 行を使う・印は理由に残らない
+  const long = await go({ an: `${REFUSE_MARK}\n${'あ'.repeat(300)}\n` });
+  assert.equal(long.outputs.redo, 'あ'.repeat(100));
+  assert.doesNotMatch(long.gh.of('comment')[0][2], /kobo:to-maker -->.*kobo:to-maker/s);
 });
 
 test('DS-3 段 1 の外・危ない CSS・行が多すぎる包みは、何も書かずに止まる', async () => {

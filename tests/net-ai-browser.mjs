@@ -383,9 +383,9 @@ async function main() {
     const pageWords = texts.map((t) => t.text || t['字'] || '').filter((s) => s.length >= 4);
     const leaked = SEEN.slice(nSent).some((s) => pageWords.some((pw) => s.body.includes(JSON.stringify(pw).slice(1, -1))));
     const second = vb[1] && JSON.parse(vb[1].messages[0].content);
-    ok('V10-2 聞き返し 1 回 → メモのカード。送るのは話だけ(ページの字は無い・上限 1500・鍵の小窓は出ない・鍵の窓から送る)',
-      !keyAgain && asked && memoUp && vb.length === 2 && vb.every((b) => b && b.max_tokens === 1500 && b.model === MODEL) && SEEN.slice(nSent).every((s) => s.origin === KORIGIN) && !leaked && second && second.askedOnce === true && second.turns.length === 3 && second.context.width === 'pc' && !('site' in second) && !('items' in second),
-      { 鍵の小窓: keyAgain, 聞いた: asked, カード: memoUp, 送った: vb.length, 漏れ: leaked, 二つ目: second && { askedOnce: second.askedOnce, turns: second.turns.length, context: second.context } });
+    ok('V10-2 聞き返し 1 回(数は 1 と送る)→ メモのカード。送るのは話だけ(ページの字は無い・上限 1500・鍵の小窓は出ない・鍵の窓から送る)',
+      !keyAgain && asked && memoUp && vb.length === 2 && vb.every((b) => b && b.max_tokens === 1500 && b.model === MODEL) && SEEN.slice(nSent).every((s) => s.origin === KORIGIN) && !leaked && second && second.asked === 1 && second.mustMemo === false && second.turns.length === 3 && second.context.width === 'pc' && !('site' in second) && !('items' in second),
+      { 鍵の小窓: keyAgain, 聞いた: asked, カード: memoUp, 送った: vb.length, 漏れ: leaked, 二つ目: second && { asked: second.asked, turns: second.turns.length, context: second.context } });
     const cnt = () => w.ev(`${q('[data-ai=v-count]')}.textContent`);
     await w.pressEl('[data-ai=v-memo] [data-ai=v-add]');
     const c1 = await cnt();

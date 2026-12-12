@@ -9,10 +9,10 @@ const memo = (o = {}) => ({ title: 'ボタンの角', scene: '上の帯', troubl
 const api = (obj) => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(obj) }] });
 const EMPTY = { title: '', scene: '', trouble: '', idea: '', weight: 'mid', weightNote: '' };
 
-test('VB-1 bigArea は 3 つだけ・決まった形に入る・指示文に書いてある', () => {
-  assert.deepEqual([...BIG_AREAS], ['look', 'template', 'none']);
+test('VB-1 bigArea は 4 つだけ(maker は設計書_使いながら直すAI 21 章で足した)・決まった形に入る・指示文に書いてある', () => {
+  assert.deepEqual([...BIG_AREAS], ['look', 'template', 'none', 'maker']);
   assert.ok(VOICE_SCHEMA.properties.memo.required.includes('bigArea'));
-  assert.deepEqual(VOICE_SCHEMA.properties.memo.properties.bigArea.enum, ['look', 'template', 'none']);
+  assert.deepEqual(VOICE_SCHEMA.properties.memo.properties.bigArea.enum, ['look', 'template', 'none', 'maker']);
   assert.match(VOICE_SYSTEM_TEXT, /"bigArea"/);
   assert.match(VOICE_SYSTEM_TEXT, /If you are not sure, use "none"/);
   assert.doesNotMatch(VOICE_SYSTEM_TEXT, /[^\x00-\x7f]/);

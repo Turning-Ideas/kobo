@@ -52,10 +52,11 @@ function freePort() {
 }
 
 // ---------- にせの AI(工房への声の答え) ----------
-const MEMO = { title: 'ボタンが固く見える', scene: '上の帯のボタン', trouble: 'ボタンの角が四角くて固い感じがする', idea: 'ボタンの角を丸くして、やさしい色にする', weight: 'low', weightNote: '小さな望み', bigArea: 'look' };
+const MEMO = { title: 'ボタンが固く見える', scene: '上の帯のボタン', trouble: 'ボタンの角が四角くて固い感じがする', idea: 'ボタンの角を丸くして、やさしい色にする', weight: 'low', weightNote: '小さな望み', bigArea: 'look', intent: 'ボタンの角を丸くしたい', unsure: false };
+// 答えは新しい形(asking・intent・unsure。設計書_使いながら直すAI 21 章)。前の形は net-ai-browser.mjs が通す
 const voiceBody = (message, memo) => ({
   id: 'msg_fake_v', type: 'message', role: 'assistant', model: MODEL,
-  content: [{ type: 'text', text: JSON.stringify({ message, hasMemo: !!memo, memo }) }],
+  content: [{ type: 'text', text: JSON.stringify({ message, hasMemo: !!memo, asking: !memo, memo: memo || { title: '', scene: '', trouble: '', idea: '', weight: 'mid', weightNote: '', bigArea: 'none', intent: '', unsure: false } }) }],
   stop_reason: 'end_turn', usage: { input_tokens: 600, output_tokens: 200, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 },
 });
 
@@ -405,6 +406,7 @@ async function main() {
     // 作っているページ(見本の喫茶)の字: 見本の site.json から 6 字以上の字を拾う
     const pageWords = [];
     (function walk(o) { if (typeof o === 'string') { if (o.length >= 6 && !/^[#./a-z0-9_:-]+$/i.test(o)) pageWords.push(o); } else if (o && typeof o === 'object') Object.values(o).forEach(walk); })(JSON.parse(fs.readFileSync(path.join(ROOT, 'public', 'templates', 'cafe', 'site.json'), 'utf8')));
+    ok('B4c 頼みの本文の 1 行目は「つまり(画面の AI のまとめ)」・カードにも「つまり」が出る(21 章)', !!issue && issue.body.startsWith(`${NOTICES.bigQIntent}: ${MEMO.intent}`) && (await w.ev(`[...document.querySelectorAll('[data-ai=big-card] .ai-card-why')].map(e => e.textContent).join('|')`)).includes(`${NAMES.vIntent}: ${MEMO.intent}`), { 始め: issue && issue.body.slice(0, 60) });
     ok('B4b 頼みの本文に、作っているページの字が入らない', !!issue && pageWords.length >= 20 && pageWords.every((s) => !issue.body.includes(s)), { 見た字: pageWords.length });
 
     // ----- B5 開き直すと作りかけが戻る -----
