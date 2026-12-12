@@ -29,7 +29,7 @@ export const NAMES = {
   addPage: 'ページを足す', rename: '名前を変える', cancel: 'やめる',
   // 絵記号は無いが、画面に出る名前
   image: '絵', qa: '問い', copyPlace: '場所をコピー', saveZip: 'ZIPを保存', freeHere: '自由に置く', backToFlow: '並びに戻す',
-  heading: '見出し', basic: '基本', sets: '集まり', mySites: '作ったサイト', blank: '空白',
+  heading: '見出し', test: 'テスト', basic: '基本', sets: '集まり', mySites: '作ったサイト', blank: '空白',
   tabShort: 'タブ', fitZoom: '合わせる', zoom100: '100%',
   saved: '保存済み', savePending: '保存待ち', saveFailed: '失敗',
   keepNew: '別に残す', reopen: '開き直す', retry: 'もう一度',

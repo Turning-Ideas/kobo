@@ -70,10 +70,10 @@ const K = {
 
 // 自由で置く空の箱の、はじめの大きさ(px)
 export const EMPTY_BOX = Object.freeze({ w: 320, h: 160 });
-export const BASIC_KEYS = Object.freeze(['box', 'text', 'heading', 'image', 'button', 'qa']);
+export const BASIC_KEYS = Object.freeze(['box', 'text', 'heading', 'image', 'button', 'qa', 'test']);
 export const SET_KEYS = Object.freeze(['setHeadText', 'setThreeBoxes', 'setImageText', 'setProductCard']);
 const ICON_OF = {
-  box: 'box', text: 'text', heading: 'text', image: 'assets', button: 'button', qa: 'part',
+  box: 'box', text: 'text', heading: 'text', image: 'assets', button: 'button', qa: 'part', test: 'box',
   setHeadText: 'text', setThreeBoxes: 'flow', setImageText: 'assets', setProductCard: 'box',
 };
 const BPS = ['pc', 'tablet', 'phone'];
@@ -143,6 +143,8 @@ export function buildItem(key, nid, assets = []) {
   switch (key) {
     case 'box': case 'text': case 'button': case 'qa':
       return mk(nid, key);
+    case 'test': // 中身が空の箱
+      return mk(nid, 'box');
     case 'heading':
       return mk(nid, 'text', { content: { [K.text]: K.samHead, [K.level]: 'h2' } });
     case 'image':
@@ -415,7 +417,7 @@ export function applyAdd(draft, pageId, key, target, assets = []) {
     el[K.look] = isObj(el[K.look]) ? el[K.look] : {};
     el[K.look][kind] = { ...(el[K.look][kind] || {}), [K.pos]: K.free, [K.place]: { [K.left]: f.left, [K.top]: f.top } };
     // ③ 基本の「箱」は、中身が無いと「自由」の時に 0×0 で見えない。その幅の値に 幅 320・高さ 160 を入れる(子のある「集まり」には入れない)
-    if (key === 'box') el[K.look][kind] = { ...el[K.look][kind], [K.width]: EMPTY_BOX.w, [K.height]: EMPTY_BOX.h };
+    if (key === 'box' || key === 'test') el[K.look][kind] = { ...el[K.look][kind], [K.width]: EMPTY_BOX.w, [K.height]: EMPTY_BOX.h };
     if (kind === 'pc') el[K.look].tablet = { ...(el[K.look].tablet || {}), [K.pos]: K.flow }; // タブレットとスマホは、自動で並びに戻す
     parent[K.kids].push(el);
   } else {
