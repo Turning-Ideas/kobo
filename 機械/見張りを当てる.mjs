@@ -32,7 +32,15 @@ export async function watchAt({ base, head, mode = 'stage1', cwd = ROOT, cfg = l
   return { ...r, files: change.files };
 }
 
-export const modeFor = (cfg, author) => (cfg.makers.includes(author) ? 'maker' : author && author === cfg.makeApp && cfg.stage === 'all' ? 'all' : 'stage1');
+// 見張りの形。作り手 = maker / 作るアプリ = 段のとおり / 入れるアプリ(戻す係の申し出を出す)= 段のとおり / ほかは段 1。
+// 入れるアプリを段のとおりに見るのは、段「全部」で入れた直しを戻す申し出が、ここで落ちて戻せなくならないように(点検 2026-12-12 の 9-2)。
+// ここ(確かめの機械。秘密なし)は枝の名前を受け取らない(機械の定義で枝の名前を使わない決まり。試験 KY-2)。
+// 入れる時は、入れる係と配る係が「戻す係の枝か」まで見て決め直す(共通.mjs の authorKind・modeOf)
+export const modeFor = (cfg, author) => {
+  if (cfg.makers.includes(author)) return 'maker';
+  const byApp = !!author && (author === cfg.makeApp || author === cfg.putApp);
+  return byApp && cfg.stage === 'all' ? 'all' : 'stage1';
+};
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const a = process.argv.slice(2);

@@ -164,3 +164,37 @@ test('KT-9 見張りは、基(今の main)が先(申し出)の祖先の時だけ
   const at = src.indexOf('if (!isAncestor(base, head, cwd)) return { ok: false');
   assert.ok(at > 0 && at < src.indexOf('const change = collect(base, head, cwd)'), '差を集める前に見る');
 });
+
+// ---- 端末が名簿に無い時(2026-12-12。書いても機械が動かない頼みを作らせない)----
+test('KT-10 名簿の読み: 端末が名簿にあれば true・無ければ false・読めない時や形が違う時は null(止めない)', async () => {
+  const { readRoster } = await import('../public/net/gh-call.mjs');
+  const { deviceOnRoster } = await import('../public/kagi/confirm.mjs');
+  const { makeDeviceKey } = await import('../public/kagi/kagi-sign.mjs');
+  const dev = await makeDeviceKey();
+  const other = await makeDeviceKey();
+  const KEY = 'github_pat_' + 'A'.repeat(60);
+  const REPO = 'kobo-org/kobo-site';
+  const urls = [];
+  const net = (status, data) => async (url) => { urls.push(String(url)); return { ok: status < 300, status, headers: { get: () => null }, json: async () => data }; };
+  const file = (j) => ({ encoding: 'base64', content: Buffer.from(JSON.stringify(j), 'utf8').toString('base64').replace(/(.{60})/g, '$1\n') });
+  const ent = (d, name = 'pc') => ({ 名前: name, 鍵: d.publicJwk });
+  const on = (fetchFn) => deviceOnRoster({ device: dev, key: KEY, repo: REPO, fetchFn });
+  assert.equal(await on(net(200, file({ 版: 1, 端末: [ent(other), ent(dev, '日本語の名前')] }))), true, '名簿にある');
+  assert.match(urls[0], /^https:\/\/api\.github\.com\/repos\/kobo-org\/kobo-site\/contents\/%E6%A9%9F%E6%A2%B0\/%E6%8A%BC%E3%81%99%E4%BA%BA%E3%81%AE%E5%90%8D%E7%B0%BF\.json$/, '読むのは名簿の 1 ファイルだけ');
+  assert.equal(await on(net(200, file({ 版: 1, 端末: [ent(other)] }))), false, '名簿に無い');
+  assert.equal(await on(net(200, file({ 版: 1, 端末: [] }))), false, '空の名簿');
+  // x だけ同じ・形の違う行は、ある事にしない
+  assert.equal(await on(net(200, file({ 版: 1, 端末: [{ 名前: 'x', 鍵: { ...dev.publicJwk, y: other.publicJwk.y } }, { 名前: 'y', 鍵: { kty: 'RSA', x: dev.publicJwk.x, y: dev.publicJwk.y } }, null] }))), false);
+  // 読めない(404・403)・形が違う(配列でない・base64 でない・JSON でない)時は null
+  assert.equal(await on(net(404, {})), null);
+  assert.equal(await on(net(403, {})), null);
+  assert.equal(await on(net(200, file({ 版: 1, 端末: 'x' }))), null);
+  assert.equal(await on(net(200, { encoding: 'none', content: '' })), null);
+  assert.equal(await on(net(200, { encoding: 'base64', content: Buffer.from('{こわれた', 'utf8').toString('base64') })), null);
+  assert.equal((await readRoster({ key: KEY, repo: REPO, fetchFn: net(200, file({ 版: 1, 端末: [ent(dev)] })) })).devices.length, 1);
+  // 確かめの窓: 名簿に無い時は、数え始める(hand.show)より前に止める
+  const src = fs.readFileSync(path.join(ROOT, 'public', 'kagi', 'confirm.mjs'), 'utf8');
+  const a = src.indexOf('deviceOnRoster({ device, key })) === false');
+  assert.ok(a > 0 && a < src.indexOf('hand.show(); front(); // 中身を出した今から'), '止めるのは、押せるようにする前');
+  assert.match(src.slice(a, a + 200), /W\.noDevice; okB\.hidden = true; devBox\.open = true; return;/);
+});

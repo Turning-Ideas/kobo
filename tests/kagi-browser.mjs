@@ -13,7 +13,8 @@ import { fileURLToPath } from 'node:url';
 import { safeCleanTmp } from './_片づけ.mjs';
 import { BROWSERS, sleep, launch } from '../試し/cdp-lib.mjs';
 import { MODEL } from '../public/net/ai-call.mjs';
-import { startTwo, seedVault, readVault, catchPopups, pressConfirm } from './kagi-browser-lib.mjs';
+import { W as KW } from '../public/kagi/kagi-words.mjs';
+import { startTwo, seedVault, readVault, catchPopups, pressConfirm, shotOf } from './kagi-browser-lib.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TMP = path.join(ROOT, '出力', '_tmp', `kagib-${process.pid}-${Date.now()}`);
@@ -63,6 +64,10 @@ function ghAnswer(rq) {
     const it = { number: GH.next++, title: body.title, body: body.body, labels: [...body.labels], state: 'open', user: { login: 'designer', type: 'User' } };
     GH.issues.push(it); GH.comments.set(it.number, []);
     return [201, it];
+  }
+  if (decodeURIComponent(p) === '/contents/機械/押す人の名簿.json') {
+    if (!Array.isArray(GH.roster)) return [404, {}];
+    return [200, { encoding: 'base64', content: Buffer.from(JSON.stringify({ 版: 1, 端末: GH.roster }), 'utf8').toString('base64') }];
   }
   let m = /^\/issues\/(\d+)$/.exec(p);
   if (m) { const it = GH.issues.find((i) => i.number === Number(m[1])); return it ? [200, it] : [404, {}]; }
@@ -257,7 +262,7 @@ async function main() {
     const early = p1 ? await pressConfirm(cdp, p1.sessionId, { handMs: 300 }) : { ok: false };
     await sleep(1500);
     ok('KB-5b 前に来て 300ms で押しても書かれない(ボタンは押せないまま・頼みの欄 0)', early.ok && early.disabledAfterHand === true && GH.issues.length === 0 && !GH.calls.some((c) => c.method === 'POST'), early);
-    const pr1 = p1 ? await pressConfirm(cdp, p1.sessionId) : { ok: false };
+    const pr1 = p1 ? await pressConfirm(cdp, p1.sessionId, { shots: { before: path.join(SHOT, '鍵の窓_確かめ_押せない.png'), ready: path.join(SHOT, '鍵の窓_確かめ_押せる.png'), device: path.join(SHOT, '鍵の窓_端末の字.png') } }) : { ok: false };
     ok('KB-5 確かめの窓のボタンは、前に来て 1 秒と手の動きまで押せない', pr1.ok && pr1.disabledBeforeHand === true && pr1.disabledAfterHand === false, pr1);
     const run1 = await w.wait(shown('[data-ai=big-run]'), 10000);
     const issue = GH.issues[0];
@@ -296,6 +301,26 @@ async function main() {
     await sleep(800);
     const rev = GH.issues.find((i) => i.labels.includes('kobo:revert'));
     ok('KB-8 鍵の窓の版の一覧(工房を通さない)から戻す頼みを出せる。本文に版の名前と署名の行', listed && pr3.ok && !!rev && rev.body.includes(VER) && /kobo:sig/.test(rev.body), { listed, pr3, rev: rev && rev.body.slice(0, 200) });
+
+    // ----- 端末が名簿に無い時: 書かずに、持ち主に渡す字を見せる -----
+    GH.roster = [];
+    const postsBefore = GH.calls.filter((c) => c.method === 'POST').length;
+    await w.pressEl('[data-ai=big-hist-kagi]');
+    const p4 = await nextPopup(4);
+    let seen4 = null;
+    if (p4) {
+      const S4 = (m, p) => cdp.send(m, p, p4.sessionId);
+      const ev4 = async (x) => { const r = await S4('Runtime.evaluate', { expression: x, returnByValue: true }).catch(() => null); return r && r.result ? r.result.value : null; };
+      for (let i = 0; i < 100; i++) { if ((await ev4("document.querySelectorAll('.k-row').length")) >= 1) break; await sleep(100); }
+      await ev4("document.querySelector('.k-row .k-btn').click(); true");
+      for (let i = 0; i < 100; i++) { seen4 = await ev4("(() => { const d = document.querySelector('.k-device'); const b = document.querySelector('.k-main'); const s = document.querySelector('.k-say'); return d && d.open ? { say: s ? s.textContent : '', hidden: !b || b.hidden, pre: (d.querySelector('.k-pre') || {}).textContent || '' } : null; })()"); if (seen4) break; await sleep(100); }
+      await ev4("(() => { const d = document.querySelector('.k-device'); if (d) d.scrollIntoView({ block: 'center' }); return true; })()");
+      await shotOf(cdp, p4.sessionId, path.join(SHOT, '鍵の窓_名簿に無い.png'));
+    }
+    await sleep(500);
+    ok('KB-8b 端末が名簿に無い時は、押す所を出さずに知らせ、持ち主に渡す字を開く(GitHub に書かない)', !!seen4 && seen4.say === KW.noDevice && seen4.hidden === true && /"kty":"EC"/.test(seen4.pre) && GH.calls.filter((c) => c.method === 'POST').length === postsBefore, { seen4 });
+    GH.roster = null;
+    if (p4) { await cdp.send('Runtime.evaluate', { expression: 'window.close(); true' }, p4.sessionId).catch(() => {}); await sleep(500); } // 開いたままだと、次の鍵の窓の読みとぶつかる
 
     // ----- 鍵の居場所と、工房の窓の頼み -----
     const mainStore = await w.ev('JSON.stringify(Object.fromEntries(Object.keys(localStorage).map((k) => [k, localStorage.getItem(k)])))');

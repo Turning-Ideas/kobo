@@ -22,7 +22,7 @@ import { KEY_STORE_NAME } from '../public/net/ai-key.mjs';
 import { GH_KEY_STORE_NAME } from '../public/net/gh-key.mjs';
 import { REQ_STORE_NAME } from '../public/net/ai-big-ui.js';
 import { W as KW } from '../public/kagi/kagi-words.mjs';
-import { startTwo, seedVault, readVault, catchPopups, pressConfirm } from './kagi-browser-lib.mjs';
+import { startTwo, seedVault, readVault, catchPopups, pressConfirm, shotOf } from './kagi-browser-lib.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TMP = path.join(ROOT, '出力', '_tmp', `netbig-${process.pid}-${Date.now()}`);
@@ -348,6 +348,7 @@ async function main() {
     const pk = await nextPopup();
     const keyMode = pk ? await pwait(pk, "(() => { const h = document.querySelector('.k-act'); const i = document.querySelector('.k-input'); return !!h && !!i && i.type === 'password' && h.textContent; })()", 8000) : null;
     const editorKeyField = await w.ev(`!!document.querySelector('[data-ai=big-key-input]') && ${shown('[data-ai=big-key-input]')}`);
+    if (pk) await shotOf(cdp, pk.sessionId, path.join(SHOT, '鍵の窓_鍵を入れる.png')); // 手引きの絵
     const putIn = async (raw) => {
       await pev(pk, `document.querySelector('.k-say').textContent = ''; document.querySelector('.k-input').value = ${JSON.stringify(raw)}; true`);
       const pr = await pressConfirm(cdp, pk.sessionId);

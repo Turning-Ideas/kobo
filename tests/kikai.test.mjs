@@ -873,3 +873,32 @@ test('K-33 門の署名: 言い直しの署名なし・題ちがい・前の書�
   assert.equal((await go(ev(ahead4))).go, true, 'T-9 境目: 4 分先は通る');
   assert.equal((await go(ev(old29))).go, true, 'T-9 境目: 29 分前は通る');
 });
+
+// ---- 確かめの機械の見張りの形(点検 2026-12-12 の 9-2)----
+test('K-36 見張りの形: 確かめの機械も、戻す係(入れるアプリ)の申し出は段のとおりに見る。入れる係より弱くならない', async () => {
+  const { modeFor } = await import('../機械/見張りを当てる.mjs');
+  const { modeOf, authorKind } = await import('../機械/共通.mjs');
+  const all = { makers: ['owner'], makeApp: 'kobo-tsukuru[bot]', putApp: 'kobo-ireru[bot]', stage: 'all' };
+  const s1 = { ...all, stage: 'stage1' };
+  const REV = 'kobo-revert/kobo-ban-20261209-1000-12';
+  assert.equal(modeFor(all, 'kobo-ireru[bot]'), 'all', '戻す係の申し出は段「全部」で見る(前は stage1 で、段 1 の外の直しを戻せなかった)');
+  assert.equal(modeFor(all, 'kobo-tsukuru[bot]'), 'all');
+  assert.equal(modeFor(all, 'owner'), 'maker');
+  assert.equal(modeFor(all, 'someone'), 'stage1');
+  assert.equal(modeFor(all, ''), 'stage1');
+  assert.equal(modeFor(s1, 'kobo-ireru[bot]'), 'stage1');
+  assert.equal(modeFor(s1, 'kobo-tsukuru[bot]'), 'stage1');
+  assert.equal(modeFor({ ...all, putApp: '', makeApp: '' }, ''), 'stage1', '設定が空でも通さない');
+  // 入れる係が入れる申し出(作るアプリ・戻す係の枝・作り手)では、同じ答え
+  for (const [login, type, ref] of [['kobo-tsukuru[bot]', 'Bot', 'claude/issue-1-1'], ['kobo-ireru[bot]', 'Bot', REV], ['owner', 'User', 'x']]) {
+    for (const cfg of [all, s1]) assert.equal(modeFor(cfg, login), modeOf(authorKind({ user: { login, type }, head: { ref } }, cfg), cfg), login + ' ' + cfg.stage);
+  }
+  // 入れるアプリでも、戻す係の枝でない申し出は、入れる係が断る(確かめの機械が通しても入らない)
+  assert.equal(authorKind({ user: { login: 'kobo-ireru[bot]', type: 'Bot' }, head: { ref: 'claude/issue-1-1' } }, all), null);
+  // 確かめの機械の定義は、枝の名前を受け取らない
+  // 工房の形(置き場の型/.github)でも、置き場に写した形(.github)でも読む(ミスの記録 B-40)
+  const ymlAt = [path.join(ROOT, '置き場の型', '.github'), path.join(ROOT, '.github')].find((d) => fs.existsSync(path.join(d, 'workflows', 'kobo-check.yml')));
+  assert.ok(ymlAt, '確かめの機械の定義が見つからない');
+  const yml = fs.readFileSync(path.join(ymlAt, 'workflows', 'kobo-check.yml'), 'utf8');
+  assert.doesNotMatch(yml, /head\.ref|--枝/);
+});

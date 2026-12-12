@@ -294,7 +294,7 @@ export const NOTICES = {
   bigWho: '全員に効きます。初めの見た目は今あるサイトも変わります',
   bigCostLine: 'メモも直しも、工房の持ち主の鍵で作ります',
   bigHistClose: '閉じる',
-  bigNotReady: 'まだ準備中です。メモで作り手に渡してください',
+  bigNotReady: 'まだ準備中です。持ち主に知らせてください',
   bigKeyTitle: '大きい直しには GitHub の鍵が要ります',
   bigKeyHow: '持ち主からもらった工房の鍵を貼ってください',
   bigKeyHere: '鍵はこのブラウザだけに残ります',

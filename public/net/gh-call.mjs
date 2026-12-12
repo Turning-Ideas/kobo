@@ -185,6 +185,21 @@ export async function readIssue({ key, repo, issue, fetchFn, timeoutMs } = {}) {
     by: x.user && typeof x.user.login === 'string' && LOGIN.test(x.user.login) ? x.user.login : '', labels: Array.isArray(x.labels) ? x.labels.map((l) => String((l && l.name) || l)) : [] };
 }
 
+// 押す人の名簿(機械/押す人の名簿.json)を main から読む。戻り { ok, devices:[{x,y}] }。確かめの窓が「この端末は名簿にあるか」を見るため(読むだけ)
+export async function readRoster({ key, repo, fetchFn, timeoutMs } = {}) {
+  const r = await send({ key, url: repoUrl(repo, '/contents/' + encodeURIComponent('機械') + '/' + encodeURIComponent('押す人の名簿.json')), fetchFn, timeoutMs });
+  if (!r.ok) return r;
+  try {
+    const b64 = String((r.data && r.data.content) || '').replace(/\s+/g, '');
+    if (!b64 || (r.data.encoding && r.data.encoding !== 'base64')) return { ok: false, kind: 'shape', status: 0 };
+    const bin = atob(b64);
+    const j = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))));
+    if (!j || !Array.isArray(j.端末)) return { ok: false, kind: 'shape', status: 0 };
+    const devices = j.端末.filter((e) => e && e.鍵 && e.鍵.kty === 'EC' && e.鍵.crv === 'P-256' && typeof e.鍵.x === 'string' && typeof e.鍵.y === 'string').map((e) => ({ x: e.鍵.x, y: e.鍵.y }));
+    return { ok: true, devices };
+  } catch { return { ok: false, kind: 'shape', status: 0 }; }
+}
+
 // 申し出 1 つを読む(試しの工房 pr-N の申し出が開いているか。20-7 の 4)
 export async function readPull({ key, repo, pr, fetchFn, timeoutMs } = {}) {
   if (!isNum(pr)) return { ok: false, kind: 'input', status: 0 };
