@@ -43,6 +43,16 @@ export function cleanText(s, max) {
     .slice(0, max);
 }
 
+// 断りの理由: 案の字から印と決まった字を外し、最初の 1 行だけを整えて返す(無ければ空)。AI の字なので cleanText を必ず通す(18-12 の 10)
+export function refusalReason(an) {
+  if (!String(an).includes(REFUSE_MARK)) return ''; // 印の無い案は、断りの字ではなく直しの案。理由にしない
+  const fixed = REFUSE_TEXT.split('\n')[1];
+  const line = String(an).split(REFUSE_MARK).join('\n').split('\n')
+    .map((l) => l.replace(/^[\s　]*(理由|りゆう)[\s　]*[:：][\s　]*/, '').trim())
+    .find((l) => l && l !== fixed);
+  return line ? cleanText(line, 100).split('\n')[0] : '';
+}
+
 function readSmall(file, max, what) {
   const st = fs.lstatSync(file, { throwIfNoEntry: false });
   if (!st || !st.isFile() || st.size > max) throw new Stop(1, `包みの形が違います(${what})`);
@@ -125,9 +135,11 @@ export async function deliver({ gh, event, bundle, base, runId, refused, turns =
 
   // 断り(印とファイルの変更が両方ある時も、断り)
   if (refused === 'true' || b.an.includes(REFUSE_MARK)) {
-    await gh.comment(issue, REFUSE_TEXT);
+    // 理由があれば、決まった字の下に足す(決まった字そのものは変えない。設計書 18-20)
+    const reason = refusalReason(b.an);
+    await gh.comment(issue, reason ? `${REFUSE_TEXT}\n理由(AI の説明): ${reason}` : REFUSE_TEXT);
     await gh.comment(issue, ledger(turns, cost));
-    return { did: 'refused' };
+    return { did: 'refused', reason };
   }
   // 段 1 は直すだけ。全部の時は足すのも出せる(消すは作る係の道具に無いので、どちらでも断る)
   if (b.list.some((c) => c.kind === 'deleted' || (c.kind === 'added' && !all))) throw new Stop(1, '足した・消したファイルがあります(直すだけ)', [], true);
@@ -174,6 +186,8 @@ export async function run(args, { log = (s) => console.log(s), output = setOutpu
     const r = await deliver(args);
     if (r.pr) output('pr', String(r.pr));
     if (r.did === 'refused') output('refused', 'true'); // 印だけの断りも、門が「作り手に」と書く
+    // 断りの理由は、既にある出力 redo(門の --理由)で渡す。断りの時の門は、段の行の下に理由を書く
+    if (r.did === 'refused' && r.reason) output('redo', r.reason);
     log('出す係: ' + r.did + (r.pr ? ` ${r.pr}` : '') + (r.noLedger ? '(帳面の 1 行は書けませんでした: ' + ledger(args.turns, args.cost) + ')' : ''));
     return 0;
   } catch (e) {

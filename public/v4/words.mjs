@@ -80,6 +80,8 @@ export const NAMES = {
   bigLook: '見た目', bigTemplate: 'テンプレート', bigWork: '工房の動き', bigWhat: 'やる事', bigWhere: '変える所', bigWho: '届く人', bigCost: 'AIのお金',
   bigS1: '頼みを出した', bigS2: 'AIが作る', bigS3: '確かめ', bigS4: '試しができた', bigKeyOk: '鍵を入れる',
   bigQWhere: 'どこを', bigQTrouble: 'どう困る', bigQWant: 'どうしたい',
+  // 頼みを確かめてから送る(設計書_使いながら直すAI 21 章)
+  vIntent: 'つまり', bigMaker: '守りの所', bigAskAnyway: 'それでも頼む',
 };
 
 // 部品・動きの 24 個(4-2 の 25 個から問い合わせを除く)。名前は NAMES の同じキー。
@@ -284,6 +286,14 @@ export const NOTICES = {
   vSkipped: '足しませんでした',
   vNoKeyHint: '鍵が無い時は「自分で書く」で残せます',
   vLong: '話が長くなりました。新しく話してください',
+  vUnsure: 'AI はここまでしか分かりませんでした。中身を見てください',
+  vMustFail: '下書きを作れませんでした。自分で書いてください',
+  vLimit: 'この頼みで AI を呼べる回数を使いきりました',
+  bigQIntent: 'つまり(画面の AI のまとめ)',
+  bigUnsureLine: '(画面の AI はここまでしか確かめていません)',
+  bigMakerNote: '作り手に回る頼みかもしれません',
+  bigNewer: '新しい下書きを使ってください',
+  vDropped: '下書きに使えない字がありました。言い直してください',
   vEmpty: 'メモはまだありません',
   vCopied: '写しました。貼りつけて渡してください',
   vCopyFail: '写せませんでした。保存するを使ってください',

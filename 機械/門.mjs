@@ -92,7 +92,7 @@ export async function gateAfter({ event, gh, cfg, claude, dasu, refused, redo = 
   if (!ready(cfg)) return { wrote: null };
   const t = triggerOf(event);
   if (!t || claude === 'skipped') return { wrote: null };
-  const say = async (state, note) => { await gh.comment(t.issue, stateLine({ state }, note)); return { wrote: state }; };
+  const say = async (state, note, why = []) => { await gh.comment(t.issue, stateLine({ state }, note, why)); return { wrote: state }; };
   // 時間切れは cancelled として届く【本物の 1 回の試しで確かめる】
   if (claude === 'cancelled') return say('timeout', 'timeout');
   if (claude === 'success' && dasu === 'failure' && redo) {
@@ -100,7 +100,8 @@ export async function gateAfter({ event, gh, cfg, claude, dasu, refused, redo = 
     return { wrote: 'failed' };
   }
   if (claude !== 'success' || dasu !== 'success') return say('stopped', 'stopped');
-  if (refused === 'true') return say('stopped', 'toMaker');
+  // 断りの理由(出す係が整えた 1 行。無ければ空)を、段の行の下に出す
+  if (refused === 'true') return say('stopped', 'toMaker', redo ? [redo] : []);
   // この回の枝の申し出だけを見る(前の回の申し出を、今回の直しと取り違えない)
   const branch = `claude/issue-${t.issue}-${runId}`;
   const pull = (await gh.pulls()).find((p) => p.state === 'open' && p.user.type === 'Bot' && p.user.login === cfg.makeApp && p.head.ref === branch);

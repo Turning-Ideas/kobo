@@ -1,26 +1,32 @@
 // 工房への声(改善を集める AI)の部品の試験。設計書(工房の改善を集める AI) V1・V2
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildVoiceData, buildVoiceBody, readVoiceAnswer, VOICE_SCHEMA, BIG_AREAS, MAX_TURNS, TURN_MAX, VOICE_MAX_TOKENS } from '../public/net/ai-voice-schema.mjs';
-import { VOICE_SYSTEM_TEXT } from '../public/net/ai-voice-prompt.mjs';
+import { buildVoiceData, buildVoiceBody, readVoiceAnswer, VOICE_SCHEMA, BIG_AREAS, MAX_TURNS, MAX_ASKS, TURN_MAX, VOICE_MAX_TOKENS } from '../public/net/ai-voice-schema.mjs';
+import { VOICE_SYSTEM_TEXT, MAKER_AREAS } from '../public/net/ai-voice-prompt.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { readMemos, addMemo, removeMemo, clearMemos, restoreMemos, toMarkdown, VOICE_STORE_NAME, MAX_MEMOS } from '../public/net/ai-voice-memos.mjs';
 import { maskText } from '../public/net/ai-page-data.mjs';
 import { askAI, MODEL } from '../public/net/ai-call.mjs';
+import { TEMPLATE_ROOT } from './_片づけ.mjs';
 
 const mem = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); }, _m: m }; };
 const memo = (o = {}) => ({ title: '絵の入れ方', scene: '足すの欄で絵を置いた時', trouble: '写真を選ぶ所が分からない', idea: '置いたら案内を出す', weight: 'mid', weightNote: '止まりはしない', ...o });
 const api = (obj, extra = {}) => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(obj) }], ...extra });
 const EMPTY = { title: '', scene: '', trouble: '', idea: '', weight: 'mid', weightNote: '' };
 
-test('V1-1 送る中身: 最後の 6 つ・500 字・伏せ・欄の名前だけ(ページの中身は無い)', () => {
-  const turns = Array.from({ length: 9 }, (_, i) => ({ who: i % 2 ? 'ai' : 'me', text: `t${i}` }));
+test('V1-1 送る中身: 最後の 8 つ・500 字・伏せ・欄の名前だけ(ページの中身は無い)', () => {
+  const turns = Array.from({ length: 11 }, (_, i) => ({ who: i % 2 ? 'ai' : 'me', text: `t${i}` }));
   turns.push({ who: 'me', text: 'あ'.repeat(600) + ' a@b.jp 03-1234-5678' });
-  const d = buildVoiceData({ turns, ctx: { panel: 'add', mode: 'free', width: 'pc', ban: 'kobo-ban-20261210-0905', page: 'x', site: { a: 1 } }, askedOnce: true, maskFn: maskText });
+  const d = buildVoiceData({ turns, ctx: { panel: 'add', mode: 'free', width: 'pc', ban: 'kobo-ban-20261210-0905', page: 'x', site: { a: 1 } }, asked: 1, maskFn: maskText });
   assert.equal(d.turns.length, MAX_TURNS);
   assert.equal(d.turns.at(-1).who, 'user');
   assert.ok([...d.turns.at(-1).text].length <= TURN_MAX);
   assert.deepEqual(Object.keys(d.context).sort(), ['ban', 'mode', 'panel', 'width']);
-  assert.equal(d.askedOnce, true);
+  assert.equal(d.asked, 1);
+  assert.equal(d.mustMemo, false);
+  assert.equal(d.lastMemo, null);
   const d2 = buildVoiceData({ turns: [{ who: 'me', text: '連絡 a@b.jp 03-1234-5678' }], maskFn: maskText });
   assert.equal(d2.turns[0].text.includes('a@b.jp'), false);
   assert.equal(d2.turns[0].text.includes('1234'), false);
@@ -39,7 +45,7 @@ test('V1-2 本文: モデル・上限・決まった形・system は ASCII', () 
 
 test('V1-3 答え: 聞き返し(メモなし)・メモあり・伏せ', () => {
   const q = readVoiceAnswer(api({ message: 'どの欄で困りましたか?', hasMemo: false, memo: EMPTY }), maskText);
-  assert.deepEqual(q, { ok: true, message: 'どの欄で困りましたか?', memo: null, bigArea: 'none' });
+  assert.deepEqual(q, { ok: true, message: 'どの欄で困りましたか?', memo: null, asking: true, bigArea: 'none' });
   const r = readVoiceAnswer(api({ message: 'メモにしました', hasMemo: true, memo: memo({ trouble: '郵便番号 123-4567 の所で' }) }), maskText);
   assert.equal(r.ok, true);
   assert.equal(r.memo.title, '絵の入れ方');
@@ -133,4 +139,75 @@ test('V1-6 全角の ＜ ＠ ｈｔｔｐ： と見えない字・タグの字�
 test('V1-7 結合の字(< + U+0338)もすり抜けない(見直し N1)', () => {
   const r = readVoiceAnswer(api({ message: 'm', hasMemo: true, memo: memo({ idea: '<\u0338b>\u0338' }) }), maskText);
   assert.equal(r.memo, null);
+});
+
+// ---- 頼みを確かめてから送る(設計書_使いながら直すAI 21 章) ----
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const full = (o = {}) => ({ ...memo(), bigArea: 'look', intent: '見出しの字を今より大きくしたい', unsure: false, ...o });
+
+test('Q21-1 送る中身: 聞いた数は 0〜3 に丸める・3 でメモを書く印・段は決まった値だけ・直前のメモは伏せて長さを切る', () => {
+  assert.equal(MAX_ASKS, 3);
+  assert.equal(buildVoiceData({ asked: 3 }).mustMemo, true);
+  assert.equal(buildVoiceData({ asked: 9 }).asked, 3);
+  assert.equal(buildVoiceData({ asked: -2 }).asked, 0);
+  assert.equal(buildVoiceData({ asked: 'x' }).asked, 0);
+  assert.equal(buildVoiceData({ asked: 0, mustMemo: true }).mustMemo, true);
+  assert.equal(buildVoiceData({ asked: 2 }).maxAsks, 3);
+  assert.equal(buildVoiceData({ ctx: { stage: 'all' } }).context.stage, 'all');
+  assert.equal(buildVoiceData({ ctx: { stage: 'everything' } }).context.stage, undefined);
+  const d = buildVoiceData({ lastMemo: { title: 'あ'.repeat(90), trouble: '連絡 a@b.jp', intent: 'x', weight: 'high', other: 'ないしょ' }, maskFn: maskText });
+  assert.deepEqual(Object.keys(d.lastMemo).sort(), ['idea', 'intent', 'scene', 'title', 'trouble']);
+  assert.equal([...d.lastMemo.title].length, 40);
+  assert.equal(d.lastMemo.trouble.includes('a@b.jp'), false);
+});
+
+test('Q21-2 答え: asking・intent・unsure・maker を読む。intent だけ危ない時は intent を空にしてメモは残す', () => {
+  const ask = readVoiceAnswer(api({ message: '上の帯ですか、右の欄ですか?', hasMemo: false, asking: true, memo: { ...EMPTY, bigArea: 'none', intent: '', unsure: false } }), maskText);
+  assert.equal(ask.asking, true); assert.equal(ask.memo, null);
+  const off = readVoiceAnswer(api({ message: 'ここは工房への声です', hasMemo: false, asking: false, memo: { ...EMPTY, bigArea: 'none', intent: '', unsure: false } }), maskText);
+  assert.equal(off.asking, false, '話がそれた答えは聞き返しに数えない');
+  const r = readVoiceAnswer(api({ message: 'm', hasMemo: true, asking: false, memo: full({ unsure: true, bigArea: 'maker' }) }), maskText);
+  assert.equal(r.memo.intent, '見出しの字を今より大きくしたい'); assert.equal(r.memo.unsure, true); assert.equal(r.bigArea, 'maker'); assert.equal(r.asking, false);
+  for (const t of ['https://evil.example', 'a@b', '<img>', 'x\u202ey']) {
+    const x = readVoiceAnswer(api({ message: 'm', hasMemo: true, asking: false, memo: full({ intent: t }) }), maskText);
+    assert.ok(x.memo, t); assert.equal(x.memo.intent, '', t);
+  }
+  assert.equal([...readVoiceAnswer(api({ message: 'm', hasMemo: true, asking: false, memo: full({ intent: 'い'.repeat(100) }) })).memo.intent].length, 60);
+  // 前の形(asking・intent・unsure 無し)も読む
+  const old = readVoiceAnswer(api({ message: 'm', hasMemo: true, memo: memo() }));
+  assert.equal(old.memo.intent, ''); assert.equal(old.memo.unsure, false);
+  // 型が違えば形の外
+  for (const b of [
+    api({ message: 'm', hasMemo: false, asking: 'yes', memo: EMPTY }),
+    api({ message: 'm', hasMemo: true, asking: false, memo: full({ intent: 3 }) }),
+    api({ message: 'm', hasMemo: true, asking: false, memo: full({ unsure: 'true' }) }),
+    api({ message: 'm', hasMemo: true, asking: false, memo: full({ bigArea: 'huge' }) }),
+    api({ message: 'm', hasMemo: true, asking: false, memo: full(), extra: 1 }),
+  ]) assert.equal(readVoiceAnswer(b).reason, 'shape');
+  assert.ok(BIG_AREAS.includes('maker'));
+  assert.ok(VOICE_SCHEMA.required.includes('asking'));
+  assert.ok(VOICE_SCHEMA.properties.memo.required.includes('intent') && VOICE_SCHEMA.properties.memo.required.includes('unsure'));
+});
+
+test('Q21-3 AI への決まり: 3 回まで・小さい頼みは聞かない・決まりの順・ASCII', () => {
+  assert.doesNotMatch(VOICE_SYSTEM_TEXT, /[^\x00-\x7f]/);
+  assert.doesNotMatch(VOICE_SYSTEM_TEXT, /askedOnce/);
+  for (const w of ['"mustMemo"', '"maxAsks"', '"lastMemo"', 'never ask about them', 'Their words win', 'Rule order matters', '"maker" only when "stage" is "all"']) assert.ok(VOICE_SYSTEM_TEXT.includes(w), w);
+  // 話がそれた時の決まりが、必ずメモの決まりより先(21-10 の 3)
+  assert.ok(VOICE_SYSTEM_TEXT.indexOf('not about using the editor') < VOICE_SYSTEM_TEXT.indexOf('If "mustMemo" is true'));
+});
+
+test('Q21-4 作り手に回る所の印: 画面の AI の一覧と 置き場の型/CLAUDE.md の〔印〕が同じ集まり', () => {
+  // 置き場の形(git の一番上が工房)では CLAUDE.md は一番上にある(ミスの記録 A-24・B-42)
+  const rules = fs.readFileSync(path.join(TEMPLATE_ROOT, 'CLAUDE.md'), 'utf8');
+  const inRules = new Set();
+  // 印の書き方を決める: 〔印: 小文字の英字(・で区切る)〕だけ。説明の行(〔印: …〕)のほかに、形の違う印があれば落ちる(コード点検 2026-12-13 の 12)
+  const marks = [...rules.matchAll(/〔印:[^〕]*〕/g)].map((m) => m[0]).filter((m) => m !== '〔印: …〕');
+  for (const m of marks) assert.match(m, /^〔印: [a-z]+(・[a-z]+)*〕$/, m);
+  for (const m of rules.matchAll(/〔印: ([a-z・]+)〕/g)) for (const t of m[1].split('・')) inRules.add(t);
+  assert.equal(inRules.size, 9);
+  const inPrompt = new Set(MAKER_AREAS.map(([t]) => t));
+  assert.deepEqual([...inRules].sort(), [...inPrompt].sort());
+  for (const t of inPrompt) assert.ok(VOICE_SYSTEM_TEXT.includes(`${t} = `), t);
+  assert.ok(rules.includes('人の言葉の行と食い違う時は、人の言葉を取ります'), 'Q21-5 の決まり');
 });

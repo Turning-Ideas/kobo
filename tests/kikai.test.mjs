@@ -260,6 +260,17 @@ test('K-7e 門(後): 直しが決まりの外で止まった時は、理由つ�
   assert.equal((await afterOf(fakeGh(), { claude: 'failure', dasu: 'skipped', redo: 'x' })).wrote, 'stopped');
 });
 
+test('K-7g 門(後): 断りの時は、理由があれば段の行の下に出す(@ は外れる)。理由が無ければ今までどおり', async () => {
+  const g = fakeGh({ pulls: { 12: runPull() } });
+  assert.equal((await afterOf(g, { refused: 'true', redo: 'どのボタンか分かりません @designer' })).wrote, 'stopped');
+  const st = lastState(g, 7);
+  assert.equal(st.state, 'stopped');
+  assert.ok(st.note.startsWith(NOTES.toMaker) && st.note.includes('どのボタンか分かりません') && !st.note.includes('@'), st.note);
+  const g2 = fakeGh({ pulls: { 12: runPull() } });
+  await afterOf(g2, { refused: 'true' });
+  assert.equal(lastState(g2, 7).note, NOTES.toMaker);
+});
+
 test('K-7f 門(前): 前の書きこみは、書く権限のある人の @claude だけ・今回の分は入れない・新しいほうから 5 つ', async () => {
   const c = (id, who, body) => ({ id, body, user: who, created_at: '' });
   const list = [

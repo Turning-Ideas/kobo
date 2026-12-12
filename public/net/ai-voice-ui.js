@@ -4,13 +4,17 @@
 // data-ai: voice・v-log・v-chip-*・v-input・v-send・v-self・v-count・v-sheet-open・v-memo(data-state)・v-add・v-skip・v-undo・
 //   v-sheet・v-summary・v-copy・v-save・v-clear・v-back・v-self-box・v-self-title・v-self-trouble・v-self-add・v-self-cancel・v-new
 import { NAMES, NOTICES } from '../v4/words.mjs';
-import { buildVoiceData, readVoiceAnswer, MAX_TURNS } from './ai-voice-schema.mjs';
+import { buildVoiceData, readVoiceAnswer, MAX_TURNS, MAX_ASKS } from './ai-voice-schema.mjs';
 import { readMemos, addMemo, removeMemo, clearMemos, restoreMemos, toMarkdown } from './ai-voice-memos.mjs';
 import { maskText, hasKeyLoose } from './ai-page-data.mjs';
 import { mountBig } from './ai-big-ui.js';
 
 const ROSTER_URL = '/%E5%90%8D%E7%B0%BF.json';
-const LONG_TURNS = 12; // 会話がこれより長いと「新しく始める」を出す
+// 会話がこれより長いと「新しく始める」を出す。メモのあとに残す 4 つ + 聞き返し 3 回 + 4 回目でも届く長さ(コード点検 2026-12-13 の 2)
+const LONG_TURNS = 16;
+// 1 つの頼み(メモが出るか、新しく始めるまで)で AI を呼ぶ上限(聞き返し 3 + メモ 1 + 決まり破りの頼み直し 1。設計書_使いながら直すAI 21-10 の 4)
+export const MAX_CALLS = 5;
+const KEEP_AFTER_MEMO = 4; // メモのあとに残す話(言い直しをつなぐ。21-10 の 1)
 
 export function mountVoice({ doc, make, button, studio, store, askVoice, needKey, hasKeyFn, win, fetchSame, kagi, ghRepo, ghBots }) {
   const el = make('div', 'ai-pane ai-voice');
@@ -101,7 +105,9 @@ export function mountVoice({ doc, make, button, studio, store, askVoice, needKey
 
   // ---- 状態 ----
   let turns = []; // { who:'me'|'ai', text }
-  let askedOnce = false;
+  let asked = 0;        // この頼みで聞き返した数(0〜MAX_ASKS)
+  let calls = 0;        // この頼みで AI を呼んだ数(MAX_CALLS まで)
+  let lastMemo = null;  // 直前のメモ(言い直しの時に AI に渡す)
   let busy = false;
   let ban = '';
   let clearedBackup = null;
@@ -127,6 +133,7 @@ export function mountVoice({ doc, make, button, studio, store, askVoice, needKey
     try { if (typeof studio.moveMode === 'function') c.mode = String(studio.moveMode()); } catch { /* \u7121\u3044 */ }
     try { if (typeof studio.width === 'function') { const wd = studio.width(); c.width = String(wd && typeof wd === 'object' ? wd.kind : wd); } } catch { /* none */ }
     if (ban) c.ban = ban;
+    if (big && typeof big.stage === 'string') c.stage = big.stage;
     return c;
   }
   // 自分で書くメモの場面: 開いている欄・動かし方・幅を画面の名前で(足す / 自由 / PC)
@@ -143,8 +150,9 @@ export function mountVoice({ doc, make, button, studio, store, askVoice, needKey
     box.setAttribute('data-ai', 'v-memo');
     box.dataset.state = 'new';
     box.appendChild(make('p', 'ai-card-what', m.title));
-    const rows = [[NAMES.vScene, m.scene], [NAMES.vTrouble, m.trouble], [NAMES.vIdea, m.idea], [NAMES.vWeight, `${NAMES[`v_${m.weight}`] || m.weight}${m.weightNote ? ` (${m.weightNote})` : ''}`]];
+    const rows = [[NAMES.vIntent, m.intent], [NAMES.vScene, m.scene], [NAMES.vTrouble, m.trouble], [NAMES.vIdea, m.idea], [NAMES.vWeight, `${NAMES[`v_${m.weight}`] || m.weight}${m.weightNote ? ` (${m.weightNote})` : ''}`]];
     for (const [k, v] of rows) if (v) box.appendChild(make('p', 'ai-card-why', `${k}: ${v}`));
+    if (m.unsure) { const u = make('p', 'ai-card-why', NOTICES.vUnsure); u.setAttribute('data-ai', 'v-unsure'); box.appendChild(u); }
     const acts = make('div', 'ai-card-acts');
     const status = make('span', 'ai-card-state');
     const addB = button('ai-btn ai-btn-main', NAMES.vAdd, () => {
@@ -179,36 +187,60 @@ export function mountVoice({ doc, make, button, studio, store, askVoice, needKey
     if (hasKeyLoose(text)) { input.value = ''; say(NOTICES.keyInText, 'error'); return false; } // 安全点検 中-1
     if (!(await hasKeyFn())) { needKey(() => send(text), () => { say(NOTICES.vNoKeyHint, 'ai'); input.value = text; }); input.value = ''; return false; }
     if (turns.length >= LONG_TURNS) { say(NOTICES.vLong, 'error'); showNew(); return false; }
+    if (calls >= MAX_CALLS) { say(NOTICES.vLimit, 'error'); showNew(); return false; }
     if (input.value.trim() === text) input.value = '';
     say(text, 'me');
     turns.push({ who: 'me', text });
-    const data = buildVoiceData({ turns, ctx: ctx(), askedOnce, maskFn: maskText });
     busy = true;
     sendBtn.disabled = true;
     const thinking = say(NOTICES.aiThinking, 'ai');
-    const r = await askVoice(data);
+    let ans = null;
+    let fail = null;
+    // 聞き返しを使いきったのに、AI がまだ聞き返した時は、出さずにもう一度だけ「メモを書いて」と頼む(21-10 の 4)
+    for (let again = 0; again < 2 && calls < MAX_CALLS; again++) {
+      const data = buildVoiceData({ turns, ctx: ctx(), asked, mustMemo: asked >= MAX_ASKS || again > 0, lastMemo, maskFn: maskText });
+      calls++;
+      const r = await askVoice(data);
+      // 届かなかった呼び出し(通信の失敗)は、この頼みの回数に数えない(コード点検 2026-12-13 の 9)
+      if (!r.ok) { calls--; fail = r; break; }
+      const a = readVoiceAnswer(r.body, maskText);
+      if (!a.ok) { fail = { answer: a }; break; }
+      if (a.asking && !a.memo && asked >= MAX_ASKS) continue;
+      ans = a;
+      break;
+    }
     thinking.remove();
     busy = false;
     sendBtn.disabled = false;
-    if (!r.ok) {
-      say(r.message, 'error');
+    if (fail && !fail.answer) {
+      say(fail.message, 'error');
       say(NOTICES.vNoKeyHint, 'ai');
-      if (r.retryKey) needKey(() => send(text), () => {});
+      if (fail.retryKey) needKey(() => send(text), () => {});
       turns.pop();
       return false;
     }
-    const ans = readVoiceAnswer(r.body, maskText);
-    if (!ans.ok) { say(NOTICES[ans.reason === 'refusal' ? 'aiRefusal' : ans.reason === 'cut' ? 'aiCut' : 'aiShape'], 'error'); say(NOTICES.vNoKeyHint, 'ai'); return false; }
+    if (fail) { const reason = fail.answer.reason; say(NOTICES[reason === 'refusal' ? 'aiRefusal' : reason === 'cut' ? 'aiCut' : 'aiShape'], 'error'); say(NOTICES.vNoKeyHint, 'ai'); return false; }
+    if (!ans) { say(calls >= MAX_CALLS ? NOTICES.vLimit : NOTICES.vMustFail, 'error'); showNew(); return false; }
     if (ans.message) { say(ans.message, 'ai'); turns.push({ who: 'ai', text: ans.message }); }
-    if (ans.memo) { memoCard(ans.memo); big.card(ans.memo, ans.bigArea); askedOnce = false; turns = []; } else askedOnce = true;
-    if (turns.length > MAX_TURNS * 2) turns = turns.slice(-MAX_TURNS);
+    // 下書きが確かめで落ちた時・字が出せない答えの時は、何も出ない画面にしない(コード点検 2026-12-13 の 6・7)
+    if (ans.dropped) say(NOTICES.vDropped, 'error');
+    else if (!ans.memo && !ans.message) say(NOTICES.aiShape, 'error');
+    if (ans.memo) {
+      memoCard(ans.memo);
+      big.card(ans.memo, ans.bigArea);
+      lastMemo = ans.memo;
+      asked = 0;
+      calls = 0;
+      turns = turns.slice(-KEEP_AFTER_MEMO);
+    } else if (ans.asking && !ans.dropped && ans.message) asked = Math.min(asked + 1, MAX_ASKS); // 話がそれた時・落ちたメモ・人に見えない聞き返しは数えない(21-10 の 3)
+    if (turns.length > LONG_TURNS) turns = turns.slice(-MAX_TURNS); // LONG_TURNS の検査の後に足した分だけ、念のため切る
     return true;
   }
 
   let newBtn = null;
   function showNew() {
     if (newBtn) return;
-    newBtn = button('ai-btn', NAMES.vNew, () => { turns = []; askedOnce = false; newBtn.remove(); newBtn = null; say(NOTICES.vHello, 'ai'); input.focus(); });
+    newBtn = button('ai-btn', NAMES.vNew, () => { turns = []; asked = 0; calls = 0; lastMemo = null; newBtn.remove(); newBtn = null; say(NOTICES.vHello, 'ai'); input.focus(); });
     newBtn.setAttribute('data-ai', 'v-new');
     log.appendChild(newBtn);
   }
@@ -229,6 +261,7 @@ export function mountVoice({ doc, make, button, studio, store, askVoice, needKey
     if (!r.ok) { selfErr.textContent = addMemoReason(r); selfErr.hidden = false; return; }
     selfBox.hidden = true;
     say(NOTICES.vAdded, 'ai');
+    asked = 0; calls = 0; // 自分で書いたら、この頼みは終わり(21-10 の 4)
     render();
   }
 

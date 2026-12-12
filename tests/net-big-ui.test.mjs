@@ -458,3 +458,58 @@ test('UI-18 画面の段(gh-config の STAGE)と機械の段(機械/設定.json 
   assert.ok(['all', 'stage1'].includes(cfg.STAGE));
   assert.equal(cfg.STAGE, loadConfig().stage);
 });
+
+test('UI-21 頼みを確かめてから送る(設計書 21 章): 本文に「つまり」と「ここまで」・作り手に回る所は [それでも頼む]・新しいカードが出たら前のカードは押せない', async () => {
+  const memo = { title: '見出しを大きく', scene: '喫茶店のテンプレートの見出し', trouble: '小さい', idea: '大きく', intent: '見出しの字を今より大きくしたい' };
+  const body = requestText(memo, 'look').body.split('\n');
+  assert.equal(body[0], `${NOTICES.bigQIntent}: ${memo.intent}`, '1 行目が「つまり」');
+  assert.equal(body.at(-1), `${NAMES.bigWhere}: ${NAMES.bigLook}`);
+  assert.equal(requestText({ ...memo, unsure: true }, 'look').body.split('\n').at(-1), NOTICES.bigUnsureLine);
+  assert.ok(!requestText({ ...memo, intent: '' }, 'look').body.includes(NOTICES.bigQIntent), 'つまりが空なら行を出さない');
+  assert.ok(!requestText({ ...memo, intent: `鍵 ${GH_KEY}` }, 'look').body.includes(GH_KEY.slice(0, 15)), 'つまりの字も伏せる');
+  // 大きさで分けない・作り手に回る所も段「全部」ならカード(21-12・Q21-4)
+  assert.equal(whereName('maker'), NAMES.bigMaker);
+  assert.equal(showCard('maker', 'all'), true); assert.equal(showCard('maker', 'stage1'), false);
+  const api = { parseRepo: () => ({ owner: 'kobo-org', repo: 'kobo-site' }) };
+  const env = makeFakeEnv();
+  const ui = mountBig({ ...env, repo: 'kobo-org/kobo-site', gh: api, stage: 'all' });
+  assert.equal(ui.stage, 'all');
+  const a = ui.card({ ...memo, unsure: true }, 'maker');
+  assert.equal(env.byAi(a, 'big-ask')[0].textContent, NAMES.bigAskAnyway);
+  assert.equal(env.byAi(a, 'big-maker').length, 1);
+  assert.equal(env.byAi(a, 'big-unsure').length, 1);
+  assert.ok(env.findAll(a, (e) => e.textContent === `${NAMES.vIntent}: ${memo.intent}`).length === 1);
+  const b = ui.card(memo, 'look');
+  assert.equal(env.byAi(b, 'big-ask')[0].textContent, NAMES.bigAsk);
+  assert.equal(a.dataset.state, 'old');
+  assert.equal(env.byAi(a, 'big-ask')[0].disabled, true);
+  assert.equal(env.byAi(a, 'big-state')[0].textContent, NOTICES.bigNewer);
+  assert.equal(b.dataset.state, 'new');
+  assert.equal(env.byAi(b, 'big-ask')[0].disabled, false);
+  // 小さい頼み(字の大きさ 1 つ)も段 1 でカードが出る
+  const env1 = makeFakeEnv();
+  assert.ok(mountBig({ ...env1, repo: 'kobo-org/kobo-site', gh: api, stage: 'stage1' }).card({ title: '本文の字を 1 つ大きく', idea: '16 を 17 に' }, 'look'));
+});
+
+test('UI-22 本文の面を通らずに頼みは送らない。本文の面を開いたまま新しい下書きが来たら、面を閉じて送らない。カードを出さない下書きでも前のカードは止まる(コード点検 2026-12-13 の 5・11)', async () => {
+  let n = 0;
+  const api = { parseRepo: () => ({ owner: 'kobo-org', repo: 'kobo-site' }), createRequest: async () => { n++; return { ok: true, issue: 50 }; }, readComments: async () => ({ ok: true, comments: [] }), readState: () => null };
+  const env = makeFakeEnv();
+  const ui = mountBig({ ...env, repo: 'kobo-org/kobo-site', gh: api, stage: 'stage1' });
+  const a = ui.card({ title: '見出し', idea: '大きく' }, 'look');
+  await env.byAi(a, 'big-ask')[0].click();
+  const bodySheet = ui.sheets.find((s) => s.getAttribute('data-ai') === 'big-body');
+  assert.equal(bodySheet.hidden, false);
+  assert.equal(n, 0, '[頼む] だけでは送らない');
+  // 段 1 で、カードを出さない下書き(工房の動き)が来た: 前のカードは止まり、開いていた本文の面も閉じる
+  assert.equal(ui.card({ title: '保存を速く', idea: '速く' }, 'none'), null);
+  assert.equal(a.dataset.state, 'old');
+  assert.equal(bodySheet.hidden, true);
+  await env.byAi(bodySheet, 'big-body-send')[0].click();
+  assert.equal(n, 0, '閉じた面の送るを押しても送らない');
+  // 新しいカードは、本文の面の送るで 1 回だけ送る
+  const b = ui.card({ title: '見出し', idea: 'もっと大きく' }, 'look');
+  await env.byAi(b, 'big-ask')[0].click();
+  await env.byAi(bodySheet, 'big-body-send')[0].click();
+  assert.equal(n, 1);
+});
