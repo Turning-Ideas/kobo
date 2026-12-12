@@ -28,7 +28,7 @@ test('TB-1 デザイナーの手引き: 工房の鍵を貼るだけ。GitHub の
   assert.match(t, /GitHub のアカウントは要りません/);
   assert.match(t, /依頼者/);
   for (const old of [/Fine-grained tokens/, /Resource owner/, /\[Join\]/, /承認するまで使えません/, /Generate token/]) assert.doesNotMatch(t, old, String(old));
-  const prep = t.slice(t.indexOf('## はじめに 1 回だけ'), t.indexOf('## 頼む'));
+  const prep = t.slice(t.indexOf('## はじめに(端末ごとに 1 回の準備)'), t.indexOf('## 頼む'));
   assert.ok((prep.match(/^### /gm) || []).length <= 3, '準備は 3 節まで');
 });
 
