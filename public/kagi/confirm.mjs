@@ -52,6 +52,14 @@ export async function review({ job, key, repo = cfg.REPO, bots = cfg.BOTS, fetch
   return { ok: true, lines };
 }
 
+// この端末が「押す人の名簿」にあるか。戻り true / false / null(読めなかった。分からない時は止めない)。
+// 名簿に無い端末の署名では機械が動かないので、書く前に知らせる(書いても何も起きない頼みの欄を作らせない)
+export async function deviceOnRoster({ device, key, repo = cfg.REPO, fetchFn }) {
+  const r = await gh.readRoster({ key, repo, fetchFn });
+  if (!r.ok) return null;
+  return r.devices.some((d) => d.x === device.publicJwk.x && d.y === device.publicJwk.y);
+}
+
 // 押した時に行う(署名して書く)。戻り gh-call の結果
 export async function perform({ job, body, key, device, repo = cfg.REPO, fetchFn, store }) {
   const sign = signerOf(device, repo);
@@ -208,6 +216,8 @@ export async function startConfirm({ win = globalThis.window, doc = globalThis.d
   root.append(acts, devBox);
   acts.append(noB, okB);
   if (!rv.ok) { say.textContent = rv.why; okB.hidden = true; return; }
+  // 端末が名簿に無い時は、書かずに、持ち主に渡す字を開いて見せる(名簿が読めない時は止めない)
+  if ((await deviceOnRoster({ device, key })) === false) { say.textContent = W.noDevice; okB.hidden = true; devBox.open = true; return; }
   say.textContent = W.waitHand;
   hand.show(); front(); // 中身を出した今から 1 秒と手の動きを数える
   okB.addEventListener('click', async () => {

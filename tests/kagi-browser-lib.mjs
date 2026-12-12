@@ -99,7 +99,13 @@ export async function catchPopups(cdp, prefix, onAttach) {
 }
 
 // 確かめの窓で、人と同じように「前に来て・手を動かし・1 秒待って」押す
-export async function pressConfirm(cdp, sessionId, { cancel = false, wait = 15000, handMs = 1100 } = {}) {
+// 確かめの窓の絵を撮る(手引きの絵に使う)
+export async function shotOf(cdp, sessionId, file) {
+  const r = await cdp.send('Page.captureScreenshot', { format: 'png' }, sessionId);
+  fs.writeFileSync(file, Buffer.from(r.data, 'base64'));
+}
+
+export async function pressConfirm(cdp, sessionId, { cancel = false, wait = 15000, handMs = 1100, shots = null } = {}) {
   const S = (m, p) => cdp.send(m, p, sessionId);
   const ev = async (expr) => { const r = await S('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true }); return r.result ? r.result.value : null; };
   const t = Date.now();
@@ -114,12 +120,19 @@ export async function pressConfirm(cdp, sessionId, { cancel = false, wait = 1500
   await S('Page.bringToFront').catch(() => {});
   await ev(`document.querySelector(${JSON.stringify(sel)}).scrollIntoView({ block: 'center' }); true`);
   await ev("window.__pm = 0; document.addEventListener('pointermove', () => { window.__pm++; }, true); window.dispatchEvent(new Event('focus')); true");
+  if (shots && shots.before) await shotOf(cdp, sessionId, shots.before); // 押せない時(中身を読む 1 秒の間)
+  if (shots && shots.device) { // 端末の字の欄を開いた所
+    await ev("(() => { const d = document.querySelector('.k-device'); if (d) { d.open = true; d.scrollIntoView({ block: 'center' }); } return true; })()");
+    await shotOf(cdp, sessionId, shots.device);
+    await ev(`(() => { const d = document.querySelector('.k-device'); if (d) d.open = false; document.querySelector(${JSON.stringify(sel)}).scrollIntoView({ block: 'center' }); return true; })()`);
+  }
   await sleep(handMs);
   const r = await ev(`(() => { const b = document.querySelector(${JSON.stringify(sel)}); const x = b.getBoundingClientRect(); return { x: x.left + x.width / 2, y: x.top + x.height / 2, off: b.disabled }; })()`);
   await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: r.x - 5, y: r.y - 5 });
   await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: r.x, y: r.y });
   await sleep(50);
   const before = await ev(`document.querySelector(${JSON.stringify(sel)}).disabled`);
+  if (shots && shots.ready) await shotOf(cdp, sessionId, shots.ready); // 押せる時
   await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: r.x, y: r.y, button: 'left', buttons: 1, clickCount: 1 });
   await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: r.x, y: r.y, button: 'left', buttons: 0, clickCount: 1 });
   const seen = await ev("({ focus: document.hasFocus(), vis: document.visibilityState, pm: window.__pm, w: innerWidth, h: innerHeight })");
