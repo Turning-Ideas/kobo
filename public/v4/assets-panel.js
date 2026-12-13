@@ -53,6 +53,12 @@ export function usageOf(site) {
       if (e[K.kind] === 'image' && isObj(c) && typeof c[K.assets] === 'string') m.set(c[K.assets], (m.get(c[K.assets]) || 0) + 1);
     });
   }
+  // the workspace outside the page (design v4 ch.9) also uses images: count them so they are not hidden by mistake
+  const ws = site['\u4f5c\u696d\u30b9\u30da\u30fc\u30b9'];
+  if (Array.isArray(ws)) for (const it of ws) if (isObj(it)) walk(it['\u8981\u7d20'], (e) => {
+    const c = e[K.body];
+    if (e[K.kind] === 'image' && isObj(c) && typeof c[K.assets] === 'string') m.set(c[K.assets], (m.get(c[K.assets]) || 0) + 1);
+  });
   return m;
 }
 export function canUseOn(site, selectedId, asset) {

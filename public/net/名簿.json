@@ -148,7 +148,10 @@
   "v4/text-edit.js",
   "v4/tree.css",
   "v4/tree.js",
-  "v4/words.mjs"
+  "v4/words.mjs",
+  "v4/workspace-core.mjs",
+  "v4/workspace.css",
+  "v4/workspace.js"
  ],
  "フォルダ": [
   "core/",

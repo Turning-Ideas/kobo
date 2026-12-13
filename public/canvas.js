@@ -442,7 +442,7 @@ export function mountCanvas(工房, stage, doc = document, win = window, opts = 
       const w = 工房.今の幅();
       frame.style.width = `${w.幅}px`;
       frame.style.height = `${h}px`;
-      frame.style.transform = w.縮め < 1 ? `scale(${w.縮め})` : '';
+      frame.style.transform = w.縮め !== 1 ? `scale(${w.縮め})` : ''; // 1 より大きい縮め(作業スペースのズームイン。第 4 版 9-3)も効く
       box.style.width = `${Math.round(w.幅 * w.縮め)}px`;
       box.style.height = `${Math.round(h * w.縮め)}px`;
     },

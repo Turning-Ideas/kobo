@@ -335,7 +335,7 @@ async function main() {
     await pressEsc(pg);
     await release(pg, mid);
     ok('W7-2b 端から 40px 以内へ引くと自動でスクロール(下の端: 1 秒に 200px 以上。上の端: 戻る)・端から離れると止まる', sBefore.scrollMax > 400 && sB - sA >= 200 && sC0 - sC >= 100 && Math.abs(sD - sD0) <= 1, { 動ける幅: sBefore.scrollMax, 下で: Math.round(sB - sA), 秒: dt, 上で戻った: Math.round(sC0 - sC), 真ん中で動いた: sD - sD0, 動かす間の線: guidesWhileScroll });
-    await pg.ev('window.v4studio.el.stage.scrollTop = 0');
+    await pg.ev('window.v4studio.el.stage.scrollTop = (window.v4studio.workspace ? window.v4studio.workspace.homeTop() : 0)'); // 作業スペースの広い地では 0 が画面の上ではない(第 4 版 9 章)
     await settle(pg);
 
     // Esc で取り消し: 引いている途中で Esc → 線も写しも消え、site は差 0・履歴も増えない。そのあと離しても変わらない

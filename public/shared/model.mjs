@@ -670,7 +670,29 @@ function checkDate(ctx, place, v, name) {
 }
 
 const SITE_KEYS = ['形の版', 'id', '名前', '作った日時', '保存した日時', '保存の番号', '幅', '境目', 'ページ', '絵'];
-const SITE_KEYS_ALLOWED = new Set([...SITE_KEYS, '元のテンプレート']); // 元のテンプレートは無くてよい(3-1)
+const SITE_KEYS_ALLOWED = new Set([...SITE_KEYS, '元のテンプレート', '作業スペース']); // 元のテンプレート・作業スペースは無くてよい(3-1・第 4 版 9-2)
+
+// 作業スペース(第 4 版 9-2): ページの外に置いておく部品。書き出し・下見には入らない(render.mjs はページだけを描く)
+export const WORKSPACE_LIMITS = Object.freeze({ 数: 50, 場所: [-20000, 20000], 幅: [10, 2000] });
+const WS_ITEM_KEYS = ['要素', '左', '上', '幅'];
+function checkWorkspace(ctx, list) {
+  if (!Array.isArray(list)) return bad(ctx, '作業スペース', '形が違う', '作業スペースは 並びで書いてください');
+  if (list.length > WORKSPACE_LIMITS.数) return bad(ctx, '作業スペース', '上限', `作業スペースに置けるのは ${WORKSPACE_LIMITS.数} 個までです`);
+  const keep = ctx.seenIds;
+  ctx.seenIds = new Set(); // id の重なりは作業スペースの中だけで見る(ページの id とは別の帳面)
+  try {
+    list.forEach((it, i) => {
+      const pl = `作業スペース[${i}]`;
+      if (!isObj(it)) return bad(ctx, pl, '形が違う', '作業スペースの物は 名前と値の組で書いてください');
+      checkKeys(ctx, pl, it, new Set(WS_ITEM_KEYS), WS_ITEM_KEYS);
+      for (const k of ['左', '上']) if (has(it, k) && !inRange(it[k], WORKSPACE_LIMITS.場所)) bad(ctx, `${pl}/${k}`, '範囲外', `作業スペースの${k}は ${WORKSPACE_LIMITS.場所[0]}〜${WORKSPACE_LIMITS.場所[1]} の整数です`);
+      if (has(it, '幅') && !inRange(it.幅, WORKSPACE_LIMITS.幅)) bad(ctx, `${pl}/幅`, '範囲外', `作業スペースの幅は ${WORKSPACE_LIMITS.幅[0]}〜${WORKSPACE_LIMITS.幅[1]} の整数です`);
+      if (has(it, '要素')) checkTree(ctx, `${pl}/要素`, it.要素);
+    });
+  } finally {
+    ctx.seenIds = keep;
+  }
+}
 
 export function checkSite(site) {
   const ctx = makeCtx();
@@ -716,6 +738,7 @@ export function checkSite(site) {
     fixed('境目', { tablet: 1023, phone: 767 });
     if (has(site, 'ページ')) checkPages(ctx, site.ページ);
     if (has(site, '絵')) checkAssets(ctx, site.絵);
+    if (has(site, '作業スペース')) checkWorkspace(ctx, site.作業スペース);
   } catch {
     bad(ctx, '', '確かめられない', '確かめている途中で問題が起きました');
   }

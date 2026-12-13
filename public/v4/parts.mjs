@@ -20,6 +20,7 @@ export const PARTS = [
   'kits-panel.js',     // W19 テンプレートの欄
   'motion-panel.js',   // W19 右の欄の動き
   'box-fit.js',        // F4  はみ出したら箱を伸ばす見張り
+  'workspace.js',      // 第 4 版 9 章 画面の外の作業スペース(パン・ズーム・置く・入れる・出す)
   'start.js',          // W23 はじめの画面
 ];
 export default PARTS;

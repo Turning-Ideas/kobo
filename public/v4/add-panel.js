@@ -606,6 +606,7 @@ export function mount(studio) {
       if (was && !cancel) res = compute(d.key, e);
       endDrag();
       try { card.releasePointerCapture(e.pointerId); } catch { /* not captured */ }
+      if (was && !cancel && (!res || !res.ok) && studio.workspace && typeof studio.workspace.dropKey === 'function' && studio.workspace.dropKey(d.key, e)) return; // let go on the workspace (design v4 ch.9): keep it there, not in the page
       if (!was || cancel || !res || !res.ok) return; // outside the page / over the pane / Esc: add nothing
       put(d.key, targetOf(res, studio.width().kind));
     };

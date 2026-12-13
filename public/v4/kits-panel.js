@@ -272,6 +272,8 @@ export function mount(studio) {
       if (was && !cancel) res = compute(d.id, e);
       endDrag();
       try { card.releasePointerCapture(e.pointerId); } catch { /* not captured */ }
+      if (was && !cancel && (!res || !res.ok) && PART_IDS.includes(d.id) && studio.workspace && typeof studio.workspace.dropWith === 'function'
+        && studio.workspace.dropWith((draft, pageId, target) => placeKit(draft, pageId, d.id, target, studio.site.read()[Q.assets] || []), e, d.id === 'kitProductCard' ? 640 : 320)) return; // let go on the workspace (design v4 ch.9)
       if (!was || cancel || !res || !res.ok) return;
       if (!PART_IDS.includes(d.id)) { applyTo(res.id, d.id); return; }
       putPart(d.id, targetOf(res, studio.width().kind));

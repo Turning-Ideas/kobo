@@ -82,6 +82,8 @@ export const NAMES = {
   bigQWhere: 'どこを', bigQTrouble: 'どう困る', bigQWant: 'どうしたい',
   // 頼みを確かめてから送る(設計書_使いながら直すAI 21 章)
   vIntent: 'つまり', bigMaker: '守りの所', bigAskAnyway: 'それでも頼む',
+  // 画面の外の作業スペース(設計書 第 4 版 9 章。workspace.js)
+  workspace: '作業スペース', zoomIn: '大きく', zoomOut: '小さく',
 };
 
 // 部品・動きの 24 個(4-2 の 25 個から問い合わせを除く)。名前は NAMES の同じキー。
@@ -136,6 +138,12 @@ export const NOTICES = {
   cannotDropHere: 'この中には入れられません',
   tooDeep: 'これ以上は深くできません',
   tooMany: 'これ以上は増やせません',
+  wsHint: '離すと作業スペースに置きます',
+  wsOut: 'ページから外して作業スペースに置きました',
+  wsPut: '作業スペースに置きました',
+  wsIn: 'ページに入れました',
+  wsFull: '作業スペースは50個までです',
+  wsRemoved: '作業スペースから消しました',
   tooSmall: 'これより小さくはできません',
   frameStopped: '窓を止めました',
   widthReset: '上の幅に戻しました',
