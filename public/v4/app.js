@@ -18,6 +18,7 @@
 //     page() / selectPage(id)           今のページ id
 //     width() -> {kind:'pc'|'tablet'|'phone', px:1280|768|390, zoom:1 以下の数}    setWidth(kind)
 //     moveMode() -> 'free'|'flow'       効いている動かし方(PC の幅=選んだ方・はじめは 'free'。タブレット・スマホの幅の間は 'flow' に固定)
+//     setZoom(z|null) / zoomFit() / zoomIsAuto()   縮めを決める(0.1〜2。null=自動=真ん中の幅に合わせる)。作業スペースのズーム(第 4 版 9-3)
 //     setMoveMode('free'|'flow')        選ぶ(固定の間・読むだけの間は選んだ方だけ覚える/押す所は aria-disabled)。効いている方が変わると emit {type:'moveMode', value}
 //     canvas                            真ん中の窓(canvas.js の口: edit(id) は startEdit=編集を始める・測り・ドラッグできる・試し中・状態)
 //     tryMotion(id) -> bool             その物の動きを窓で 1 回見せる
@@ -129,6 +130,8 @@ let selected = null;
 let curPage = null;
 let widthKind = 'pc';
 let zoom = 1;
+let userZoom = null; // 人が選んだ縮め(null = 今までの自動。真ん中の幅に合わせる)。作業スペース(設計書 第 4 版 9-3)の[大きく][小さく]・Ctrl+ホイール
+export const ZOOM_RANGE = Object.freeze([0.1, 2]);
 let assetList = null;
 let readOnly = false;
 let leaving = false;
@@ -268,12 +271,21 @@ function notify(text, opt = {}) {
 }
 
 function currentWidth() { return { kind: widthKind, px: WIDTHS[widthKind], zoom }; }
+// 縮めを決める(null = 自動に戻す)。範囲 10%〜200%。変われば type 'width' を出す(fit の中)
+function setZoom(z) {
+  if (z === null || z === undefined) userZoom = null;
+  else if (typeof z === 'number' && Number.isFinite(z)) userZoom = Math.max(ZOOM_RANGE[0], Math.min(ZOOM_RANGE[1], Math.round(z * 1000) / 1000));
+  else return false;
+  fit();
+  return true;
+}
 
 function fit() {
   const stage = $('v4-stage');
   const px = WIDTHS[widthKind];
   const avail = Math.floor(stage.clientWidth * FIT_RATIO);
-  const next = avail > 0 && avail < px ? Math.max(0.1, avail / px) : 1;
+  const auto = avail > 0 && avail < px ? Math.max(0.1, avail / px) : 1;
+  const next = userZoom === null ? auto : userZoom;
   const changed = Math.abs(next - zoom) > 0.001;
   zoom = next;
   $('v4-screen').style.width = `${Math.round(px * zoom)}px`;
@@ -366,6 +378,9 @@ const studio = {
   setWidth,
   moveMode,
   setMoveMode,
+  setZoom,
+  zoomFit: () => setZoom(null),
+  zoomIsAuto: () => userZoom === null,
   get canvas() { return canvasHandle; },
   // 窓の口の名前は「試す」(canvas.js の戻りの名前)。K の表と同じく、字の番号で書く
   tryMotion: (id) => (canvasHandle && typeof canvasHandle['\u8a66\u3059'] === 'function' ? !!canvasHandle['\u8a66\u3059'](id) : false),

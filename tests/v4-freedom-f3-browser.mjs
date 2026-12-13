@@ -238,7 +238,7 @@ async function main() {
       await undoOnce(pg);
 
       // 長いページを下までスクロールしてから置く(地のスクロールは変わらない)
-      await pg.ev('(() => { const s = document.getElementById("v4-stage"); s.scrollTop = s.scrollHeight; })()');
+      await pg.ev('(() => { const s = document.getElementById("v4-stage"); s.scrollTop = window.v4studio.workspace ? window.v4studio.workspace.homeBottom() : s.scrollHeight; })()');
       await sleep(400);
       const far = await pg.ev(inPage(Q_TOP));
       const sc = await pg.ev('(() => { const r = document.getElementById("v4-stage").getBoundingClientRect(); const f = document.querySelector(".canvas-frame").getBoundingClientRect(); return { x: f.left + f.width * 0.7, y: r.top + r.height * 0.4 }; })()');
@@ -246,7 +246,7 @@ async function main() {
       const a2 = await placeFree(pg, ADD('button'), { x: sc.x, y: sc.y, px: pp.px, py: pp.py }, 'free-scrolled-1280');
       ok('① 自由: 下までスクロールしてから置いても、その点に入る・地の scrollTop は変わらない', far > 100 && a2.数 === 1 && a2.差 && a2.差[0] <= 2 && a2.差[1] <= 2 && Math.abs(a2.スクロール[0] - a2.スクロール[1]) <= 1 && Math.abs(far - a2.スクロール[1]) <= 1, { 下まで: far, ...a2 });
       await undoOnce(pg);
-      await pg.ev('document.getElementById("v4-stage").scrollTop = 0');
+      await pg.ev('document.getElementById("v4-stage").scrollTop = (window.v4studio.workspace ? window.v4studio.workspace.homeTop() : 0)');
       await sleep(200);
 
       // 基本の「箱」を自由で置く → 0×0 で見えなくならない(幅 320・高さ 160)
@@ -259,11 +259,11 @@ async function main() {
 
       // 根の外(下の空いた所)→ 根の中に、その点の左・上で
       const rootR = await call(pg, Q_RECT, 'e1');
-      await pg.ev('(() => { const s = document.getElementById("v4-stage"); s.scrollTop = s.scrollHeight; })()');
+      await pg.ev('(() => { const s = document.getElementById("v4-stage"); s.scrollTop = window.v4studio.workspace ? window.v4studio.workspace.homeBottom() : s.scrollHeight; })()');
       await sleep(300);
       const below = await pg.ev('(() => { const f = document.querySelector(".canvas-frame").getBoundingClientRect(); const r = document.getElementById("v4-screen").getBoundingClientRect(); return { y: r.bottom, fb: f.bottom }; })()');
       ok('見本: 根の外の点の確かめは、Node の試験(tests/v4-place-mode.test.mjs)。ここでは根の四角が測れる', !!rootR, { 根: rootR, below });
-      await pg.ev('document.getElementById("v4-stage").scrollTop = 0');
+      await pg.ev('document.getElementById("v4-stage").scrollTop = (window.v4studio.workspace ? window.v4studio.workspace.homeTop() : 0)');
       await sleep(200);
     }
 
@@ -432,7 +432,7 @@ async function main() {
       const stw = await call(pg, Q_PM);
       ok('⑥ 置くモードの間も、ホイールで地がスクロールする(置くモードは続く)', scrolled && stw.受け面 === 1, { t0, 後: await pg.ev(inPage(Q_TOP)), 受け面: stw.受け面 });
       await key(pg, ESC);
-      await pg.ev('document.getElementById("v4-stage").scrollTop = 0');
+      await pg.ev('document.getElementById("v4-stage").scrollTop = (window.v4studio.workspace ? window.v4studio.workspace.homeTop() : 0)');
       await sleep(200);
     }
 

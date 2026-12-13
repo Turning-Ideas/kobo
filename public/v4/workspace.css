@@ -1,0 +1,48 @@
+/* 画面の外の作業スペース(設計書 第 4 版 9 章。workspace.js) */
+.v4-stage.v4-ws-on { position: relative; padding: 0; overflow: auto; overflow-anchor: none; } /* 見る場所は workspace.js の layout が守る(ブラウザの自動のずらしと二重にしない) */
+.v4-stage.is-space, .v4-stage.is-space * { cursor: grab; }
+.v4-stage.is-panning, .v4-stage.is-panning * { cursor: grabbing; }
+
+/* 広い地: 白い画面と作業スペースの物を、決まった所に置く。うすい点の目(ページとの違いが分かるように) */
+.v4-ws-world {
+  position: absolute; left: 0; top: 0; min-width: 100%; min-height: 100%;
+  background-color: var(--bg);
+  background-image: radial-gradient(circle, #c3cad8 1px, transparent 1.2px);
+  background-size: 24px 24px;
+}
+.v4-stage.v4-ws-on > .v4-screen { position: absolute; margin: 0; z-index: 1; }
+.v4-ws-layer { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 2; }
+
+/* 作業スペースの物 1 つ */
+.v4-ws-item { position: absolute; box-sizing: border-box; background: #fff; box-shadow: 0 1px 4px rgba(26, 31, 43, 0.28); border-radius: 2px; }
+.v4-ws-item.is-selected { outline: 2px solid var(--accent); outline-offset: 2px; }
+.v4-ws-item.is-dragging { opacity: 0.72; z-index: 30; pointer-events: none; box-shadow: 0 6px 18px rgba(26, 31, 43, 0.35); }
+.v4-ws-item[data-into="true"] { outline: 2px dashed var(--accent); }
+.v4-ws-item[data-into="false"] { outline: 2px dashed #b91c1c; }
+.v4-ws-clip { position: absolute; inset: 0; overflow: hidden; }
+.v4-ws-host .canvas-note { display: none; }
+.v4-ws-host .canvas-box { margin: 0; }
+.v4-ws-grab { position: absolute; inset: 0; cursor: grab; touch-action: none; }
+.v4-ws-grab:hover { outline: 1px solid var(--accent); }
+
+/* ページの物を外へ引いている時の写し */
+.v4-ws-ghost {
+  position: fixed; z-index: 40; pointer-events: none; box-sizing: border-box;
+  border: 2px dashed var(--accent); background: rgba(29, 78, 216, 0.1); border-radius: 4px;
+}
+.v4-ws-ghost > span {
+  position: absolute; left: 0; top: -26px; white-space: nowrap; padding: 1px 8px; font-size: 13px;
+  color: var(--accent-ink); background: var(--accent); border-radius: 4px;
+}
+
+/* 右下のズーム */
+.v4-ws-zoombar {
+  position: absolute; right: 96px; bottom: 6px; z-index: 5; display: flex; gap: 4px;
+  padding: 2px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+}
+.v4-ws-zb {
+  font: inherit; font-size: 13px; line-height: 1; padding: 5px 10px; color: var(--ink);
+  background: transparent; border: 0; border-radius: 12px; cursor: pointer;
+}
+.v4-ws-zb:hover { background: #dce6fb; }
+.v4-ws-zb:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
