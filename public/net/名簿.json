@@ -50,10 +50,12 @@
   "shared/kits-js-d.mjs",
   "shared/kits-parts-a.mjs",
   "shared/kits-parts-b.mjs",
+  "shared/kits-parts-c.mjs",
   "shared/kits.mjs",
   "shared/model.mjs",
   "shared/motion.js",
   "shared/render.mjs",
+  "shared/wire-css.mjs",
   "templates/cafe/site.json",
   "templates/cafe/見本.png",
   "templates/event/site.json",
@@ -151,7 +153,8 @@
   "v4/words.mjs",
   "v4/workspace-core.mjs",
   "v4/workspace.css",
-  "v4/workspace.js"
+  "v4/workspace.js",
+  "v4/wire.js"
  ],
  "フォルダ": [
   "core/",

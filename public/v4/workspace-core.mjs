@@ -15,6 +15,7 @@
 //   putIn(draft, pageId, id, target) -> {ok, id} | {ok:false, reason}   作業スペースからページへ(target は add-panel の targetOf と同じ形)
 //   previewSite(site, item) -> 作業スペースの物 1 つだけを中身にしたサイト(小さな窓で描くため。ページは 1 枚・作業スペースは無し)
 //   pageIds(site) / reId(el, used) / countOf(el) / heightOfTree(el)
+//   findWsElement(site, itemId, elId) / removeInItem(draft, itemId, elId) / pickInItem(item, pt, items, clsOf)   (第 4 版 10 章: 物の中の子を選ぶ・見た目)
 
 import { LIMITS, WORKSPACE_LIMITS, walkElements } from '../shared/model.mjs';
 
@@ -255,6 +256,46 @@ export function putIn(draft, pageId, id, target) {
   draft[K.ws].splice(f.index, 1);
   dropIfEmpty(draft);
   return { ok: true, id: el.id };
+}
+
+// ---------- 作業スペースの物の中の要素(第 4 版 10 章: 右の欄の見た目を、作業スペースの物にも効かせる) ----------
+// findWsElement(site, itemId, elId) -> 要素(作業スペースの物 itemId の木の中の elId)か null
+export function findWsElement(site, itemId, elId) {
+  const f = findItem(site, itemId);
+  if (!f || typeof elId !== 'string') return null;
+  const loc = locate(f.item[K.el], elId);
+  return loc ? loc.el : null;
+}
+// findWsRoot(site, itemId) -> 作業スペースの物の木の根(無ければ null)。リンクの「箱」の候補を、その木の中だけから出す時に使う
+export function findWsRoot(site, itemId) {
+  const f = findItem(site, itemId);
+  return f ? f.item[K.el] : null;
+}
+// removeInItem(draft, itemId, elId) -> bool。木の根なら物ごと消す・子ならその子だけ外す
+export function removeInItem(draft, itemId, elId) {
+  const f = findItem(draft, itemId);
+  if (!f) return false;
+  if (f.item[K.el].id === elId) return removeItem(draft, itemId);
+  const loc = locate(f.item[K.el], elId);
+  if (!loc || !loc.parent) return false;
+  loc.parent[K.kids].splice(loc.index, 1);
+  return true;
+}
+// 点(物の窓の中の座標)の下の、いちばん小さい要素の id(測りの items=[[クラス, x, y, 幅, 高さ], ...])。無ければ根の id
+export function pickInItem(item, pt, items, clsOf) {
+  const root = isObj(item) ? item[K.el] : null;
+  if (!isObj(root) || !pt || !Array.isArray(items)) return root ? root.id : null;
+  const byCls = new Map(items.filter((r) => Array.isArray(r) && r.length === 5).map((r) => [r[0], r]));
+  let best = root.id, bestArea = Infinity;
+  walkElements(root, (e) => {
+    const r = typeof e.id === 'string' ? byCls.get(clsOf(e.id)) : null;
+    if (!r) return;
+    const [, x, y, w, h] = r;
+    if (pt.x < x || pt.x > x + w || pt.y < y || pt.y > y + h) return;
+    const a = Math.max(1, w * h);
+    if (a < bestArea || (a === bestArea && e.id !== root.id)) { best = e.id; bestArea = a; }
+  });
+  return best;
 }
 
 // 作業スペースの物 1 つだけを描くためのサイト(書き出さない。小さな窓の中だけ)

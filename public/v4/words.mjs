@@ -42,6 +42,10 @@ export const NAMES = {
   wireWorks: '作品集', wireCorp: '会社', wireBlog: 'ブログ',
   // 集まり(4-3)。「絵+文(横並び)」は 8 字で入らないので「絵と文」(仮)
   setHeadText: '見出し+文', setThreeBoxes: '並んだ箱3つ', setImageText: '絵と文', setProductCard: '商品カード',
+  // 第 4 版 10 章: セクションのひな形・ワイヤーフレーム・3D
+  sections: 'ひな形', secHeader: 'ヘッダー', secHero: 'メイン画像', secMenu: 'メニュー', secText: '本文', secButton: 'ボタンの帯',
+  sec3d: '店内3D', secMap: '地図', secContact: '連絡先', secFooter: '足もと',
+  kit3d: '3D', wire: 'ワイヤー表示', finish: '仕上げ', viewMode: '表示',
   // 部品・動き(4-2 の 24 個。問い合わせは入れない)。KIT_IDS の順
   kitReveal: '出てくる', kitScroll: 'スクロール', kitHoverCard: 'さわると', kitButtonFeel: '押した時',
   kitImageFeel: '絵のさわり方', kitTextFx: '文字の動き', kitBackdrop: '背景の動き', kitMarquee: '流れる帯',
@@ -86,12 +90,12 @@ export const NAMES = {
   workspace: '作業スペース', zoomIn: '大きく', zoomOut: '小さく',
 };
 
-// 部品・動きの 24 個(4-2 の 25 個から問い合わせを除く)。名前は NAMES の同じキー。
+// 部品・動きの 25 個(4-2 の 25 個から問い合わせを除いた 24 個と、第 4 版 10 章の 3D)。名前は NAMES の同じキー。
 export const KIT_IDS = [
   'kitReveal', 'kitScroll', 'kitHoverCard', 'kitButtonFeel', 'kitImageFeel', 'kitTextFx', 'kitBackdrop',
   'kitMarquee', 'kitCountUp', 'kitTyping', 'kitQa', 'kitSpinner', 'kitLoader', 'kitWeather', 'kitSplash',
   'kitCarousel', 'kitMenu', 'kitNav', 'kitProductCard', 'kitCanvasA', 'kitCanvasB', 'kitCanvasC',
-  'kitSeason', 'kitConfetti',
+  'kitSeason', 'kitConfetti', 'kit3d',
 ];
 
 // ---- 押す所のキー(ASCII だけ。ツールチップは「名前 キー」) ----
@@ -144,6 +148,7 @@ export const NOTICES = {
   wsIn: 'ページに入れました',
   wsFull: '作業スペースは50個までです',
   wsRemoved: '作業スペースから消しました',
+  wsNotRemoved: '作業スペースの物を消せませんでした',
   tooSmall: 'これより小さくはできません',
   frameStopped: '窓を止めました',
   widthReset: '上の幅に戻しました',
@@ -375,6 +380,20 @@ export const NOTICES = {
   tipSetThreeBoxes: '並んだ箱3つ: 3 つの箱を横に並べます',
   tipSetImageText: '絵と文: 絵と文を横に並べます',
   tipSetProductCard: '商品カード: 絵と名前と値段の組です',
+  tipSecHeader: 'ヘッダー: 店の名前とメニューの帯です',
+  tipSecHero: 'メイン画像: 大きな絵と一言とボタンです',
+  tipSecMenu: 'メニュー: 品の絵と名前と値段を 3 つ並べます',
+  tipSecText: '本文: 見出しと文の区切りです',
+  tipSecButton: 'ボタンの帯: 一言と押す所の帯です',
+  tipSec3d: '店内3D: 見出しと 3D の置き場所です',
+  tipSecMap: '地図: 地図の絵と住所の区切りです',
+  tipSecContact: '問い合わせ: 電話とメールの案内です',
+  tipSecFooter: '足もと: 店の名前と小さな字の帯です',
+  wireOn: 'ワイヤーフレームで表示しています',
+  wireOff: '仕上げの見た目で表示しています',
+  tipWire: 'ワイヤーフレーム: 灰色の箱と線で見ます',
+  tipFinish: '仕上げ: 色と絵と 3D の本番の見た目です',
+  wsPicked: '作業スペースの物を選びました',
 };
 
 // 差しこみのある文: 名前 → [関数, [試す引数の組, ...]]。試験が、試す引数の組ぜんぶで 30 字までを見る。

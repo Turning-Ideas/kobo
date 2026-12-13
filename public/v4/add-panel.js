@@ -66,15 +66,53 @@ const K = {
   samText: '\u6587\u5b57\u3092\u5165\u308c\u3066\u304f\u3060\u3055\u3044', // 文字を入れてください
   samName: '\u5546\u54c1\u306e\u540d\u524d', // 商品の名前
   samPrice: '1,000\u5186',   // 1,000円
+  // 第 4 版 10 章: セクションのひな形(サイトに入る見本の字と値の名前)
+  justify: '\u5bc4\u305b', // 寄せ
+  both: '\u4e21\u306f\u3057', // 両はし
+  talign: '\u5b57\u306e\u5bc4\u305b', // 字の寄せ
+  tcenter: '\u4e2d\u592e', // 中央
+  alt: '\u8aac\u660e', // 説明
+  kitType: '\u578b', // 型
+  kitVals: '\u5024', // 値
+  shape: '\u5f62', // 形
+  room: '\u90e8\u5c4b', // 部屋
+  t3d: '3D', // 3D
+  wShop: '\u5e97\u306e\u540d\u524d', // 店の名前
+  wNav1: '\u30e1\u30cb\u30e5\u30fc', // メニュー
+  wNav2: '\u304a\u5e97\u306e\u3053\u3068', // お店のこと
+  wNav3: '\u30a2\u30af\u30bb\u30b9', // アクセス
+  wHero: '\u3053\u3053\u306b\u5927\u304d\u306a\u4e00\u8a00', // ここに大きな一言
+  wHeroSub: '\u5e97\u306e\u826f\u3055\u3092 1\u301c2 \u884c\u3067\u66f8\u304d\u307e\u3059', // 店の良さを 1〜2 行で書きます
+  wReserve: '\u3054\u4e88\u7d04\u306f\u3053\u3061\u3089', // ご予約はこちら
+  wMenu: '\u30e1\u30cb\u30e5\u30fc', // メニュー
+  wItem: '\u54c1\u306e\u540d\u524d', // 品の名前
+  wPrice: '500\u5186', // 500円
+  wHead: '\u898b\u51fa\u3057', // 見出し
+  wBand: '\u3053\u3053\u306b\u6848\u5185\u306e\u4e00\u8a00', // ここに案内の一言
+  wMore: '\u304f\u308f\u3057\u304f\u898b\u308b', // くわしく見る
+  w3dHead: '\u5e97\u5185\u3092 3D \u3067\u898b\u308b', // 店内を 3D で見る
+  w3dNote: '\u5e97\u306e\u4e2d\u3092\u3050\u308b\u3063\u3068\u898b\u3089\u308c\u307e\u3059', // 店の中をぐるっと見られます
+  wMapHead: '\u30a2\u30af\u30bb\u30b9', // アクセス
+  wMapAlt: '\u5730\u56f3\u306e\u7d75\u3092\u5165\u308c\u308b\u6240', // 地図の絵を入れる所
+  wAddr: '\u4f4f\u6240: \u3053\u3053\u306b\u4f4f\u6240\u3092\u66f8\u304d\u307e\u3059', // 住所: ここに住所を書きます
+  wContactHead: '\u304a\u554f\u3044\u5408\u308f\u305b', // お問い合わせ
+  wTel: '\u96fb\u8a71: \u3053\u3053\u306b\u96fb\u8a71\u756a\u53f7', // 電話: ここに電話番号
+  wMail: '\u30e1\u30fc\u30eb: \u3053\u3053\u306b\u30e1\u30fc\u30eb\u30a2\u30c9\u30ec\u30b9', // メール: ここにメールアドレス
+  wMailBtn: '\u30e1\u30fc\u30eb\u3067\u554f\u3044\u5408\u308f\u305b\u308b', // メールで問い合わせる
+  wCopy: '\u00a9 \u5e97\u306e\u540d\u524d', // © 店の名前
+  wPicAlt: '\u7d75\u3092\u5165\u308c\u308b\u6240', // 絵を入れる所
 };
 
 // 自由で置く空の箱の、はじめの大きさ(px)
 export const EMPTY_BOX = Object.freeze({ w: 320, h: 160 });
 export const BASIC_KEYS = Object.freeze(['box', 'text', 'heading', 'image', 'button', 'qa']);
 export const SET_KEYS = Object.freeze(['setHeadText', 'setThreeBoxes', 'setImageText', 'setProductCard']);
+// 第 4 版 10 章: セクションのひな形(ワイヤーフレームの区切り)。押す・ページへ引く・作業スペースへ引く(足す欄と同じ手)
+export const SECTION_KEYS = Object.freeze(['secHeader', 'secHero', 'secMenu', 'secText', 'secButton', 'sec3d', 'secMap', 'secContact', 'secFooter']);
 const ICON_OF = {
   box: 'box', text: 'text', heading: 'text', image: 'assets', button: 'button', qa: 'part',
   setHeadText: 'text', setThreeBoxes: 'flow', setImageText: 'assets', setProductCard: 'box',
+  secHeader: 'stackH', secHero: 'assets', secMenu: 'flow', secText: 'text', secButton: 'button', sec3d: 'part', secMap: 'assets', secContact: 'text', secFooter: 'stackH',
 };
 const BPS = ['pc', 'tablet', 'phone'];
 const DRAG_START = 5; // これだけ動いたらドラッグ(px)
@@ -140,6 +178,9 @@ export function buildItem(key, nid, assets = []) {
   const image = (look) => { const e = mk(nid, 'image', look ? { look } : null); if (imageId) e[K.body][K.assets] = imageId; return e; };
   const para = (s = K.samText) => mk(nid, 'text', { content: { [K.text]: s } });
   const head = (level, s = K.samHead, size = 28) => mk(nid, 'text', { content: { [K.text]: s, [K.level]: level }, look: pcOnly({ [K.size]: size, [K.weight]: 700 }) });
+  // ひな形の絵: 空(あとで入れる)。高さだけ決めた灰色の場所。説明に「〜を入れる所」
+  const blank = (hgt, alt) => { const e = mk(nid, 'image', { look: pcOnly({ [K.width]: K.full, [K.height]: hgt }) }); e[K.body][K.assets] = ''; e[K.body][K.alt] = alt; return e; };
+  const section = (bg) => mk(nid, 'box', { look: pcOnly({ [K.width]: K.full, [K.dir]: K.col, [K.gap]: 16, [K.pad]: [40, 24, 40, 24], ...(bg ? { [K.bg]: bg } : {}) }) });
   switch (key) {
     case 'box': case 'text': case 'button': case 'qa':
       return mk(nid, key);
@@ -172,6 +213,62 @@ export function buildItem(key, nid, assets = []) {
     case 'setProductCard': {
       const box = mk(nid, 'box', { look: pcOnly({ [K.dir]: K.col, [K.gap]: 12, [K.width]: 320, [K.pad]: [16, 16, 16, 16], [K.bg]: '#ffffff', [K.round]: 12, [K.shadow]: K.weak }, { [K.width]: K.full }) });
       box[K.kids] = [image(pcOnly({ [K.width]: K.full })), head('h3', K.samName, 22), para(K.samPrice), mk(nid, 'button')];
+      return box;
+    }
+    // ---------- 第 4 版 10 章: セクションのひな形(色は灰色と白だけ。絵は空=あとで入れる) ----------
+    case 'secHeader': {
+      const box = mk(nid, 'box', { look: pcOnly({ [K.width]: K.full, [K.dir]: K.row, [K.justify]: K.both, [K.align]: K.middle, [K.wrap]: K.wrapOn, [K.gap]: 16, [K.pad]: [16, 24, 16, 24], [K.bg]: '#ffffff' }) });
+      const nav = mk(nid, 'box', { look: pcOnly({ [K.dir]: K.row, [K.gap]: 24, [K.wrap]: K.wrapOn }) });
+      nav[K.kids] = [K.wNav1, K.wNav2, K.wNav3].map((t) => para(t));
+      box[K.kids] = [mk(nid, 'text', { content: { [K.text]: K.wShop, [K.level]: 'p' }, look: pcOnly({ [K.size]: 22, [K.weight]: 700 }) }), nav];
+      return box;
+    }
+    case 'secHero': {
+      const box = mk(nid, 'box', { look: pcOnly({ [K.width]: K.full, [K.dir]: K.col, [K.align]: K.middle, [K.gap]: 16, [K.pad]: [48, 24, 48, 24], [K.bg]: '#f3f4f6' }) });
+      box[K.kids] = [blank(320, K.wPicAlt), mk(nid, 'text', { content: { [K.text]: K.wHero, [K.level]: 'h2' }, look: pcOnly({ [K.size]: 36, [K.weight]: 700, [K.talign]: K.tcenter }) }), para(K.wHeroSub), mk(nid, 'button', { content: { [K.text]: K.wReserve } })];
+      return box;
+    }
+    case 'secMenu': {
+      const box = section();
+      const row = mk(nid, 'box', { look: pcOnly({ [K.width]: K.full, [K.dir]: K.row, [K.gap]: 16, [K.wrap]: K.wrapOn }, { [K.dir]: K.col }) });
+      row[K.kids] = [0, 1, 2].map(() => {
+        const card = mk(nid, 'box', { look: pcOnly({ [K.width]: '30%', [K.dir]: K.col, [K.gap]: 8, [K.pad]: [12, 12, 12, 12], [K.bg]: '#ffffff', [K.round]: 8 }, { [K.width]: K.full }) });
+        card[K.kids] = [blank(160, K.wPicAlt), mk(nid, 'text', { content: { [K.text]: K.wItem, [K.level]: 'p' }, look: pcOnly({ [K.weight]: 700 }) }), para(K.wPrice)];
+        return card;
+      });
+      box[K.kids] = [head('h2', K.wMenu), row];
+      return box;
+    }
+    case 'secText': {
+      const box = section();
+      box[K.kids] = [head('h2', K.wHead), para()];
+      return box;
+    }
+    case 'secButton': {
+      const box = mk(nid, 'box', { look: pcOnly({ [K.width]: K.full, [K.dir]: K.row, [K.justify]: K.both, [K.align]: K.middle, [K.wrap]: K.wrapOn, [K.gap]: 16, [K.pad]: [32, 24, 32, 24], [K.bg]: '#eef0f5' }) });
+      box[K.kids] = [para(K.wBand), mk(nid, 'button', { content: { [K.text]: K.wMore } })];
+      return box;
+    }
+    case 'sec3d': {
+      const box = section();
+      const kit = mk(nid, 'kit', { look: pcOnly({ [K.width]: K.full }) });
+      kit[K.body] = { [K.kitType]: K.t3d, [K.kitVals]: { [K.shape]: K.room } };
+      box[K.kids] = [head('h2', K.w3dHead), kit, para(K.w3dNote)];
+      return box;
+    }
+    case 'secMap': {
+      const box = section();
+      box[K.kids] = [head('h2', K.wMapHead), blank(240, K.wMapAlt), para(K.wAddr)];
+      return box;
+    }
+    case 'secContact': {
+      const box = section('#f3f4f6');
+      box[K.kids] = [head('h2', K.wContactHead), para(K.wTel), para(K.wMail), mk(nid, 'button', { content: { [K.text]: K.wMailBtn } })];
+      return box;
+    }
+    case 'secFooter': {
+      const box = mk(nid, 'box', { look: pcOnly({ [K.width]: K.full, [K.dir]: K.col, [K.align]: K.middle, [K.gap]: 4, [K.pad]: [24, 24, 24, 24], [K.bg]: '#e5e7eb' }) });
+      box[K.kids] = [mk(nid, 'text', { content: { [K.text]: K.wShop, [K.level]: 'p' }, look: pcOnly({ [K.weight]: 700 }) }), mk(nid, 'text', { content: { [K.text]: K.wCopy, [K.level]: 'p' }, look: pcOnly({ [K.size]: 14 }) })];
       return box;
     }
     default:
@@ -616,6 +713,7 @@ export function mount(studio) {
 
   group('basic', BASIC_KEYS);
   group('sets', SET_KEYS);
+  group('sections', SECTION_KEYS);
   studio.left.add('add', root);
   const paintReadOnly = () => { for (const c of cards) c.disabled = !!studio.readOnly; };
   paintReadOnly();

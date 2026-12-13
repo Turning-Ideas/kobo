@@ -11,6 +11,7 @@
 import { STYLE_NAMES, LIMITS, checkStyleBlock, checkLink, walkElements } from '../shared/model.mjs';
 import { NAMES, NOTICES, NOTICE_FNS, tip } from './words.mjs';
 import { icon } from './icons.mjs';
+import { findWsElement, findWsRoot } from './workspace-core.mjs';
 
 // サイトの値の日本語の名前(Unicode の書き方。コメントが読み方)
 const K = {
@@ -364,10 +365,19 @@ export function mount(studio, doc = (typeof document !== 'undefined' ? document 
   const userOpen = new Map();
   const oftenOpen = (kind, id) => (OFTEN[kind] || OFTEN.box).includes(id);
 
-  const curId = () => studio.selected();
+  // 作業スペースの物を選んでいる時(ページの物は選んでいない時)は、その物の木の中を見る(第 4 版 10 章)。戻り {item, el} か null
+  const wsSel = () => {
+    if (studio.selected()) return null;
+    const ws = studio.workspace;
+    const s = ws && typeof ws.selectedEl === 'function' ? ws.selectedEl() : null;
+    return s && typeof s.item === 'string' && typeof s.el === 'string' ? s : null;
+  };
+  const curId = () => { const p = studio.selected(); if (p) return p; const s = wsSel(); return s ? s.el : null; };
+  // site の中の今の物(ページか作業スペース)。id は curId() の物
+  const findCur = (site, id) => { const s = wsSel(); return s ? findWsElement(site, s.item, id) : findElement(site, id); };
   const curW = () => studio.width().kind;
   const siteNow = () => studio.site.read();
-  const curEl = () => findElement(siteNow(), curId());
+  const curEl = () => findCur(siteNow(), curId());
   const readOnly = () => !!studio.readOnly;
   const focused = (node) => doc.activeElement === node;
   const kindNow = () => { const e = curEl(); return e ? e[K.kind] : 'box'; };
@@ -376,10 +386,11 @@ export function mount(studio, doc = (typeof document !== 'undefined' ? document 
   function signature() {
     const site = siteNow();
     const id = curId();
-    const el = site && id ? findElement(site, id) : null;
+    const el = site && id ? findCur(site, id) : null;
+    const ws = wsSel();
     const pages = site && site[K.pages] ? site[K.pages].map((p) => [p.id, p[K.pname]]) : [];
     const assets = site && site[K.assets] ? site[K.assets].map((a) => [a.id, a[K.orig], a[K.hidden]]) : [];
-    return JSON.stringify([id, el, curW(), pages, assets, studio.page ? studio.page() : null, readOnly()]);
+    return JSON.stringify([id, ws ? ws.item : null, el, curW(), pages, assets, studio.page ? studio.page() : null, readOnly()]);
   }
 
   // ---------- 変更を積む ----------
@@ -388,7 +399,8 @@ export function mount(studio, doc = (typeof document !== 'undefined' ? document 
     if (!id || readOnly()) return false;
     mine = true;
     try {
-      const r = studio.change((d) => { const e = findElement(d, id); if (e) fn(e, d); }, group ? { group: `look:${id}:${group}:${curW()}` } : undefined);
+      const ws = wsSel();
+      const r = studio.change((d) => { const e = findCur(d, id); if (e) fn(e, d); }, group ? { group: `look:${ws ? 'ws:' + ws.item + ':' : ''}${id}:${group}:${curW()}` } : undefined);
       return !!(r && r.ok);
     } finally { mine = false; }
   }
@@ -686,8 +698,11 @@ export function mount(studio, doc = (typeof document !== 'undefined' ? document 
         let count = 0;
         if (kind.value === 'page') for (const p of site[K.pages]) { target.append(h(doc, 'option', { value: p.id, text: p[K.pname] })); count++; }
         if (kind.value === 'box') {
-          const pg = findPageOf(site, el.id);
-          if (pg) walkElements(pg[K.content], (x) => { if (x[K.kind] === 'box') { target.append(h(doc, 'option', { value: x.id, text: `${NAMES.box} ${x.id}` })); count++; } });
+          const ws = wsSel(); // 作業スペースの物は、その物の木の中の箱だけ(ページの同じ id の箱と取り違えない)
+          const root = ws ? findWsRoot(site, ws.item) : null;
+          const pg = ws ? null : findPageOf(site, el.id);
+          if (root) walkElements(root, (x) => { if (x[K.kind] === 'box') { target.append(h(doc, 'option', { value: x.id, text: `${NAMES.box} ${x.id}` })); count++; } });
+          if (pg) walkElements(pg[K.content],(x) => { if (x[K.kind] === 'box') { target.append(h(doc, 'option', { value: x.id, text: `${NAMES.box} ${x.id}` })); count++; } });
         }
         return count;
       };
@@ -807,7 +822,7 @@ export function mount(studio, doc = (typeof document !== 'undefined' ? document 
       sig = signature();
       return;
     }
-    const el = findElement(site, id);
+    const el = findCur(site, id);
     if (!el) { root.append(note(NOTICES.lkNotFound, 'pp-error')); sig = signature(); return; }
     const kind = el[K.kind];
     const w = curW();

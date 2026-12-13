@@ -36,17 +36,17 @@ const el = (s, id) => M.findEl(s, id);
 const KIND_TO_ID = { box: 'e5', text: 'e2', image: 'e4', button: 'e6', qa: 'e7' };
 const targetFor = (id) => KIND_TO_ID[M.kindOf(id) || 'box'];
 
-test('W19 24 個の id・動き 17・部品 7・名前は words に全部ある', () => {
-  assert.equal(KIT_IDS.length, 24);
-  assert.equal(M.MOTION_IDS.length + M.PART_IDS.length, 24);
+test('W19 25 個の id・動き 17・部品 8(第 4 版 10 章の 3D を足した)・名前は words に全部ある', () => {
+  assert.equal(KIT_IDS.length, 25);
+  assert.equal(M.MOTION_IDS.length + M.PART_IDS.length, 25);
   assert.equal(M.MOTION_IDS.length, 17);
-  assert.equal(M.PART_IDS.length, 7);
+  assert.equal(M.PART_IDS.length, 8);
   for (const id of KIT_IDS) assert.ok(NAMES[id], id);
 });
 
 test('W19 表の漏れ: 名簿の動きの行はぜんぶ RECIPES にあり、項目の名前がぜんぶ「どこへ書くか」に入っている', () => {
   const rows = KIT_ROWS.filter((r) => !r.id.startsWith('sample-'));
-  assert.equal(rows.length, 23);
+  assert.equal(rows.length, 24);
   for (const r of rows) {
     if (r.区分 === '部品') { assert.ok(M.PART_IDS.includes(r.id), r.id); continue; }
     const rec = M.RECIPES[r.id];

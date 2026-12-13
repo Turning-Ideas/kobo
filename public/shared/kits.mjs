@@ -81,6 +81,7 @@ import { KITS_C } from './kits-js-c.mjs';
 import { KITS_PARTS_A } from './kits-parts-a.mjs';
 import { KITS_PARTS_B } from './kits-parts-b.mjs';
 import { KITS_JS_D } from './kits-js-d.mjs';
+import { KITS_PARTS_C } from './kits-parts-c.mjs';
 export const KIT_ROWS = Object.freeze([
   ...KITS_A,
   ...KITS_B,
@@ -88,6 +89,7 @@ export const KIT_ROWS = Object.freeze([
   ...KITS_PARTS_A,
   ...KITS_PARTS_B,
   ...KITS_JS_D,
+  ...KITS_PARTS_C,
 ]);
 
 // ---------- 引く口(描く部品が使う) ----------

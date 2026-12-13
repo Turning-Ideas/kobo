@@ -104,9 +104,9 @@ test('W5-1 キーは ASCII だけ・ツールチップは「名前 キー」', (
   assert.throws(() => tip('nothing'));
 });
 
-test('W5-1 部品 24 個の名前(問い合わせは入れない)', () => {
-  assert.equal(KIT_IDS.length, 24);
-  assert.equal(new Set(KIT_IDS).size, 24);
+test('W5-1 部品 25 個の名前(問い合わせは入れない。第 4 版 10 章で 3D を足した)', () => {
+  assert.equal(KIT_IDS.length, 25);
+  assert.equal(new Set(KIT_IDS).size, 25);
   for (const id of KIT_IDS) assert.ok(Object.hasOwn(NAMES, id), `部品 ${id} の名前が無い`);
   for (const [k, v] of Object.entries(NAMES)) {
     assert.ok(!/問い合わせ|フォーム/.test(v), `${k}=${v}: 問い合わせの部品は入れない`);

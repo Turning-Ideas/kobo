@@ -10,12 +10,14 @@
 //   ② innerHTML・style 属性・style タグは使わない(JS からの el.style.x は可)。③ 変える時は studio.change を通す。
 //   ④ 作業スペースの物は書き出し・下見に入らない(render.mjs はページだけを描く。この部品は site の鍵「作業スペース」だけを書く)。
 // studio.workspace の口: dropKey(key, e) -> bool(足す欄のカードを作業スペースで離した時)・count() -> 数・zoomAt(z, cx, cy)・ids() -> [id]
+//   ・selectedEl() -> {item, el}|null(見た目の欄が使う。第 4 版 10 章)・select(id, sub)(作業スペースの物と、その中の子を選ぶ)
 
 import { mountCanvas } from '../canvas.js';
 import { NAMES, NOTICES } from './words.mjs';
-import { buildItem, allocIds, placeTarget, targetOf, itemHeightOf, SET_KEYS } from './add-panel.js';
+import { buildItem, allocIds, placeTarget, targetOf, itemHeightOf, SET_KEYS, SECTION_KEYS } from './add-panel.js';
 import {
   wsList, findItem, itemId, takeOut, addNew, moveItem, removeItem, planIn, putIn, previewSite, heightOfTree, ROOT_ID,
+  findWsElement, removeInItem, pickInItem,
 } from './workspace-core.mjs';
 
 const K = {
@@ -37,6 +39,8 @@ const K = {
   assets: '\u7d75',
   body: '\u4e2d\u8eab',
   kids: '\u5b50',
+  selEv: '\u9078\u3073', // 選び
+  wireIt: '\u4e0b\u304c\u304d', // 下がき(ワイヤーフレームの表示か。第 4 版 10 章)
 };
 const SLOP = 4;
 const PAD_MIN_X = 800, PAD_MIN_Y = 600; // 白い画面の周りの空き(画面の px。真ん中の大きさより小さくしない)
@@ -112,9 +116,13 @@ export function mount(studio) {
   let recenter = true; // 次の置き直しで、白い画面を横の真ん中に
   const cards = new Map(); // id -> card
 
+  // 作業スペースの小さな窓の幅: 今の幅がスマホ・タブレットなら、その幅より広くしない(今の幅の見た目で描く。第 4 版 10-1 の 5)
+  function widthNow() { const w = typeof studio.width === 'function' ? studio.width() : null; return w && typeof w.kind === 'string' ? w : { kind: 'pc', px: 0 }; }
+  function miniW(it) { const w = widthNow(); return w.kind !== 'pc' && w.px > 0 ? Math.min(it[K.width], w.px) : it[K.width]; }
+
   function itemBox(it, card, z) {
     const h = card && card.mh ? card.mh : DEFAULT_H;
-    const w = card && card.mw ? card.mw : it[K.width];
+    const w = card && card.mw ? card.mw : miniW(it);
     return { x: it[K.left] * z, y: it[K.top] * z, w: w * z, h: h * z };
   }
 
@@ -196,15 +204,16 @@ export function mount(studio) {
     const listeners = new Set();
     const card = { id, el, clip, host, listeners, item: it, json: '', site: null, mw: 0, mh: 0, canvas: null };
     const fake = {
-      [K.keepSel]: () => null,
+      [K.keepSel]: () => (selectedWs === card.id && selSub && selSub !== card.id ? selSub : null), // 物の中の子を選んでいる時は、窓の中に選ぶ枠を出す(第 4 版 10 章)
       [K.readSite]: () => card.site,
       [K.curPage]: () => (card.site && card.site[K.pages][0] ? card.site[K.pages][0].id : null),
       [K.pick]: () => {},
-      [K.curWidth]: () => ({ [K.kind]: 'pc', [K.w]: card.item[K.width], [K.zoom]: zoomNow() }),
+      [K.curWidth]: () => ({ [K.kind]: widthNow().kind, [K.w]: miniW(card.item), [K.zoom]: zoomNow() }),
       [K.onChange]: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
       [K.closeIt]: () => {},
       [K.saveIt]: () => {},
       [K.viewOnly]: true,
+      [K.wireIt]: () => !!(typeof studio.wire === 'function' && studio.wire()),
     };
     grab.addEventListener('pointerdown', (e) => onItemDown(card, e));
     cards.set(id, card);
@@ -234,7 +243,7 @@ export function mount(studio) {
     if (!Array.isArray(items)) return false;
     const row = items.find((r) => r[0] === clsOf(card.id));
     if (!row) return false;
-    const w = Math.min(Math.max(8, Math.round(row[1] + row[3])), card.item[K.width]), h = Math.max(8, Math.round(row[2] + row[4])); // compare after clipping to the width (do not report a change every tick)
+    const w = Math.min(Math.max(8, Math.round(row[1] + row[3])), miniW(card.item)), h = Math.max(8, Math.round(row[2] + row[4])); // compare after clipping to the width (do not report a change every tick)
     if (w === card.mw && h === card.mh) return false;
     card.mw = w;
     card.mh = h;
@@ -254,6 +263,7 @@ export function mount(studio) {
       if (card) feed(card, it, site, sig); else makeCard(it);
     }
     if (selectedWs && !cards.has(selectedWs)) wsSelect(null);
+    else if (selectedWs && selSub && !findWsElement(site, selectedWs, selSub)) wsSelect(selectedWs);
     layout();
   }
   const tick = win.setInterval(() => {
@@ -265,16 +275,27 @@ export function mount(studio) {
 
   // ---------- 選ぶ ----------
   let selectedWs = null;
-  function wsSelect(id) {
+  let selSub = null; // 選んでいる物の中の要素の id(物の根なら物と同じ id)。第 4 版 10 章: 右の欄の見た目が、この要素を直す
+  const tellCards = (ev) => { for (const c of cards.values()) for (const fn of [...c.listeners]) { try { fn({ [K.kind]: ev }); } catch { /* the mini frame */ } } };
+  function wsSelect(id, sub = null) {
+    const before = `${selectedWs}|${selSub}`;
     selectedWs = id || null;
+    selSub = selectedWs ? (sub || selectedWs) : null;
     for (const c of cards.values()) c.el.classList.toggle('is-selected', c.id === selectedWs);
     layer.dataset.selected = selectedWs || '';
+    layer.dataset.selectedEl = selSub || '';
+    if (before === `${selectedWs}|${selSub}`) return;
+    tellCards(K.selEv);
+    if (typeof studio.announce === 'function') studio.announce('wsSelect');
+    // 選んだら右の欄の「見た目」を開く(ページの物を選んだ時と同じ)
+    if (selectedWs && studio.right && typeof studio.right.has === 'function' && studio.right.has('look') && !studio.right.isOpen()) studio.right.open('look');
   }
   studio.on((e) => {
     if (e.type === 'select' && e.id) wsSelect(null);
+    if (e.type === 'wire') tellCards(K.shape);
     if (e.type === 'site') sync();
     if (e.type === 'width') {
-      for (const c of cards.values()) for (const fn of [...c.listeners]) { try { fn({ [K.kind]: K.widthEv }); } catch { /* mini */ } }
+      for (const c of cards.values()) { c.mw = 0; c.mh = 0; for (const fn of [...c.listeners]) { try { fn({ [K.kind]: K.widthEv }); } catch { /* mini */ } } }
       layout();
     }
   });
@@ -305,7 +326,7 @@ export function mount(studio) {
     try { el = buildItem(key, allocIds(site), site[K.assets] || []); } catch { el = null; }
     if (!el) return false;
     const p = toPage(e.clientX, e.clientY);
-    const width = SET_KEYS.includes(key) ? 640 : 320;
+    const width = SECTION_KEYS.includes(key) ? 800 : SET_KEYS.includes(key) ? 640 : 320;
     const r = change((d) => addNew(d, el, { left: p.x, top: p.y, width }));
     if (!r) { fail('x'); return true; }
     wsSelect(r.id);
@@ -421,9 +442,8 @@ export function mount(studio) {
     e.preventDefault();
     e.stopPropagation();
     studio.select(null);
-    wsSelect(card.id);
-    if (studio.readOnly) return;
-    drag = { card, sx: e.clientX, sy: e.clientY, active: false, res: null };
+    if (selectedWs !== card.id) wsSelect(card.id);
+    drag = { card, sx: e.clientX, sy: e.clientY, active: false, res: null, ro: !!studio.readOnly };
     win.addEventListener('pointermove', onItemMove, true);
     win.addEventListener('pointerup', onItemUp, true);
     win.addEventListener('pointercancel', onItemCancel, true);
@@ -432,7 +452,7 @@ export function mount(studio) {
     const d = drag;
     if (!d) return;
     const dx = e.clientX - d.sx, dy = e.clientY - d.sy;
-    if (!d.active) { if (Math.hypot(dx, dy) < SLOP) return; d.active = true; d.card.el.classList.add('is-dragging'); studio.dragging = true; }
+    if (!d.active) { if (d.ro || Math.hypot(dx, dy) < SLOP) return; d.active = true; d.card.el.classList.add('is-dragging'); studio.dragging = true; }
     d.card.el.style.transform = `translate(${dx}px, ${dy}px)`;
     d.res = overScreen(e.clientX, e.clientY) ? targetAt(d.card, e) : null;
     d.card.el.dataset.into = d.res ? String(!!d.res.ok) : '';
@@ -448,6 +468,17 @@ export function mount(studio) {
     drag = null;
   }
   function onItemCancel() { endItemDrag(); }
+  // 物の窓の中の点 → その下のいちばん小さい要素の id(測りが無い時は物の根)
+  function subAt(card, e) {
+    const frame = card.host.querySelector('iframe');
+    const c = card.canvas;
+    const m = c && typeof c[K.measure] === 'function' ? c[K.measure]() : null;
+    const items = m ? (Array.isArray(m) ? m : m.items) : null;
+    if (!frame || !Array.isArray(items)) return card.id;
+    const fr = frame.getBoundingClientRect();
+    const s = fr.width / (frame.offsetWidth || 1);
+    return pickInItem(card.item, { x: (e.clientX - fr.left) / s, y: (e.clientY - fr.top) / s }, items, clsOf) || card.id;
+  }
   function onItemUp(e) {
     const d = drag;
     if (!d) return;
@@ -457,7 +488,7 @@ export function mount(studio) {
     const res = intoPage ? targetAt(d.card, e) : null;
     const inWorld = active && !intoPage && overWorld(e.clientX, e.clientY);
     endItemDrag();
-    if (!active) return;
+    if (!active) { wsSelect(d.card.id, subAt(d.card, e)); return; } // 押しただけ: 物の中の、押した所のいちばん小さい要素を選ぶ
     if (intoPage) {
       if (!res || !res.ok) { fail(res ? res.reason : 'x'); return; }
       const target = targetOf(res, studio.width().kind);
@@ -532,8 +563,14 @@ export function mount(studio) {
     if ((e.key === 'Delete' || e.key === 'Backspace') && selectedWs && !studio.readOnly && !studio.dragging && !studio.selected()) {
       e.preventDefault();
       e.stopPropagation();
-      const id = selectedWs;
+      const id = selectedWs, sub = selSub;
+      if (sub && sub !== id) { // 物の中の子だけを外す。断られたら、わけを知らせる
+        if (change((d) => (removeInItem(d, id, sub) ? { ok: true } : { ok: false }))) wsSelect(id);
+        else studio.notify(NOTICES.wsNotRemoved, { kind: 'error' });
+        return;
+      }
       if (change((d) => (removeItem(d, id) ? { ok: true } : { ok: false }))) { wsSelect(null); studio.notify(NOTICES.wsRemoved); }
+      else studio.notify(NOTICES.wsNotRemoved, { kind: 'error' });
     }
   }, true);
   win.addEventListener('keyup', (e) => { if (e.code === 'Space' || e.key === ' ') { spaceDown = false; stage.classList.remove('is-space'); } });
@@ -549,6 +586,9 @@ export function mount(studio) {
     count: () => wsList(studio.site.read()).length,
     ids: () => wsList(studio.site.read()).map(itemId),
     selected: () => selectedWs,
+    // 右の欄が直す物: {item: 物の id, el: 物の中の要素の id}(第 4 版 10 章)。選んでいなければ null
+    selectedEl: () => (selectedWs ? { item: selectedWs, el: selSub || selectedWs } : null),
+    select: (id, sub) => wsSelect(id, sub),
     zoomAt,
     // 白い画面の上が見える縦の位置(前の「scrollTop = 0」にあたる)。広い地では 0 が画面の上ではない
     homeTop: () => (geo ? Math.max(0, geo.oy - TOP_GAP) : 0),

@@ -15,6 +15,7 @@
 import { renderPage, renderCss } from './shared/render.mjs';
 import { walkElements } from './shared/model.mjs';
 import { imageBlob as kuchiImageBlob } from './shared/kuchi.mjs';
+import { WIRE_CSS } from './shared/wire-css.mjs';
 
 export const FRAME_URL = '/canvas.html';
 export const MIN_FRAME_H = 240;
@@ -189,6 +190,7 @@ export function createCanvas({ 工房, frame, win, ui, imageBlob = async () => (
     try {
       r = renderPage(site, 工房.今のページ(), { mode: 'canvas' });
       css = renderCss(site);
+      if (typeof 工房.下がき === 'function' && 工房.下がき()) css += '\n' + WIRE_CSS; // ワイヤーフレームの表示(第 4 版 10 章。窓の中だけ。サイトの値は変えない)
     } catch (err) {
       ui.note(NOTES.cannotRender); st.描けなかった = String((err && err.message) || '').slice(0, MAX_ERR);
       return;

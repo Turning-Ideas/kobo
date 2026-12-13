@@ -127,7 +127,7 @@ test('S2-6 canvas の背景: 乗せる・触る・キーの的で止まる', () 
 // ---------- 25 個の部品の全部(設計書 6-4 の N8) ----------
 import { KIT_ROWS } from '../public/shared/kits.mjs';
 test('S2-7 25 個の部品の全部: 選べる物を 1 つずつ変えて出した CSS(と共通の CSS)に infinite が 0 個', () => {
-  assert.equal(KIT_ROWS.length, 23); // 25 個のうち 2 つ(集まり・商品カード)は名簿に行が無い(kits-parts-b.mjs の注)
+  assert.equal(KIT_ROWS.length, 24); // 25 個のうち 2 つ(集まり・商品カード)は名簿に行が無い(kits-parts-b.mjs の注)+ 第 4 版 10 章の 3D
   let n = 0, anim = 0;
   for (const row of KIT_ROWS) {
     const cases = [{}];
