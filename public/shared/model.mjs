@@ -107,7 +107,7 @@ export const STYLE_NAMES = new Map([
   ['背景の色2', Object.freeze({ 型: '色', 使える部品: 'box' })],
   ['背景の速さ', withOnly(E('ゆっくり', 'ふつう', '速い'), 'box')],
   ['背景の向き', withOnly(E('右へ', '左へ', '上へ', '下へ'), 'box')],
-  ['流れる帯', withOnly(E('左へ', '右へ'), 'box')],
+  ['流れる帯', withOnly(E('左へ', '右へ', '上へ', '下へ'), 'box')], // 上へ・下へ は第 4 版 11 章(ループの箱)
   ['帯の速さ', withOnly(E('ゆっくり', 'ふつう', '速い'), 'box')],
   ['乗せると止まる', withOnly(E('はい', 'いいえ'), 'box')],
   // 第 4 版 K3(4-2 の 9・10): 数が増える(終わりの数。文字)・1字ずつ出る(速さ。文字)。値は PC の見た目に書く
@@ -123,6 +123,16 @@ export const STYLE_NAMES = new Map([
   ['横に送る', withOnly(E('手で', '自動で'), 'box')],
   ['送る間隔', withOnly(E('ゆっくり', 'ふつう', '速い'), 'box')],
   ['点の色', Object.freeze({ 型: '色', 使える部品: 'box' })],
+  // 第 4 版 11 章: カルーセル(横に送るの続き)・ループの箱(流れる帯の続き)・トグル(ひらく箱)。値は PC の見た目に書く
+  ['送る向き', withOnly(E('横', '縦'), 'box')],
+  ['見える数', N(1, 7, 'box')],
+  ['送る速さ', withOnly(E('ゆっくり', 'ふつう', '速い'), 'box')],
+  ['帯の毎秒', N(0, 1000, 'box')],
+  ['スマホの帯', withOnly(E('同じ', '左へ', '右へ', '上へ', '下へ'), 'box')],
+  ['ひらく', withOnly(E('クリック', '乗せる'), 'box')],
+  ['初めに開く', withOnly(E('はい', 'いいえ'), 'box')],
+  ['外で閉じる', withOnly(E('はい', 'いいえ'), 'box')],
+  ['ひらく速さ', withOnly(E('ゆっくり', 'ふつう', '速い'), 'box')],
   // 第 4 版 K6(4-2 の 21〜25): 箱の「背景の絵」(canvas の 4 種)・見えたら紙吹雪。値は PC の見た目に書く。数は 1〜80・色は #RRGGBB だけ
   ['背景の絵', withOnly(E('粒', 'つなぐ点', '波', '季節の粒'), 'box')],
   ['背景絵の色2', Object.freeze({ 型: '色', 使える部品: 'box' })],
@@ -162,8 +172,16 @@ export const RESERVED_FILE_NAMES = new Set([
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap((n) => [`com${n}`, `lpt${n}`]),
 ]);
 
-const KINDS = new Set(['box', 'text', 'image', 'button', 'qa', 'kit']);
-const KIND_LIST = '箱・文字・絵・ボタン・問い(qa)・決まった形の部品(kit)';
+const KINDS = new Set(['box', 'text', 'image', 'button', 'qa', 'kit', 'video', 'form', 'field']);
+const KIND_LIST = '箱・文字・絵・ボタン・問い(qa)・決まった形の部品(kit)・動画(video)・フォーム(form)・フォームパーツ(field)';
+// 子を持てる種類(第 4 版 11 章: フォームも子を持つ)
+const PARENT_KINDS = new Set(['box', 'form']);
+export const CONTAINER_KINDS = PARENT_KINDS;
+// フォームパーツの型(第 4 版 11 章。送らない: 決定事項 2026-12-13 / 2)
+export const FIELD_TYPES = Object.freeze(['入力', '文章', '選ぶ', 'ひとつ', '確認', 'いくつでも', 'ファイル', '送信', '検索', 'パスワード', 'メール']);
+export const FIT_NAMES = Object.freeze(['cover', 'contain', 'fill', 'none', 'scale-down']);
+// 飛び先の名前(第 4 版 11-4): 頭は英字・字・数字・-・_ で 32 字まで
+export const ANCHOR = /^[A-Za-z][A-Za-z0-9_-]{0,31}$/;
 const TEMPLATE_ID = /^[a-z0-9-]+$/;
 const BREAKPOINTS = ['pc', 'tablet', 'phone'];
 const HEADINGS = new Set(['h1', 'h2', 'h3', 'p']);
@@ -172,7 +190,10 @@ const MIME_EXT = new Map([
   ['image/jpeg', ['jpg', 'jpeg']],
   ['image/webp', ['webp']],
   ['image/gif', ['gif']],
+  ['video/mp4', ['mp4']], // 動画(第 4 版 11 章。10MB まで=絵と同じ上限。決定事項 2026-12-13 / 2)
+  ['video/webm', ['webm']],
 ]);
+export const VIDEO_TYPES = Object.freeze(['video/mp4', 'video/webm']);
 
 const ID12 = /^[a-z0-9]{12}$/;
 const ID_SHORT = /^[A-Za-z0-9]{1,12}$/;
@@ -324,7 +345,7 @@ function styleBlockInto(ctx, place, block, kind) {
       continue;
     }
     const at = `${place}/${k}`;
-    if (spec.使える部品 && spec.使える部品 !== kind) {
+    if (spec.使える部品 && spec.使える部品 !== (kind === 'form' ? 'box' : kind)) { // フォームは箱と同じ見た目を持つ
       bad(ctx, at, '部品に合わない', `「${k}」は ${{ box: '箱', text: '文字', image: '絵', button: 'ボタン', qa: '問い' }[spec.使える部品] || '決まった部品'}だけに使えます`);
       continue;
     }
@@ -357,7 +378,11 @@ export function checkStyleBlock(block, kind = 'box') {
 
 function linkProblem(link) {
   if (!isObj(link)) return ['形が違う', 'リンクは 行き先を 1 つ書いてください'];
-  const keys = Object.keys(link);
+  let keys = Object.keys(link);
+  if (keys.length === 2 && has(link, '外') && has(link, '新しいタブ')) { // 外のサイトだけ「新しいタブで開く」を足せる(第 4 版 11 章)
+    if (link.新しいタブ !== true) return ['形が違う', '新しいタブは はい(true)だけ書けます'];
+    keys = ['外'];
+  }
   if (keys.length !== 1) return ['形が違う', 'リンクの行き先は 1 つだけです'];
   const k = keys[0];
   const v = link[k];
@@ -410,7 +435,7 @@ export function checkFileName(name, { first = false, others = [] } = {}) {
 
 // ---------- 要素・ページ・サイト ----------
 
-const ELEMENT_KEYS = new Set(['id', '種類', '中身', '見た目', '動き', '子']);
+const ELEMENT_KEYS = new Set(['id', '種類', '中身', '見た目', '動き', '子', 'まとめ', '飛び先']); // まとめ・飛び先は無くてよい(第 4 版 11 章)
 const CONTENT_KEYS = {
   box: new Set([]),
   text: new Set(['字', '見出しの段', 'リンク']),
@@ -418,7 +443,12 @@ const CONTENT_KEYS = {
   image: new Set(['絵', '説明']),
   qa: new Set(['問い', '答え']),
   kit: new Set(['型', '値']),
+  video: new Set(['動画', '絵', '説明', 'はめ方', 'プレーヤー', '自動再生', 'ミュート', 'くり返し', 'その場で', '小窓禁止', 'ボタン']),
+  form: new Set(['送信後の文', 'メール']),
+  field: new Set(['型', '項目名', '必須', 'うすい字', '入力の種類', '選択肢', '字', '対象', 'アドレス']),
 };
+const VIDEO_FLAGS = ['プレーヤー', '自動再生', 'ミュート', 'くり返し', 'その場で', '小窓禁止', 'ボタン'];
+const MAIL = /^[^\s@<>"'`\\?&=%#]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/;
 
 function checkContent(ctx, place, kind, c) {
   if (!isObj(c)) {
@@ -449,6 +479,32 @@ function checkContent(ctx, place, kind, c) {
     }
   }
   if (kind === 'kit') checkKit(ctx, place, c);
+  if (kind === 'video') {
+    for (const k of ['動画', '絵']) if (has(c, k) && (typeof c[k] !== 'string' || !(c[k] === '' || ID_SHORT.test(c[k])))) bad(ctx, `${place}/${k}`, '形が違う', `${k}の id の形が違います`);
+    if (!has(c, '動画')) bad(ctx, place, '足りない', '「動画」がありません');
+    if (has(c, '説明')) checkString(ctx, `${place}/説明`, c.説明, '説明', 0, LIMITS.説明字数);
+    if (has(c, 'はめ方') && !FIT_NAMES.includes(c.はめ方)) bad(ctx, `${place}/はめ方`, '選べる物の外', `はめ方は ${FIT_NAMES.join('・')} から選んでください`);
+    for (const k of VIDEO_FLAGS) if (has(c, k) && typeof c[k] !== 'boolean') bad(ctx, `${place}/${k}`, '形が違う', `${k}は はい か いいえ です`);
+  }
+  if (kind === 'form') {
+    if (has(c, '送信後の文')) checkString(ctx, `${place}/送信後の文`, c.送信後の文, '送信後の文', 0, LIMITS.字数);
+    if (has(c, 'メール') && !(c.メール === '' || (typeof c.メール === 'string' && MAIL.test(c.メール)))) bad(ctx, `${place}/メール`, '形が違う', 'メールアドレスの形が違います');
+  }
+  if (kind === 'field') checkField(ctx, place, c);
+}
+
+function checkField(ctx, place, c) {
+  if (!has(c, '型')) return bad(ctx, place, '足りない', '「型」がありません');
+  if (!FIELD_TYPES.includes(c.型)) return bad(ctx, `${place}/型`, '選べる物の外', `フォームパーツの型は ${FIELD_TYPES.join('・')} から選んでください`);
+  for (const k of ['項目名', 'うすい字', '字']) if (has(c, k)) checkString(ctx, `${place}/${k}`, c[k], k, 0, 200);
+  if (has(c, '必須') && typeof c.必須 !== 'boolean') bad(ctx, `${place}/必須`, '形が違う', '必須は はい か いいえ です');
+  if (has(c, '入力の種類') && !['文字', 'メール', '電話'].includes(c.入力の種類)) bad(ctx, `${place}/入力の種類`, '選べる物の外', '入力の種類は 文字・メール・電話 から選んでください');
+  if (has(c, '選択肢')) {
+    if (!Array.isArray(c.選択肢) || c.選択肢.length > 30) bad(ctx, `${place}/選択肢`, '形が違う', '選択肢は 30 個までの並びです');
+    else c.選択肢.forEach((o, i) => checkString(ctx, `${place}/選択肢[${i}]`, o, '選択肢', 1, 100));
+  }
+  if (has(c, '対象') && !(c.対象 === '' || (typeof c.対象 === 'string' && ANCHOR.test(c.対象)))) bad(ctx, `${place}/対象`, '形が違う', '絞りこむ相手は、飛び先の名前で書いてください');
+  if (has(c, 'アドレス') && !(c.アドレス === '' || (typeof c.アドレス === 'string' && MAIL.test(c.アドレス)))) bad(ctx, `${place}/アドレス`, '形が違う', 'メールアドレスの形が違います');
 }
 
 function checkKit(ctx, place, c) {
@@ -530,9 +586,17 @@ function checkElementShape(ctx, place, el, seenIds) {
     }
   }
   if (has(el, '動き')) checkMotion(ctx, `${label}/動き`, el.動き);
+  if (has(el, 'まとめ') && !(el.まとめ === true && kind === 'box')) bad(ctx, `${label}/まとめ`, '形が違う', 'まとめは 箱にだけ true で書きます');
+  if (has(el, '飛び先')) {
+    if (typeof el.飛び先 !== 'string' || !ANCHOR.test(el.飛び先)) bad(ctx, `${label}/飛び先`, '形が違う', '飛び先の名前は、頭が英字で、英字・数字・-・_ の 32 字までです');
+    else if (ctx.anchors) {
+      if (ctx.anchors.has(el.飛び先)) bad(ctx, `${label}/飛び先`, '重複', `飛び先の名前「${el.飛び先}」が重なっています`);
+      else ctx.anchors.add(el.飛び先);
+    }
+  }
   if (has(el, '子')) {
-    if (kind !== 'box') {
-      bad(ctx, label, '部品に合わない', '子を持てるのは箱だけです');
+    if (!PARENT_KINDS.has(kind)) {
+      bad(ctx, label, '部品に合わない', '子を持てるのは箱とフォームだけです');
       return null;
     }
     if (!Array.isArray(el.子)) {
@@ -546,6 +610,11 @@ function checkElementShape(ctx, place, el, seenIds) {
 
 // 1 ページの木。深さ・数は上限で止まる(とても深い・大きい物でも止まらずに終わる)
 function checkTree(ctx, place, root) {
+  const keepAnchors = ctx.anchors;
+  ctx.anchors = new Set(); // 飛び先の名前は、木(ページ・作業スペースの物・部品)ごとに重ならない
+  try { return checkTreeIn(ctx, place, root); } finally { ctx.anchors = keepAnchors; }
+}
+function checkTreeIn(ctx, place, root) {
   const seenIds = ctx.seenIds;
   let count = 0;
   let depthReported = false;
@@ -652,7 +721,7 @@ function checkAssets(ctx, assets) {
       if (!ok && exts) bad(ctx, `${pl}/ファイル`, '形が違う', '絵のファイル名は「絵の id.種類」の形です');
     }
     for (const k of ['横', '縦']) {
-      if (has(a, k) && !inRange(a[k], [1, LIMITS.絵の縦横])) bad(ctx, `${pl}/${k}`, '範囲外', `絵の${k}は 1 から ${LIMITS.絵の縦横} の整数です`);
+      if (has(a, k) && !inRange(a[k], [VIDEO_TYPES.includes(a.種類) ? 0 : 1, LIMITS.絵の縦横])) bad(ctx, `${pl}/${k}`, '範囲外', `絵の${k}は 1 から ${LIMITS.絵の縦横} の整数です`); // 動画は縦横を測らない(0)
     }
     if (has(a, 'バイト')) {
       if (!inRange(a.バイト, [0, LIMITS.絵1つ])) bad(ctx, `${pl}/バイト`, '範囲外', '絵が大きすぎます(10MB まで)');
@@ -672,7 +741,7 @@ function checkDate(ctx, place, v, name) {
 }
 
 const SITE_KEYS = ['形の版', 'id', '名前', '作った日時', '保存した日時', '保存の番号', '幅', '境目', 'ページ', '絵'];
-const SITE_KEYS_ALLOWED = new Set([...SITE_KEYS, '元のテンプレート', '作業スペース']); // 元のテンプレート・作業スペースは無くてよい(3-1・第 4 版 9-2)
+const SITE_KEYS_ALLOWED = new Set([...SITE_KEYS, '元のテンプレート', '作業スペース', '部品']); // 元のテンプレート・作業スペースは無くてよい(3-1・第 4 版 9-2)
 
 // 作業スペース(第 4 版 9-2): ページの外に置いておく部品。書き出し・下見には入らない(render.mjs はページだけを描く)
 export const WORKSPACE_LIMITS = Object.freeze({ 数: 50, 場所: [-20000, 20000], 幅: [10, 2000] });
@@ -689,6 +758,33 @@ function checkWorkspace(ctx, list) {
       checkKeys(ctx, pl, it, new Set(WS_ITEM_KEYS), WS_ITEM_KEYS);
       for (const k of ['左', '上']) if (has(it, k) && !inRange(it[k], WORKSPACE_LIMITS.場所)) bad(ctx, `${pl}/${k}`, '範囲外', `作業スペースの${k}は ${WORKSPACE_LIMITS.場所[0]}〜${WORKSPACE_LIMITS.場所[1]} の整数です`);
       if (has(it, '幅') && !inRange(it.幅, WORKSPACE_LIMITS.幅)) bad(ctx, `${pl}/幅`, '範囲外', `作業スペースの幅は ${WORKSPACE_LIMITS.幅[0]}〜${WORKSPACE_LIMITS.幅[1]} の整数です`);
+      if (has(it, '要素')) checkTree(ctx, `${pl}/要素`, it.要素);
+    });
+  } finally {
+    ctx.seenIds = keep;
+  }
+}
+
+// 保存した部品(第 4 版 11 章): そのサイトの中で何度でも置ける写し。書き出しには入らない
+export const PARTS_LIMITS = Object.freeze({ 数: 50 }); // 名前の字数は LIMITS.名前字数
+const PART_KEYS = ['id', '名前', '要素'];
+function checkParts(ctx, list) {
+  if (!Array.isArray(list)) return bad(ctx, '部品', '形が違う', '部品は 並びで書いてください');
+  if (list.length > PARTS_LIMITS.数) return bad(ctx, '部品', '上限', `保存できる部品は ${PARTS_LIMITS.数} 個までです`);
+  const keep = ctx.seenIds;
+  const ids = new Set();
+  try {
+    list.forEach((it, i) => {
+      const pl = `部品[${i}]`;
+      if (!isObj(it)) return bad(ctx, pl, '形が違う', '部品は 名前と値の組で書いてください');
+      checkKeys(ctx, pl, it, new Set(PART_KEYS), PART_KEYS);
+      if (has(it, 'id')) {
+        if (typeof it.id !== 'string' || !ID_SHORT.test(it.id)) bad(ctx, `${pl}/id`, '形が違う', 'id は英数字 12 字までです');
+        else if (ids.has(it.id)) bad(ctx, `${pl}/id`, '重複', `部品の id「${it.id}」が重なっています`);
+        else ids.add(it.id);
+      }
+      if (has(it, '名前')) checkString(ctx, `${pl}/名前`, it.名前, '部品の名前', 1, LIMITS.名前字数);
+      ctx.seenIds = new Set(); // 部品の中の id は、部品ごとの帳面
       if (has(it, '要素')) checkTree(ctx, `${pl}/要素`, it.要素);
     });
   } finally {
@@ -741,6 +837,7 @@ export function checkSite(site) {
     if (has(site, 'ページ')) checkPages(ctx, site.ページ);
     if (has(site, '絵')) checkAssets(ctx, site.絵);
     if (has(site, '作業スペース')) checkWorkspace(ctx, site.作業スペース);
+    if (has(site, '部品')) checkParts(ctx, site.部品);
   } catch {
     bad(ctx, '', '確かめられない', '確かめている途中で問題が起きました');
   }
@@ -788,6 +885,9 @@ export function newElement(site, 種類) {
   if (種類 === 'button') return { id, 種類, 中身: { 字: 'ボタン' } };
   if (種類 === 'qa') return { id, 種類, 中身: { 問い: '', 答え: '' } };
   if (種類 === 'kit') return { id, 種類, 中身: { 型: [...KIT_TYPES.keys()][0], 値: {} } };
+  if (種類 === 'video') return { id, 種類, 中身: { 動画: '', 絵: '', 説明: '', ボタン: true } };
+  if (種類 === 'form') return { id, 種類, 中身: {}, 子: [] };
+  if (種類 === 'field') return { id, 種類, 中身: { 型: '入力', 項目名: 'お名前' } };
   return { id, 種類, 中身: { 絵: 'a1', 説明: '' } };
 }
 

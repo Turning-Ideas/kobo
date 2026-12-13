@@ -14,7 +14,7 @@
 //   mount(studio) -> off              document の keydown につなぎ、`studio.commands` を置く。選んだ物が消えたら、残っている親を選ぶ(7-4 の 15)
 // ■ 約束: Ctrl+Z / Ctrl+Y は骨組み(app.js)が持つので、ここでは束縛しない。字を直している間は studio.textEditing === true(W15)。
 
-import { LIMITS, newElement } from '../shared/model.mjs';
+import { LIMITS, PARTS_LIMITS, newElement } from '../shared/model.mjs';
 import { NOTICES, NOTICE_FNS } from './words.mjs';
 import { pageRoot, locate, heightOf, planMove } from './tree.js';
 import { allocIds, clickTarget } from './add-panel.js';
@@ -34,6 +34,9 @@ const K = {
   free: '\u81ea\u7531',             // 自由
   limCount: '\u8981\u7d20\u6570',   // 要素数(LIMITS)
   limDepth: '\u6df1\u3055',         // 深さ(LIMITS)
+  group: '\u307e\u3068\u3081',     // まとめ(第 4 版 11 章)
+  parts: '\u90e8\u54c1', partName: '\u540d\u524d', elem: '\u8981\u7d20', partsMax: '\u6570', ws: '\u4f5c\u696d\u30b9\u30da\u30fc\u30b9', // 部品・名前・要素・数・作業スペース
+  width: '\u5e45', height: '\u9ad8\u3055', // 幅・高さ
   limLeft: '\u7f6e\u304f\u5de6',    // 置く左(LIMITS)
   limTop: '\u7f6e\u304f\u4e0a',     // 置く上(LIMITS)
   body: '\u4e2d\u8eab',             // 中身
@@ -211,9 +214,100 @@ function afterChange(studio, r, selectId) {
   return { ok: !!(r && r.ok), changed: !!(r && r.changed), reason: r && r.ok ? undefined : 'refused' };
 }
 
+// ---------- 複数を選んだ時(第 4 版 11-1 の 2) ----------
+function selectionOf(studio) {
+  const ov = studio.overlay;
+  const all = ov && typeof ov.selection === 'function' ? ov.selection() : [];
+  return Array.isArray(all) && all.length ? all : (studio.selected() ? [studio.selected()] : []);
+}
+function removeMany(studio, ids) {
+  const c = ctxOf(studio);
+  if (!c.root) return no('root');
+  const locs = ids.map((id) => locate(c.root, id)).filter((l) => l && l.parent);
+  if (!locs.length) return no('root');
+  const gone = new Set();
+  for (const l of locs) for (const x of idsIn(l.el)) gone.add(x);
+  const cutLinks = countLinksTo(c.site, gone);
+  const parentId = locs[0].parent.id;
+  const r = studio.change((d) => {
+    for (const id of ids) {
+      const l = inDraft(d, c.pageId, id);
+      if (l && l.parent) l.parent[K.kids].splice(l.index, 1);
+    }
+    stripLinksTo(d, gone);
+  });
+  if (studio.overlay && typeof studio.overlay.setMulti === 'function') studio.overlay.setMulti([]);
+  const out = afterChange(studio, r, parentId);
+  if (r.ok && r.changed && cutLinks > 0 && typeof studio.notify === 'function') studio.notify(NOTICE_FNS.linkCut[0](cutLinks));
+  return out;
+}
+// 同じ箱の中の物を 1 つのまとめにする。全部が自由(PC)なら、まとめが同じ場所に来て、中の物の場所はまとめから見た場所に直す
+export function planGroupMany(site, pageId, ids, rectOf) {
+  const root = pageRoot(site, pageId);
+  if (!root || ids.length < 2) return { ok: false, reason: 'few' };
+  const locs = ids.map((id) => locate(root, id));
+  if (locs.some((l) => !l || !l.parent)) return { ok: false, reason: 'root' };
+  const parentId = locs[0].parent.id;
+  if (locs.some((l) => l.parent.id !== parentId)) return { ok: false, reason: 'parent' };
+  const maxH = Math.max(...locs.map((l) => heightOf(l.el)));
+  if (locs[0].depth + maxH > LIMITS[K.limDepth]) return { ok: false, reason: 'tooDeep' };
+  if (countAll(root) + 1 > LIMITS[K.limCount]) return { ok: false, reason: 'tooMany' };
+  const allFree = locs.every((l) => effectivePosition(l.el, 'pc') === 'free');
+  const boxes = allFree ? locs.map((l) => { const p = effectivePlace(l.el, 'pc'); const r = rectOf ? rectOf(l.el.id) : null; return { id: l.el.id, x: p[K.left], y: p[K.top], w: r ? r.w : 0, h: r ? r.h : 0 }; }) : null;
+  return {
+    ok: true,
+    run(d) {
+      const pl = inDraft(d, pageId, parentId);
+      if (!pl) return null;
+      const kids = pl.el[K.kids];
+      const order = ids.map((id) => kids.findIndex((k) => k && k.id === id)).filter((i) => i >= 0).sort((a, b) => a - b);
+      if (order.length !== ids.length) return null;
+      const items = order.map((i) => kids[i]);
+      const nid = allocIds(d);
+      const box = newElement(d, 'box');
+      box.id = nid();
+      box[K.group] = true;
+      box[K.kids] = items;
+      if (boxes) {
+        const minL = Math.min(...boxes.map((b) => b.x)), minT = Math.min(...boxes.map((b) => b.y));
+        const maxR = Math.max(...boxes.map((b) => b.x + b.w)), maxB = Math.max(...boxes.map((b) => b.y + b.h));
+        for (const it of items) {
+          const b = boxes.find((x) => x.id === it.id);
+          if (!it[K.look] || typeof it[K.look] !== 'object') it[K.look] = {};
+          it[K.look].pc = it[K.look].pc || {};
+          it[K.look].pc[K.place] = { [K.left]: Math.max(0, Math.round(b.x - minL)), [K.top]: Math.max(0, Math.round(b.y - minT)) };
+        }
+        box[K.look] = { pc: { [K.pos]: K.free, [K.place]: { [K.left]: Math.round(minL), [K.top]: Math.round(minT) } } };
+        if (maxR > minL) box[K.look].pc[K.width] = Math.min(2000, Math.max(10, Math.round(maxR - minL)));
+        if (maxB > minT) box[K.look].pc[K.height] = Math.min(2000, Math.max(10, Math.round(maxB - minT)));
+      }
+      for (let i = order.length - 1; i >= 0; i--) kids.splice(order[i], 1);
+      kids.splice(order[0], 0, box);
+      return box.id;
+    },
+  };
+}
+function groupMany(studio, ids) {
+  const c = ctxOf(studio);
+  const ov = studio.overlay;
+  const plan = planGroupMany(c.site, c.pageId, ids, ov && typeof ov.stageRectOf === 'function' ? (id) => ov.stageRectOf(id) : null);
+  if (!plan.ok) {
+    if (plan.reason === 'tooDeep') return refuse(studio, NOTICES.tooDeep, 'tooDeep');
+    if (plan.reason === 'tooMany') return refuse(studio, NOTICES.tooMany, 'tooMany');
+    if (plan.reason === 'parent') return refuse(studio, NOTICES.groupParent, 'parent');
+    return no(plan.reason);
+  }
+  let boxId = null;
+  const r = studio.change((d) => { boxId = plan.run(d); });
+  if (ov && typeof ov.setMulti === 'function') ov.setMulti([]);
+  return afterChange(studio, r, boxId || undefined);
+}
+
 // ---------- 命令(1 回 = 戻す 1 回) ----------
 export const commands = {
   remove(studio) {
+    const many = selectionOf(studio);
+    if (many.length > 1) return removeMany(studio, many);
     const c = ctxOf(studio);
     if (!c.loc || !c.loc.parent) return no('root');
     const parentId = c.loc.parent.id;
@@ -272,7 +366,7 @@ export const commands = {
     const target = clickTarget(c.site, c.pageId, c.id);
     if (!target) return no('page');
     const parentLoc = locate(c.root, target.parentId);
-    if (!parentLoc || parentLoc.el[K.kind] !== 'box') return no('outside');
+    if (!parentLoc || (parentLoc.el[K.kind] !== 'box' && parentLoc.el[K.kind] !== 'form')) return no('outside'); // フォームにも入れられる
     if (parentLoc.depth + heightOf(src) > LIMITS[K.limDepth]) return refuse(studio, NOTICES.tooDeep, 'tooDeep');
     if (countAll(c.root) + countAll(src) > LIMITS[K.limCount]) return refuse(studio, NOTICES.tooMany, 'tooMany');
     let newId = null;
@@ -296,6 +390,8 @@ export const commands = {
   },
 
   group(studio) {
+    const many = selectionOf(studio);
+    if (many.length > 1) return groupMany(studio, many);
     const c = ctxOf(studio);
     if (!c.loc || !c.loc.parent) return no('root');
     if (c.loc.depth + heightOf(c.loc.el) > LIMITS[K.limDepth]) return refuse(studio, NOTICES.tooDeep, 'tooDeep');
@@ -326,6 +422,7 @@ export const commands = {
         if (Object.keys(look).length === 0) delete l.el[K.look];
       }
       box[K.kids] = [l.el];
+      box[K.group] = true; // まとめの印(第 4 版 11 章): ふつうのクリックでは、まとめごと選ばれる
       l.parent[K.kids][l.index] = box;
     });
     return afterChange(studio, r, boxId || undefined);
@@ -384,6 +481,35 @@ export const commands = {
   front(studio) { return layerStep(studio, 1); },
   back(studio) { return layerStep(studio, -1); },
 
+  // 部品として保存(第 4 版 11 章): 選んでいる物(作業スペースの物も)の写しを、サイトの「部品」に足す。名前は「部品 n」
+  saveComp(studio) {
+    const site = studio.site.read();
+    let src = null;
+    const c = ctxOf(studio);
+    if (c.loc && c.loc.parent) src = c.loc.el;
+    else if (!c.id && studio.workspace && typeof studio.workspace.selectedEl === 'function') {
+      const ws = studio.workspace.selectedEl();
+      const list = Array.isArray(site[K.ws]) ? site[K.ws] : [];
+      const item = ws ? list.find((it) => it && it[K.elem] && it[K.elem].id === ws.item) : null;
+      src = item ? locate(item[K.elem], ws.el)?.el || null : null;
+    }
+    if (!src) return no('none');
+    const have = Array.isArray(site[K.parts]) ? site[K.parts] : [];
+    if (have.length >= PARTS_LIMITS[K.partsMax]) return refuse(studio, NOTICES.compFull, 'full');
+    let n = have.length + 1;
+    const names = new Set(have.map((p) => p[K.partName]));
+    while (names.has(`${NOTICES.compBase} ${n}`)) n++;
+    const used = new Set(have.map((p) => p.id));
+    let k = 1;
+    while (used.has(`p${k}`)) k++;
+    const copy = JSON.parse(JSON.stringify(src));
+    const r = studio.change((d) => {
+      if (!Array.isArray(d[K.parts])) d[K.parts] = [];
+      d[K.parts].push({ id: `p${k}`, [K.partName]: `${NOTICES.compBase} ${n}`, [K.elem]: copy });
+    });
+    if (r.ok && r.changed && typeof studio.notify === 'function') studio.notify(NOTICES.compSaved);
+    return { ok: !!r.ok, changed: !!r.changed };
+  },
   selectParent(studio) {
     const c = ctxOf(studio);
     if (!c.id) return no('none');

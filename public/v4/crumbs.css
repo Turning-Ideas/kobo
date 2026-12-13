@@ -1,0 +1,9 @@
+/* パンくず(第 4 版 11-1 の 4) */
+.v4-crumbs { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; min-height: 28px; padding: 2px 12px; font-size: 13px; color: var(--ink); background: var(--panel); border-bottom: 1px solid var(--line); }
+.v4-crumbs[hidden] { display: none; }
+.v4-crumb { min-height: 24px; padding: 0 6px; font: inherit; color: inherit; background: none; border: 0; border-radius: 4px; cursor: pointer; }
+.v4-crumb:hover, .v4-crumb:focus-visible { background: var(--line); }
+.v4-crumb[aria-current="true"] { font-weight: 700; color: var(--accent); }
+.v4-crumb-sep { color: #8a8f99; }
+.v4-crumb-lead { padding: 0 6px; color: #5b6170; }
+.v4-crumb-note { margin-left: 12px; padding: 0 8px; border-radius: 10px; background: #e8eefc; color: #1d3f8f; }

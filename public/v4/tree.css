@@ -38,3 +38,9 @@
 .v4t-ghost { position: fixed; z-index: 60; pointer-events: none; padding: 6px 12px; font-size: 14px; color: var(--t-ink, #1a1f2b); background: #fff;
   border: 2px solid var(--t-accent, #1d4ed8); border-radius: 8px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .v4t-ghost[data-ok="false"] { border-color: var(--t-error, #a4001c); background: #fdecee; }
+/* 第 4 版 11 章: 開け閉めの印・作業スペースの組 */
+.v4t-caret { display: inline-flex; align-items: center; justify-content: center; width: 20px; min-height: 28px; margin-right: 2px; color: var(--t-muted); font-size: 14px; cursor: pointer; flex: 0 0 auto; }
+.v4t-caret:hover { color: var(--t-accent); }
+.v4t-ws { margin-top: 12px; border-top: 1px solid var(--t-line); padding-top: 8px; }
+.v4t-ws[hidden] { display: none; }
+.v4t-ws-head { margin: 0 12px 4px; font-size: 14px; font-weight: 700; color: var(--t-muted); }

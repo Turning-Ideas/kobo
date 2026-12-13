@@ -88,3 +88,8 @@
 .pp-look [data-group]:not([data-group="content"]) .pp-group-body > .pp-row:has(> .pp-select) > .pp-pop, .pp-look [data-group]:not([data-group="content"]) .pp-group-body > .pp-row:has(> .pp-select) > .pp-msg,
 .pp-look [data-group]:not([data-group="content"]) .pp-group-body > .pp-row:has(> .pp-num) > .pp-pop, .pp-look [data-group]:not([data-group="content"]) .pp-group-body > .pp-row:has(> .pp-num) > .pp-msg { grid-column: 1 / -1; }
 .pp-look [data-group]:not([data-group="content"]) .pp-group-body > .pp-row:has(> .pp-select) .pp-label, .pp-look [data-group]:not([data-group="content"]) .pp-group-body > .pp-row:has(> .pp-num) .pp-label { margin: 0; }
+
+/* 外のリンクの「新しいタブ」(第 4 版 11 章) */
+.pp-checkrow { display: flex; align-items: center; gap: 6px; min-height: 32px; font-size: 14px; }
+.pp-checkrow[hidden] { display: none; }
+.pp-check { width: 18px; height: 18px; margin: 0; }

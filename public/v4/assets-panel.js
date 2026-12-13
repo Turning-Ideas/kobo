@@ -26,7 +26,7 @@ const K = {
 };
 
 export const MAX_BYTES = 10 * 1024 * 1024; // サーバーの上限(絵 1 つ 10MB)と同じ。大きい絵は送らずに断る
-export const ACCEPT = 'image/png,image/jpeg,image/webp,image/gif';
+export const ACCEPT = 'image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm'; // 動画は第 4 版 11 章(10MB まで)
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 

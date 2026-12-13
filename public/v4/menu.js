@@ -3,8 +3,8 @@
 // 守る事: ① この中の JS に日本語を直接書かない(サイトの値の名前は下の K に \uXXXX)。画面の字は words.mjs から。
 //   ② innerHTML・style 属性・style タグは使わない(位置の数だけ el.style.left/top に入れる)。字は textContent。
 //
-// 11 行: 複製・コピー・切り取り・貼りつけ・消す・箱で包む・包みを解く・自由に置く/並びに戻す・手前へ|奥へ・上へ|下へ・親を選ぶ
-//   (「手前へ|奥へ」「上へ|下へ」は 1 行に 2 つ。13 の押す所)。押すと keys.js の命令(commands)を呼ぶ=命令は 1 か所。
+// 12 行: 複製・コピー・切り取り・貼りつけ・消す・まとめる・まとめを解く・部品として保存・自由に置く/並びに戻す・手前へ|奥へ・上へ|下へ・親を選ぶ
+//   (「手前へ|奥へ」「上へ|下へ」は 1 行に 2 つ。14 の押す所)。押すと keys.js の命令(commands)を呼ぶ=命令は 1 か所。
 // 開く: studio.overlay.onContext(押した点の物を選んでから)。閉じる: Esc・外を押す・スクロール・幅の変更・ページの変更。
 // 上下の矢印で行・左右で同じ行の中・Enter か Space で押す。使えない行は disabled(うすく・押せない)。
 //
@@ -13,7 +13,7 @@
 //   menuState(studio) -> {rows:[[{cmd, name, icon, keys, enabled}]], kind}|null   選んでいる物を見た、今の品書き
 //   placeMenu(x, y, w, h, vw, vh, margin=8) -> {left, top, h, w}   画面の外にはみ出さない置き場所(右・下に入らない時は、点の左・上へ)
 
-import { NAMES, KEYS } from './words.mjs';
+import { NAMES, KEYS, NOTICES } from './words.mjs';
 import { icon } from './icons.mjs';
 import { commands, hasClip } from './keys.js';
 import { pageRoot, locate } from './tree.js';
@@ -33,6 +33,7 @@ export const MENU_ROWS = Object.freeze([
   Object.freeze([{ cmd: 'remove', name: 'remove', icon: 'remove', keys: 'remove' }]),
   Object.freeze([{ cmd: 'group', name: 'group', icon: 'group', keys: 'group' }]),
   Object.freeze([{ cmd: 'ungroup', name: 'ungroup', icon: 'ungroup', keys: 'ungroup' }]),
+  Object.freeze([{ cmd: 'saveComp', name: 'compSave', icon: 'box', keys: null }]),
   Object.freeze([{ cmd: 'place' }]),
   Object.freeze([
     { cmd: 'front', name: 'front', icon: 'front', keys: 'front' },
@@ -65,6 +66,7 @@ export function menuState(studio) {
     remove: !isRoot && !ro,
     group: !isRoot && !ro,
     ungroup: !isRoot && !ro && loc.el[K.kind] === 'box' && kidsOf(loc.el).length > 0,
+    saveComp: !isRoot && !ro,
     toFree: !isRoot && !ro,
     toFlow: !isRoot && !ro,
     front: !isRoot && !ro,
@@ -161,7 +163,7 @@ export function mount(studio, doc = globalThis.document) {
         if (!cell.enabled) b.disabled = true;
         b.append(icon(cell.icon, doc));
         const label = h(doc, 'span', 'v4-ctx-name');
-        label.textContent = NAMES[cell.name];
+        label.textContent = NAMES[cell.name] || NOTICES[cell.name];
         b.append(label);
         const k = cell.keys && KEYS[cell.keys] ? KEYS[cell.keys] : '';
         if (k) {

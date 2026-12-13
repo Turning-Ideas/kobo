@@ -21,7 +21,7 @@ const Q = {
 };
 
 const ICON_OF = {
-  kitReveal: 'motion', kitScroll: 'down', kitHoverCard: 'box', kitButtonFeel: 'button', kitImageFeel: 'assets', kitTextFx: 'text',
+  kitReveal: 'motion', kitScroll: 'down', kitHoverCard: 'box', kitButtonFeel: 'button', kitImageFeel: 'assets', kitTextFx: 'text', kitToggle: 'down',
   kitBackdrop: 'look', kitMarquee: 'stackH', kitCountUp: 'add', kitTyping: 'text', kitQa: 'part', kitCarousel: 'flow',
   kitCanvasA: 'look', kitCanvasB: 'look', kitCanvasC: 'look', kitSeason: 'look', kitConfetti: 'motion',
   kitSpinner: 'part', kitLoader: 'part', kitWeather: 'part', kitSplash: 'part', kitMenu: 'part', kitNav: 'part', kitProductCard: 'box', kit3d: 'box',

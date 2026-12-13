@@ -23,6 +23,8 @@ const K = {
   level: '\u898b\u51fa\u3057\u306e\u6bb5', // 見出しの段
   depth: '\u6df1\u3055',              // 深さ(LIMITS)
   measure: '\u6e2c\u308a',            // 測り(窓の口)
+  ws: '\u4f5c\u696d\u30b9\u30da\u30fc\u30b9', // 作業スペース
+  el: '\u8981\u7d20',                  // 要素
 };
 const MAX_WALK = 40; // 形は model が確かめ済み(深さ 8)。それでも、こわれた形で止まらないための歯止め
 const DRAG_START = 5; // px。これだけ動くまでは「押しただけ」
@@ -87,7 +89,7 @@ export function planMove(site, pageId, srcId, dstId, where) {
   if (dstId === srcId || locate(src.el, dstId)) return { ok: false, reason: 'self' }; // 自分の中・自分の隣へは入れない
   let newDepth;
   if (where === 'inside') {
-    if (dst.el[K.kind] !== 'box') return { ok: false, reason: 'cannot' };
+    if (dst.el[K.kind] !== 'box' && dst.el[K.kind] !== 'form') return { ok: false, reason: 'cannot' }; // フォームにも入れられる
     newDepth = dst.depth + 1;
   } else {
     if (!dst.parent) return { ok: false, reason: 'cannot' };
@@ -152,7 +154,17 @@ export function mount(studio) {
   list.setAttribute('role', 'group');
   list.setAttribute('aria-label', NAMES.layers);
   root.append(list);
+  // 第 4 版 11 章: 作業スペースの物も、一覧の下の組に出す(押すと選ぶ)
+  const wsBox = h('div', 'v4t-ws');
+  const wsHead = h('p', 'v4t-ws-head');
+  wsHead.textContent = NOTICES.lblWs;
+  const wsList = h('div', 'v4t-list v4t-ws-list');
+  wsList.setAttribute('role', 'group');
+  wsList.setAttribute('aria-label', NOTICES.lblWs);
+  wsBox.append(wsHead, wsList);
+  root.append(wsBox);
   studio.left.add('layers', root);
+  const shut = new Set(); // 閉じた箱の id(開け閉め。第 4 版 11 章)
 
   let drag = null; // {id, pointerId, sx, sy, active, ghost, row, mark}
   let suppress = false;
@@ -167,7 +179,12 @@ export function mount(studio) {
     const a = document.activeElement;
     const focusId = a && list.contains(a) && a.dataset ? a.dataset.id || null : null;
     list.textContent = '';
+    let hideBelow = Infinity;
     for (const r of rootEl ? flatRows(rootEl) : []) {
+      if (r.depth <= hideBelow) hideBelow = Infinity;
+      if (r.depth > hideBelow) continue; // 閉じた箱の中
+      const hasKids = kidsOf(r.el).length > 0;
+      if (hasKids && shut.has(r.el.id)) hideBelow = r.depth;
       const key = kindKey(r.el);
       const b = h('button', `v4t-row d${Math.min(r.depth, 9)}`);
       b.type = 'button';
@@ -184,11 +201,85 @@ export function mount(studio) {
       label.textContent = t || NAMES[key];
       b.title = t ? `${NAMES[key]} ${t}` : NAMES[key];
       b.setAttribute('aria-label', b.title);
+      if (hasKids) {
+        const open = !shut.has(r.el.id);
+        const car = h('span', 'v4t-caret');
+        car.dataset.caret = '1';
+        car.setAttribute('aria-hidden', 'true');
+        car.textContent = open ? '\u25be' : '\u25b8';
+        b.setAttribute('aria-expanded', open ? 'true' : 'false');
+        b.prepend(car);
+      }
       b.append(ic, label);
       list.append(b);
     }
+    renderWs(site);
     paintSel();
     if (focusId) { const f = rowOf(focusId); if (f) f.focus(); }
+  }
+
+  // 作業スペースの組(1 段目は物・その下に中の物)
+  function renderWs(site) {
+    wsList.textContent = '';
+    const items = site && Array.isArray(site[K.ws]) ? site[K.ws] : [];
+    wsBox.hidden = items.length === 0;
+    for (const it of items) {
+      const top = it && it[K.el];
+      if (!top || typeof top.id !== 'string') continue;
+      for (const r of flatRows(top)) {
+        const key = kindKey(r.el);
+        const b = h('button', `v4t-row d${Math.min(r.depth, 9)}`);
+        b.type = 'button';
+        b.dataset.wsItem = top.id;
+        b.dataset.id = r.el.id;
+        const ic = h('span', 'v4t-ic');
+        ic.append(icon(ICON_OF[key]));
+        const t = headOf(r.el);
+        const label = h('span', t ? 'v4t-head' : 'v4t-name');
+        label.textContent = t || NAMES[key];
+        b.title = t ? `${NAMES[key]} ${t}` : NAMES[key];
+        b.setAttribute('aria-label', b.title);
+        b.append(ic, label);
+        wsList.append(b);
+      }
+    }
+    paintWs();
+  }
+  function paintWs() {
+    const cur = studio.workspace && typeof studio.workspace.selectedEl === 'function' ? studio.workspace.selectedEl() : null;
+    for (const b of wsList.querySelectorAll('.v4t-row')) {
+      const on = !!cur && b.dataset.wsItem === cur.item && b.dataset.id === cur.el;
+      b.classList.toggle('is-sel', on);
+      if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+    }
+  }
+  wsList.addEventListener('click', (e) => {
+    const row = e.target.closest ? e.target.closest('.v4t-row') : null;
+    if (!row || !studio.workspace) return;
+    studio.workspace.select(row.dataset.wsItem, row.dataset.id === row.dataset.wsItem ? null : row.dataset.id);
+    paintWs();
+  });
+  // 選んだ物が閉じた箱の中なら、その上の箱を開く(一覧と画面の選びを合わせる)
+  function openTo(id) {
+    const site = studio.site.read();
+    const rootEl = site ? pageRoot(site, studio.page()) : null;
+    if (!rootEl || !id || rowOf(id)) return false;
+    let changed = false;
+    const walk = (el, path) => {
+      if (!el || typeof el !== 'object') return false;
+      if (el.id === id) { for (const p of path) if (shut.delete(p)) changed = true; return true; }
+      return kidsOf(el).some((k) => walk(k, [...path, el.id]));
+    };
+    walk(rootEl, []);
+    if (changed) render();
+    return changed;
+  }
+  function toggleOpen(id, open) {
+    if (open === undefined) open = shut.has(id);
+    if (open) shut.delete(id); else shut.add(id);
+    render();
+    const r = rowOf(id);
+    if (r) r.focus();
   }
 
   function paintSel() {
@@ -264,7 +355,7 @@ export function mount(studio) {
     if (!row || !list.contains(row)) return null;
     const r = row.getBoundingClientRect();
     const frac = r.height > 0 ? (y - r.top) / r.height : 0.5;
-    const zone = zoneFor(frac, row.dataset.kind === 'box', row.dataset.root === '1');
+    const zone = zoneFor(frac, row.dataset.kind === 'box' || row.dataset.kind === 'form', row.dataset.root === '1');
     const plan = planMove(studio.site.read(), studio.page(), drag.id, row.dataset.id, zone);
     return { row, zone, plan };
   }
@@ -332,6 +423,7 @@ export function mount(studio) {
     if (suppress) return;
     const row = e.target.closest ? e.target.closest('.v4t-row') : null;
     if (!row) return;
+    if (e.target.closest('[data-caret]')) { toggleOpen(row.dataset.id); return; } // 開け閉め
     studio.select(row.dataset.id);
     paintSel();
     revealInCanvas(row.dataset.id);
@@ -351,6 +443,7 @@ export function mount(studio) {
     else if (e.key === 'ArrowUp') next = rows[i - 1];
     else if (e.key === 'Home') next = rows[0];
     else if (e.key === 'End') next = rows[rows.length - 1];
+    else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && row.hasAttribute('aria-expanded')) { e.preventDefault(); toggleOpen(row.dataset.id, e.key === 'ArrowRight'); return; }
     else return;
     e.preventDefault();
     if (next) next.focus();
@@ -358,7 +451,8 @@ export function mount(studio) {
 
   studio.on((ev) => {
     if (ev.type === 'site' || ev.type === 'page') render();
-    else if (ev.type === 'select') { paintSel(); revealRow(); }
+    else if (ev.type === 'select') { openTo(studio.selected()); paintSel(); revealRow(); }
+    else if (ev.type === 'wsSelect') paintWs();
     else if (ev.type === 'pane' && ev.open && ev.side === 'left' && ev.key === 'layers') revealRow();
   });
   render();

@@ -8,7 +8,8 @@
 // 右の欄の頭と「位置と大きさ」(位置・幅・高さ)は props-place.js の持ち分。ここは並び方・余白・色・字・角と影・はめ方・ずらす・重なり・中身。
 //   studio.propsHost(要素)があれば、その中へ自分の組を足す。無ければ studio.right.add('look', 要素) で自分の面を作る。
 
-import { STYLE_NAMES, LIMITS, checkStyleBlock, checkLink, walkElements } from '../shared/model.mjs';
+import { partFields } from './props-parts.js';
+import { STYLE_NAMES, LIMITS, checkStyleBlock, checkLink, walkElements, ANCHOR } from '../shared/model.mjs';
 import { NAMES, NOTICES, NOTICE_FNS, tip } from './words.mjs';
 import { icon } from './icons.mjs';
 import { findWsElement, findWsRoot } from './workspace-core.mjs';
@@ -18,6 +19,10 @@ const K = {
   look: '\u898b\u305f\u76ee', // 見た目
   shift: '\u305a\u3089\u3059', // ずらす
   content: '\u4e2d\u8eab', // 中身
+  anchor: '\u98db\u3073\u5148', // 飛び先(第 4 版 11 章)
+  newTab: '\u65b0\u3057\u3044\u30bf\u30d6', // 新しいタブ
+  kidsK: '\u5b50', // 子
+  carousel: '\u6a2a\u306b\u9001\u308b', // 横に送る
   kind: '\u7a2e\u985e', // 種類
   pages: '\u30da\u30fc\u30b8', // ページ
   assets: '\u7d75', // 絵
@@ -109,7 +114,7 @@ export function fieldsFor(kind) {
     const names = s.fields.filter((n) => {
       const spec = STYLE_NAMES.get(n);
       if (!spec) return false;
-      if (spec[K.sonly] && spec[K.sonly] !== kind) return false;
+      if (spec[K.sonly] && spec[K.sonly] !== (kind === 'form' ? 'box' : kind)) return false; // フォームは箱と同じ見た目
       if (kind === 'image' && FONT_ONLY.has(n)) return false;
       return true;
     });
@@ -378,6 +383,25 @@ export function mount(studio, doc = (typeof document !== 'undefined' ? document 
   const curW = () => studio.width().kind;
   const siteNow = () => studio.site.read();
   const curEl = () => findCur(siteNow(), curId());
+  // id の親が「横に送る」箱なら、id の兄弟(カード)を返す。そうでなければ []
+  const carouselSiblings = (d, id) => {
+    const ws = wsSel();
+    const roots = ws ? [findWsRoot(d, ws.item)] : (d[K.pages] || []).map((p) => p[K.content]);
+    let out = [];
+    const walk = (el) => {
+      if (!isObj(el) || out.length) return;
+      const kids = Array.isArray(el[K.kidsK]) ? el[K.kidsK] : [];
+      if (kids.some((k) => k && k.id === id)) {
+        const pc = isObj(el[K.look]) && isObj(el[K.look].pc) ? el[K.look].pc : null;
+        const me = kids.find((k) => k && k.id === id);
+        if (pc && has(pc, K.carousel)) out = kids.filter((k) => k && k.id !== id && me && k[K.kind] === me[K.kind]); // 同じ種類のカードだけ
+        return;
+      }
+      kids.forEach(walk);
+    };
+    roots.forEach(walk);
+    return out;
+  };
   const readOnly = () => !!studio.readOnly;
   const focused = (node) => doc.activeElement === node;
   const kindNow = () => { const e = curEl(); return e ? e[K.kind] : 'box'; };
@@ -394,13 +418,20 @@ export function mount(studio, doc = (typeof document !== 'undefined' ? document 
   }
 
   // ---------- 変更を積む ----------
-  function change(fn, group) {
+  // look = 見た目の直し。カルーセル(横に送る箱)のカードは、形を共有する: 1 枚の見た目を直すと、同じ箱のカード全部に同じ直しを当てる(第 4 版 11 章)
+  function change(fn, group, look = false) {
     const id = curId();
     if (!id || readOnly()) return false;
     mine = true;
     try {
       const ws = wsSel();
-      const r = studio.change((d) => { const e = findCur(d, id); if (e) fn(e, d); }, group ? { group: `look:${ws ? 'ws:' + ws.item + ':' : ''}${id}:${group}:${curW()}` } : undefined);
+      const r = studio.change((d) => {
+        const e = findCur(d, id);
+        if (!e) return;
+        fn(e, d);
+        if (!look) return;
+        for (const sib of carouselSiblings(d, id)) fn(sib, d);
+      }, group ? { group: `look:${ws ? 'ws:' + ws.item + ':' : ''}${id}:${group}:${curW()}` } : undefined);
       return !!(r && r.ok);
     } finally { mine = false; }
   }
@@ -439,7 +470,7 @@ export function mount(studio, doc = (typeof document !== 'undefined' ? document 
         reset.addEventListener('click', () => {
           closeGroup();
           const cw = curW();
-          change((e) => b.set(e, cw, undefined));
+          change((e) => b.set(e, cw, undefined), undefined, true);
           ui.show('');
           togglePop(false);
         });
@@ -451,7 +482,7 @@ export function mount(studio, doc = (typeof document !== 'undefined' ? document 
         btn.addEventListener('click', () => {
           closeGroup();
           const cw = curW();
-          change((e) => b.set(e, d.width, b.eff(e, cw)));
+          change((e) => b.set(e, d.width, b.eff(e, cw)), undefined, true);
           togglePop(false);
         });
         pop.append(btn);
@@ -482,7 +513,7 @@ export function mount(studio, doc = (typeof document !== 'undefined' ? document 
     const c = b.check(kindNow(), value);
     if (!c.ok) return c;
     const w = curW();
-    change((e) => b.set(e, w, value), group);
+    change((e) => b.set(e, w, value), group, true);
     return { ok: true };
   }
   function nudgeInput(input, e) {
@@ -686,27 +717,37 @@ export function mount(studio, doc = (typeof document !== 'undefined' ? document 
   function linkField() {
     return contentFrame('lkLink', (ui) => {
       const kind = key(h(doc, 'select', { id: ui.id, class: 'pp-select' }), 'content-link-kind');
-      const KINDS = [['none', 'lkNoLink', null], ['page', 'pages', K.lpage], ['box', 'box', K.lbox], ['ext', 'lkExternal', K.lext]];
+      const KINDS = [['none', 'lkNoLink', null], ['page', 'pages', K.lpage], ['box', 'lkToAnchor', K.lbox], ['ext', 'lkExternal', K.lext]];
       for (const [v, nameKey] of KINDS) kind.append(h(doc, 'option', { value: v, text: NAMES[nameKey] }));
       const target = key(h(doc, 'select', { class: 'pp-select', title: NAMES.lkTarget, 'aria-label': NAMES.lkTarget }), 'content-link-target');
       const url = key(h(doc, 'input', { type: 'text', autocomplete: 'off', class: 'pp-num', placeholder: 'https://  mailto:', title: NAMES.lkExternal, 'aria-label': NAMES.lkExternal }), 'content-link-ext');
-      const box = h(doc, 'div', { class: 'pp-stack' }, kind, target, url);
+      const tabBox = key(h(doc, 'input', { type: 'checkbox', class: 'pp-check' }), 'content-link-tab');
+      const tabRow = h(doc, 'label', { class: 'pp-checkrow' }, tabBox, h(doc, 'span', { text: NAMES.lkNewTab }));
+      const box = h(doc, 'div', { class: 'pp-stack' }, kind, target, url, tabRow);
+      const extLink = (t) => (tabBox.checked ? { [K.lext]: t, [K.newTab]: true } : { [K.lext]: t });
+      tabBox.addEventListener('change', () => { const t = url.value.trim(); if (t && checkLink({ [K.lext]: t }).ok) { const r = putContent(K.link, extLink(t)); ui.show(r.ok ? '' : r.text); } });
       const kindKey = () => (KINDS.find((x) => x[0] === kind.value) || [])[2] || null;
       const options = (el) => {
         const site = siteNow();
         target.textContent = '';
         let count = 0;
         if (kind.value === 'page') for (const p of site[K.pages]) { target.append(h(doc, 'option', { value: p.id, text: p[K.pname] })); count++; }
-        if (kind.value === 'box') {
-          const ws = wsSel(); // 作業スペースの物は、その物の木の中の箱だけ(ページの同じ id の箱と取り違えない)
+        if (kind.value === 'box') { // 飛び先(第 4 版 11 章): 名前を付けた物だけ。ページの物は、全部のページの名前(今のページが先)
+          const ws = wsSel(); // 作業スペースの物は、その物の木の中だけ(ページの同じ id の物と取り違えない)
           const root = ws ? findWsRoot(site, ws.item) : null;
           const pg = ws ? null : findPageOf(site, el.id);
-          if (root) walkElements(root, (x) => { if (x[K.kind] === 'box') { target.append(h(doc, 'option', { value: x.id, text: `${NAMES.box} ${x.id}` })); count++; } });
-          if (pg) walkElements(pg[K.content],(x) => { if (x[K.kind] === 'box') { target.append(h(doc, 'option', { value: x.id, text: `${NAMES.box} ${x.id}` })); count++; } });
+          const named = (x) => typeof x[K.anchor] === 'string' && x[K.anchor] !== '';
+          if (root) walkElements(root, (x) => { if (named(x)) { target.append(h(doc, 'option', { value: x.id, text: `#${x[K.anchor]}` })); count++; } });
+          if (pg) {
+            const order = [pg, ...site[K.pages].filter((p) => p !== pg)];
+            for (const p of order) walkElements(p[K.content], (x) => { if (named(x)) { target.append(h(doc, 'option', { value: x.id, text: p === pg ? `#${x[K.anchor]}` : `${p[K.pname]} #${x[K.anchor]}` })); count++; } });
+          }
+          const l = el[K.content] && el[K.content][K.link];
+          if (isObj(l) && l[K.lbox] && ![...target.options].some((o) => o.value === l[K.lbox])) target.append(h(doc, 'option', { value: l[K.lbox], text: NAMES.lkMissing })); // 名前の無い(昔の)行き先・消えた行き先
         }
         return count;
       };
-      const show = () => { target.hidden = !(kind.value === 'page' || kind.value === 'box'); url.hidden = kind.value !== 'ext'; };
+      const show = () => { target.hidden = !(kind.value === 'page' || kind.value === 'box'); url.hidden = kind.value !== 'ext'; tabRow.hidden = kind.value !== 'ext'; };
       kind.addEventListener('change', () => {
         const el = curEl();
         if (!el) return;
@@ -714,7 +755,7 @@ export function mount(studio, doc = (typeof document !== 'undefined' ? document 
         const count = options(el);
         if (kind.value === 'none') { const r = putContent(K.link, null); ui.show(r.ok ? '' : r.text); return; }
         if (kind.value === 'ext') { ui.show(''); if (typeof url.focus === 'function') url.focus(); return; } // 先の字が正しくなるまで、書かない
-        if (!count) { ui.show(kind.value === 'box' ? NOTICES.lkNoBoxLink : NOTICES.lkNoPageLink); return; }
+        if (!count) { ui.show(kind.value === 'box' ? NOTICES.lkNoAnchor : NOTICES.lkNoPageLink); return; }
         const r = putContent(K.link, { [kindKey()]: target.value });
         ui.show(r.ok ? '' : r.text);
       });
@@ -722,7 +763,7 @@ export function mount(studio, doc = (typeof document !== 'undefined' ? document 
       url.addEventListener('input', () => {
         const t = url.value.trim();
         if (t === '') return;
-        if (checkLink({ [K.lext]: t }).ok) { const r = putContent(K.link, { [K.lext]: t }, 'content-link'); ui.show(r.ok ? '' : r.text); }
+        if (checkLink({ [K.lext]: t }).ok) { const r = putContent(K.link, extLink(t), 'content-link'); ui.show(r.ok ? '' : r.text); }
       });
       url.addEventListener('change', () => {
         closeGroup();
@@ -742,7 +783,40 @@ export function mount(studio, doc = (typeof document !== 'undefined' ? document 
           options(el);
           if (lk === K.lpage || lk === K.lbox) target.value = l[lk];
           url.value = lk === K.lext ? l[lk] : '';
+          tabBox.checked = lk === K.lext && l[K.newTab] === true;
         },
+      };
+    });
+  }
+
+  // ---------- 飛び先の名前(第 4 版 11 章)。どの種類にも付けられる。ページ(作業スペースの物)の中で重ならない ----------
+  function anchorField() {
+    return contentFrame('lkAnchor', (ui) => {
+      const input = key(h(doc, 'input', { id: ui.id, type: 'text', autocomplete: 'off', spellcheck: 'false', class: 'pp-num', placeholder: 'menu', maxlength: '32' }), 'content-anchor');
+      const treeRoot = () => { const site = siteNow(); const ws = wsSel(); if (ws) return findWsRoot(site, ws.item); const pg = findPageOf(site, curId()); return pg ? pg[K.content] : null; };
+      const linkedTo = (id) => { let n = 0; for (const p of siteNow()[K.pages]) walkElements(p[K.content], (x) => { const l = x[K.content] && x[K.content][K.link]; if (isObj(l) && l[K.lbox] === id) n++; }); return n; };
+      const apply = () => {
+        const el = curEl();
+        if (!el) return;
+        const t = input.value.trim();
+        const was = typeof el[K.anchor] === 'string' ? el[K.anchor] : '';
+        if (t === was) { ui.show(''); return; }
+        if (t !== '' && !ANCHOR.test(t)) { ui.show(NOTICES.anBad); return; }
+        if (t !== '') {
+          let dup = false;
+          walkElements(treeRoot(), (x) => { if (x.id !== el.id && x[K.anchor] === t) dup = true; });
+          if (dup) { ui.show(NOTICES.anDup); return; }
+        }
+        change((e) => { if (t === '') delete e[K.anchor]; else e[K.anchor] = t; });
+        // 名前を外した時: この物を指すリンクは行き先を失う(箱は今までどおり id で行けるので、箱でない物だけ)
+        const cut = t === '' && el[K.kind] !== 'box' ? linkedTo(el.id) : 0;
+        ui.show(cut ? NOTICES.anCut : '');
+      };
+      input.addEventListener('change', apply);
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); apply(); } });
+      return {
+        node: input,
+        refresh(el) { if (!focused(input)) input.value = typeof el[K.anchor] === 'string' ? el[K.anchor] : ''; },
       };
     });
   }
@@ -772,7 +846,7 @@ export function mount(studio, doc = (typeof document !== 'undefined' ? document 
       msg.textContent = r.ok ? '' : r.text; msg.hidden = r.ok;
       if (!r.ok) return;
       closeGroup();
-      change((x) => applyShiftValues(x, w, r.values));
+      change((x) => applyShiftValues(x, w, r.values), undefined, true);
     };
     front.addEventListener('click', () => doNudge({ [K.layer]: 1 }));
     back.addEventListener('click', () => doNudge({ [K.layer]: -1 }));
@@ -836,6 +910,8 @@ export function mount(studio, doc = (typeof document !== 'undefined' ? document 
     if (kind === 'text') content.push(textContentField('lkText', K.text, true), headingField(), linkField());
     if (kind === 'button') content.push(textContentField('lkText', K.text, false), linkField());
     if (kind === 'image') content.push(assetField(), textContentField('lkAlt', K.alt, false));
+    if (kind === 'video' || kind === 'form' || kind === 'field') content.push(...partFields({ doc, h, contentFrame, change, curEl, siteNow, key, focused, closeGroup, rebuild: () => setTimeout(build, 0) }, kind)); // 第 4 版 11 章
+    if (!(findPageOf(site, id) && findPageOf(site, id)[K.content] && findPageOf(site, id)[K.content].id === id)) content.push(anchorField()); // ページのいちばん上の箱は、ページそのもの
     if (content.length) fs.append(group('content', 'lkContent', content, kind));
 
     for (const s of fieldsFor(kind)) {

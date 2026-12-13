@@ -35,7 +35,7 @@
 //            戻りの 部品JS = 使った行の JS の名前(重複なし)。
 //   空の絵 : 中身.絵 が空(""。まだ入れていない絵)は、書き出しでは出さず、知らせに「絵が空」を足す。canvas(窓)では場所だけ残す。
 // 書き出す HTML に style= ・<style・src の無い <script は出さない(H10)。出す決まりは名簿の表から引いた字だけ。
-import {
+import { ANCHOR, FIT_NAMES,
   checkSite, checkLink, STYLE_NAMES, LIMITS,
 } from './model.mjs'; import {
   KIT_ROWS as BASE_ROWS, kitRowFor as kitRowIn, motionRowsFor as motionRowsIn, valuesFor, KIT_CLASS_RE,
@@ -60,6 +60,8 @@ export function escapeHtml(v) {
 
 // ---------- 札(H1) ----------
 export const CSP_TEXT = "default-src 'none'; style-src 'self'; img-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'";
+// 動画を使うページだけ(第 4 版 11 章): media-src 'self' を 1 つ足す。ほかは 1 字も同じ。フォームは送らない(form-action 'none' のまま)
+export const CSP_TEXT_VIDEO = CSP_TEXT.replace("img-src 'self'; ", "img-src 'self'; media-src 'self'; ");
 export const CSP_META = `<meta http-equiv="Content-Security-Policy" content="${CSP_TEXT}">`;
 
 export class RenderError extends Error {
@@ -108,7 +110,7 @@ const DANGER = /url\(|expression|@import|[;{}<>\\]|\/\*/i;
 const toClass = (id) => (/^e[0-9]+$/.test(id) ? id : `e-${id}`);
 
 function valueOk(name, spec, v, kind) {
-  if (spec.使える部品 && spec.使える部品 !== kind) return false;
+  if (spec.使える部品 && spec.使える部品 !== (kind === 'form' ? 'box' : kind)) return false; // フォームは箱と同じ見た目を持つ(第 4 版 11 章)
   switch (spec.型) {
     case '選ぶ': return spec.選べる物.includes(v);
     case '整数': return isInt(v) && v >= spec.範囲[0] && v <= spec.範囲[1];
@@ -158,6 +160,7 @@ export function styleToDecls(kind, block, { edge = EDGE.pc, 幅 = false } = {}) 
     else if (name === '字の大きさ') d = [`font-size:${Math.max(MIN_FONT, v)}px`]; // H3
     else if (name === '行の高さ') d = [`line-height:${v}%`];
     else if (name === '丸み') d = [`border-radius:${v}px`];
+    else if (name === '見える数') d = [`--k5n:${v}`]; // カルーセルの見える数(幅ごと。kits/carousel.js が読む。第 4 版 11 章)
     for (const s of d) {
       const val = s.slice(s.indexOf(':') + 1);
       if (!DANGER.test(val)) out.push(s);
@@ -373,19 +376,41 @@ function usesZ(el) {
   return BPS.some((bp) => has(v, bp) && v[bp] && has(v[bp], 'ずらす') && v[bp].ずらす && isInt(v[bp].ずらす.重なり) && v[bp].ずらす.重なり !== 0);
 }
 
+// 第 4 版 11 章: フォームと動画の決まり(使った時だけ出す。今までのサイトの書き出しは 1 バイトも変えない)
+const FORM_CSS = [
+    '.fld{display:flex;flex-direction:column;gap:6px;max-width:100%;border:0;margin:0;padding:0;min-width:0}',
+    '.fld-l{font-weight:700}',
+    '.fld-req{margin-left:8px;padding:0 6px;border-radius:4px;background-color:#b91c1c;color:#ffffff;font-size:12px;font-weight:700}',
+    '.fld-i{display:block;box-sizing:border-box;width:100%;min-height:44px;padding:10px 12px;border:1px solid #8a8f99;border-radius:6px;background-color:#ffffff;color:#1a1f2b;font:inherit}',
+    '.fld-ta{min-height:120px}',
+    '.fld-o{display:flex;align-items:center;gap:8px;min-height:32px}',
+    '.fld-o input{width:20px;height:20px;margin:0}',
+    '.fld-err{color:#b91c1c;font-size:14px}',
+    '.fld-err[hidden],.k-form-msg[hidden]{display:none}',
+    '.k-form-msg{padding:12px 16px;border-radius:6px;background-color:#e8f5ec;color:#14532d}',
+    '.fld-mail a{color:inherit;font-weight:700}',
+];
+const VIDEO_CSS = [
+    '.vid{position:relative;display:block;max-width:100%}',
+    '.vid-v{display:block;width:100%;height:auto}',
+    '.vid-b{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border:0;border-radius:50%;background-color:rgba(0,0,0,0.6);color:#ffffff;font-size:24px;line-height:64px;text-align:center;cursor:pointer}',
+    '.vid-b:focus-visible{outline:3px solid #ffffff;outline-offset:2px}',
+    '.vid-blank{display:block;width:100%;aspect-ratio:16/9;background-color:#d1d5db}',
+];
+
 function cssWalk(el, groups, flags, isRoot = false) {
   if (!el || typeof el !== 'object') return;
   const kitRow = el.種類 === 'kit' ? kitRowFor(el) : null;
   if (el.種類 === 'kit' && !kitRow) return; // 名簿に行が無い kit は何も出さない(3-1)
   const kids = Array.isArray(el.子) ? el.子 : [];
-  const iso = el.種類 === 'box' && kids.some((k) => k && typeof k === 'object' && usesZ(k));
-  const needRel = el.種類 === 'box' && kids.some(usesFree);
+  const iso = BOXY.has(el.種類) && kids.some((k) => k && typeof k === 'object' && usesZ(k));
+  const needRel = BOXY.has(el.種類) && kids.some(usesFree);
   elementCss(el.種類, el, iso, groups, isRoot, needRel);
   if (kitRow) addKitRules(kitRow, el.中身.値, `.${toClass(el.id)}`, groups, flags);
   for (const { row, raw } of motionRowsFor(el)) addKitRules(row, raw, `.${toClass(el.id)}`, groups, flags);
   const mo = motionOf(el);
   if (mo) flags.motion = true;
-  if (el.種類 === 'box') for (const k of kids) cssWalk(k, groups, flags);
+  if (BOXY.has(el.種類)) for (const k of kids) cssWalk(k, groups, flags);
 }
 
 // 名簿の行の CSS を足す。出した 1 つの決まりに、<・> や url( などがあれば出さない(最後の砦)
@@ -430,12 +455,16 @@ export function renderCss(site) {
   const groups = { pc: [], tablet: [], phone: [] };
   const flags = { motion: false, rows: new Map(), reduced: [] };
   let usesQa = false;
+  let usesForm = false;
+  let usesVideo = false;
   for (const p of site.ページ) {
     cssWalk(p.中身, groups, flags, true);
     usesQa = usesQa || hasKind(p.中身, 'qa');
+    usesForm = usesForm || hasKind(p.中身, 'form') || hasKind(p.中身, 'field');
+    usesVideo = usesVideo || hasKind(p.中身, 'video');
   }
   const smooth = site.ページ.some((p) => usesBoxLink(p.中身));
-  const out = [...BASE_CSS, ...(usesQa ? QA_CSS : []), ...groups.pc];
+  const out = [...BASE_CSS, ...(usesQa ? QA_CSS : []), ...(usesForm ? FORM_CSS : []), ...(usesVideo ? VIDEO_CSS : []), ...groups.pc];
   if (flags.motion || smooth) out.push(...motionCssFor(flags.motion, smooth));
   for (const row of KIT_ROWS) { // 使った行の共通の決まり(@keyframes など)。名簿の並びの順
     if (flags.rows.has(row.id) && typeof row.共通css === 'function') out.push(...safeRules(row.共通css()));
@@ -462,20 +491,22 @@ function usesBoxLink(el) {
 function makeCtx(site, page, opts) {
   const assets = new Map((site.絵 || []).map((a) => [a.id, a]));
   const boxFile = new Map();
+  const anchorOf = new Map();
   const fileOf = new Map();
   for (const p of site.ページ) {
     fileOf.set(p.id, p.ファイル名);
     const stack = [p.中身];
     while (stack.length) {
       const e = stack.pop();
-      if (e && e.種類 === 'box') {
-        boxFile.set(e.id, p.ファイル名);
-        if (Array.isArray(e.子)) stack.push(...e.子);
-      }
+      if (!e || typeof e !== 'object') continue;
+      // 飛び先(第 4 版 11 章): 名前のある物は、どの種類でも行き先になる(HTML の id = 名前)。名前の無い箱は、今までどおり id で
+      if (typeof e.飛び先 === 'string' && ANCHOR.test(e.飛び先)) anchorOf.set(e.id, { file: p.ファイル名, name: e.飛び先 });
+      if (e.種類 === 'box') boxFile.set(e.id, p.ファイル名);
+      if (Array.isArray(e.子)) stack.push(...e.子);
     }
   }
   return {
-    site, page, assets, boxFile, fileOf, mode: opts.mode, imgSrc: opts.imgSrc,
+    site, page, assets, boxFile, anchorOf, fileOf, mode: opts.mode, imgSrc: opts.imgSrc,
     warnings: [], h1: 0, motion: false, used: new Map(), kitJs: new Set(),
   };
 }
@@ -490,15 +521,18 @@ function hrefOf(ctx, link, where) {
   if (!checkLink(link).ok) return null;
   if (has(link, '外')) {
     const u = link.外;
-    return { href: u, rel: /^https:/i.test(u) ? ' rel="noopener noreferrer"' : '' };
+    const tab = link.新しいタブ === true && /^https:/i.test(u) ? ' target="_blank"' : '';
+    return { href: u, rel: (/^https:/i.test(u) ? ' rel="noopener noreferrer"' : '') + tab };
   }
   if (has(link, 'ページ')) {
     const f = ctx.fileOf.get(link.ページ);
     if (f === undefined) { warn(ctx, where, 'リンク先のページが見つかりません', 'リンク切れ'); return null; }
     return { href: `${f}.html`, rel: '' };
   }
+  const an = ctx.anchorOf.get(link.箱);
+  if (an) return { href: an.file === ctx.page.ファイル名 ? `#${an.name}` : `${an.file}.html#${an.name}`, rel: '' };
   const f = ctx.boxFile.get(link.箱);
-  if (f === undefined) { warn(ctx, where, 'リンク先の箱が見つかりません', 'リンク切れ'); return null; }
+  if (f === undefined) { warn(ctx, where, 'リンク先が見つかりません(消したか、飛び先の名前を外した)', 'リンク切れ'); return null; }
   return { href: f === ctx.page.ファイル名 ? `#${link.箱}` : `${f}.html#${link.箱}`, rel: '' };
 }
 
@@ -512,6 +546,90 @@ function motionAttrs(el, ctx) {
   return s;
 }
 
+// ---------- 動画とフォーム(第 4 版 11 章) ----------
+const BOXY = new Set(['box', 'form']); // 子を持ち、箱と同じに並べる種類
+const FORM_THANKS = '入力ありがとうございます。下のメールアドレスへお送りください。';
+const FIELD_KINDS = { 文字: 'text', メール: 'email', 電話: 'tel' };
+function videoHtml(ctx, el, where, cls, mo) {
+  const c = el.中身 || {};
+  const v = c.動画 ? ctx.assets.get(c.動画) : null;
+  const poster = c.絵 ? ctx.assets.get(c.絵) : null;
+  const label = typeof c.説明 === 'string' ? c.説明 : '';
+  if (!v || !/^video\//.test(v.種類 || '')) {
+    warn(ctx, `${where}/中身/動画`, c.動画 ? '選んだ動画が見つかりません' : '動画が入っていません。動画を入れるか、この部品を消してください', '動画なし');
+    return ctx.mode === 'canvas' ? `<div class="${cls} vid"${idA(el)}${mo}><span class="vid-blank"></span></div>` : '';
+  }
+  if (ctx.mode !== 'canvas') { ctx.used.set(v.id, { id: v.id, ファイル: v.ファイル, 種類: v.種類 }); ctx.video = true; }
+  if (poster) ctx.used.set(poster.id, { id: poster.id, ファイル: poster.ファイル, 種類: poster.種類 });
+  const btn = c.ボタン !== false || (c.自動再生 === true && c.プレーヤー !== true); // 自動再生で止める手が無い形は作らない(N8。コード点検 中)
+  if (ctx.mode === 'canvas') { // 編集の窓には video を入れない(窓の表に無い)。最初の絵があれば絵、無ければ灰色
+    const img = poster ? `<img class="vid-v" data-asset="${escapeHtml(poster.id)}" alt="">` : '<span class="vid-blank"></span>';
+    return `<div class="${cls} vid"${idA(el)}${mo}>${img}${btn ? '<span class="vid-b" aria-hidden="true">▶</span>' : ''}</div>`;
+  }
+  const src = (a) => (ctx.imgSrc ? ctx.imgSrc(a) : `img/${a.ファイル}`);
+  const fit = FIT_NAMES.includes(c.はめ方) ? c.はめ方 : 'cover';
+  const auto = c.自動再生 === true;
+  const at = [
+    c.プレーヤー === true ? ' controls' : '',
+    auto ? ' autoplay muted' : c.ミュート === true ? ' muted' : '', // 自動再生は音を消す(ブラウザの決まり)
+    c.くり返し === true ? ' loop' : '',
+    c.その場で !== false ? ' playsinline' : '',
+    c.小窓禁止 === true ? ' disablepictureinpicture' : '',
+    poster ? ` poster="${escapeHtml(src(poster))}"` : '',
+  ].join('');
+  if (btn) ctx.kitJs.add('video');
+  const play = btn ? `<button type="button" class="vid-b" aria-label="${auto ? '止める' : '再生する'}">${auto ? '❚❚' : '▶'}</button>` : '';
+  return `<div class="${cls} vid vid-${fit}"${idA(el)}${mo}><video class="vid-v" src="${escapeHtml(src(v))}" preload="metadata"${at}${label ? ` aria-label="${escapeHtml(label)}"` : ''}></video>${play}</div>`;
+}
+function fieldHtml(ctx, el, where, cls, mo) {
+  const c = el.中身 || {};
+  const t = c.型;
+  if (!ctx.inForm && t !== 'メール' && t !== '検索') warn(ctx, where, 'フォームのパーツが、フォームの外にあります。フォームの中へ入れてください', 'フォームの外');
+  const canvas = ctx.mode === 'canvas';
+  const fid = `f-${el.id}`;
+  const name = escapeHtml(typeof c.項目名 === 'string' ? c.項目名 : '');
+  const req = c.必須 === true;
+  const reqA = req ? ' required aria-required="true"' : '';
+  const reqMark = req ? '<span class="fld-req">必須</span>' : '';
+  const ph = typeof c.うすい字 === 'string' && c.うすい字 !== '' ? c.うすい字 : '';
+  const phA = ph ? ` placeholder="${escapeHtml(ph)}"` : '';
+  const opts = Array.isArray(c.選択肢) ? c.選択肢.filter((o) => typeof o === 'string') : [];
+  const err = canvas ? '' : `<span class="fld-err" id="${fid}-e" hidden>${req ? '入力してください' : ''}</span>`;
+  const lab = (tag = 'label') => (canvas ? `<span class="fld-l">${name}${reqMark}</span>` : `<${tag} class="fld-l"${tag === 'label' ? ` for="${fid}"` : ''}>${name}${reqMark}</${tag}>`);
+  const wrap = (inner, tag = 'div') => `<${tag} class="${cls} fld"${idA(el)}${mo}${req && !canvas ? ' data-req="1"' : ''}>${inner}</${tag}>`;
+  if (t === '送信') return canvas ? `<button type="button" class="${cls} btn"${idA(el)}${mo}>${textHtml(c.字 || '送信')}</button>` : `<button type="submit" class="${cls} btn"${idA(el)}${mo}>${textHtml(c.字 || '送信')}</button>`;
+  if (t === 'メール') {
+    const a = typeof c.アドレス === 'string' ? c.アドレス : '';
+    if (!a) { warn(ctx, `${where}/中身/アドレス`, 'メールの置き場に、メールアドレスが入っていません', 'メールなし'); return canvas ? `<p class="${cls} fld-mail"${idA(el)}${mo}>${textHtml(c.字 || 'メールアドレスを入れてください')}</p>` : ''; }
+    return `<p class="${cls} fld-mail"${idA(el)}${mo}>${canvas ? '<span>' : `<a href="mailto:${escapeHtml(a)}">`}${textHtml(c.字 || a)}${canvas ? '</span>' : '</a>'}</p>`;
+  }
+  if (canvas) { // 編集の窓: 入力の部品は入れない(窓の表に無い)。見た目だけ同じ形
+    if (t === 'ひとつ' || t === 'いくつでも') return wrap(lab() + opts.map((o) => `<span class="fld-o"><span class="fld-i" aria-hidden="true"></span>${escapeHtml(o)}</span>`).join(''));
+    if (t === '確認') return wrap(`<span class="fld-o"><span class="fld-i" aria-hidden="true"></span>${name}${reqMark}</span>`);
+    const shown = t === '選ぶ' ? (ph || opts[0] || '') : t === 'ファイル' ? (c.字 || 'ファイルを選ぶ') : t === 'パスワード' ? '●●●●' : ph;
+    return wrap(lab() + `<span class="fld-i${t === '文章' ? ' fld-ta' : ''}">${escapeHtml(shown)}</span>`);
+  }
+  const desc = ` aria-describedby="${fid}-e"`;
+  if (t === '入力' || t === 'パスワード' || t === '検索') {
+    const ty = t === 'パスワード' ? 'password' : t === '検索' ? 'search' : FIELD_KINDS[c.入力の種類] || 'text';
+    const extra = t === 'パスワード' ? ' autocomplete="off"' : t === '検索' ? ` data-k-search="${escapeHtml(c.対象 || '')}"` : ty === 'email' ? ' autocomplete="email"' : ty === 'tel' ? ' autocomplete="tel"' : '';
+    if (t === '検索') ctx.kitJs.add('form');
+    return wrap(lab() + `<input class="fld-i" id="${fid}" name="${fid}" type="${ty}"${phA}${reqA}${extra}${desc}>` + err);
+  }
+  if (t === '文章') return wrap(lab() + `<textarea class="fld-i fld-ta" id="${fid}" name="${fid}" rows="5"${phA}${reqA}${desc}></textarea>` + err);
+  if (t === '選ぶ') return wrap(lab() + `<select class="fld-i" id="${fid}" name="${fid}"${reqA}${desc}>${ph ? `<option value="">${escapeHtml(ph)}</option>` : ''}${opts.map((o) => `<option>${escapeHtml(o)}</option>`).join('')}</select>` + err);
+  if (t === 'ひとつ' || t === 'いくつでも') {
+    const ty = t === 'ひとつ' ? 'radio' : 'checkbox';
+    return wrap(lab('legend') + opts.map((o, i) => `<label class="fld-o"><input type="${ty}" name="${fid}" value="${escapeHtml(o)}"${i === 0 && ty === 'radio' ? reqA : ''}>${escapeHtml(o)}</label>`).join('') + err, 'fieldset');
+  }
+  if (t === '確認') return wrap(`<label class="fld-o"><input type="checkbox" id="${fid}" name="${fid}"${reqA}${desc}>${name}${reqMark}</label>` + err);
+  if (t === 'ファイル') return wrap(lab() + `<input class="fld-i" id="${fid}" name="${fid}" type="file"${reqA}${desc} aria-label="${escapeHtml(c.字 || 'ファイルを選ぶ')}">` + err);
+  return '';
+}
+
+// 飛び先の名前(第 4 版 11 章)。決まりに合う時だけ HTML の id にする
+const anchorId = (el) => (typeof el.飛び先 === 'string' && ANCHOR.test(el.飛び先) ? el.飛び先 : '');
+const idA = (el) => (anchorId(el) ? ` id="${anchorId(el)}"` : '');
 const textHtml = (s) => escapeHtml(s).replace(/\r\n|\r|\n/g, '<br>');
 
 // kit(決まった形の部品)。名簿に行がある型だけ描く。行が無い型は何も出さない
@@ -525,7 +643,7 @@ function kitHtml(ctx, el, where) {
   const inner = typeof row.html === 'function' ? row.html(v, pages) : '';
   const motionA = motionAttrs(el, ctx);
   const cls = toClass(el.id);
-  const html = `<div class="${cls} kit kit-${row.クラス}" id="${escapeHtml(el.id)}"${motionA}>${typeof inner === 'string' ? inner : ''}</div>`;
+  const html = `<div class="${cls} kit kit-${row.クラス}" id="${escapeHtml(anchorId(el) || el.id)}"${motionA}>${typeof inner === 'string' ? inner : ''}</div>`;
   if (BAD_TAG.test(html)) {
     warn(ctx, where, 'この部品の形が決まりに合わないので、出していません', '部品を出さない');
     return '';
@@ -547,7 +665,7 @@ function elHtml(ctx, el, where) {
         if (typeof w === 'string' && !BAD_TAG.test(w)) { kids = w; if (typeof row.js === 'string' && KIT_CLASS_RE.test(row.js)) ctx.kitJs.add(row.js); } // 横に送る(K5): 包んだ時だけ、その JS を読む
       }
     }
-    return `<div class="${cls} box" id="${escapeHtml(el.id)}"${mo}>${kids}</div>`;
+    return `<div class="${cls} box" id="${escapeHtml(anchorId(el) || el.id)}"${mo}>${kids}</div>`;
   }
   if (el.種類 === 'text') {
     const tag = c.見出しの段 && ['h1', 'h2', 'h3', 'p'].includes(c.見出しの段) ? c.見出しの段 : 'p';
@@ -560,17 +678,29 @@ function elHtml(ctx, el, where) {
     }
     const h = hrefOf(ctx, c.リンク, `${where}/中身/リンク`);
     const inner = h ? `<a href="${escapeHtml(h.href)}"${h.rel}>${body}</a>` : body;
-    return `<${tag} class="${cls} txt"${mo}>${inner}</${tag}>`;
+    return `<${tag} class="${cls} txt"${idA(el)}${mo}>${inner}</${tag}>`;
   }
   if (el.種類 === 'button') {
     const h = hrefOf(ctx, c.リンク, `${where}/中身/リンク`);
-    if (h) return `<a class="${cls} btn" href="${escapeHtml(h.href)}"${h.rel}${mo}>${textHtml(c.字)}</a>`;
-    return `<button type="button" class="${cls} btn"${mo}>${textHtml(c.字)}</button>`;
+    if (h) return `<a class="${cls} btn"${idA(el)} href="${escapeHtml(h.href)}"${h.rel}${mo}>${textHtml(c.字)}</a>`;
+    return `<button type="button" class="${cls} btn"${idA(el)}${mo}>${textHtml(c.字)}</button>`;
   }
   if (el.種類 === 'qa') {
-    return `<details class="${cls} qa"${mo}><summary class="qa-q">${escapeHtml(c.問い)}</summary><p class="qa-a">${textHtml(c.答え)}</p></details>`;
+    return `<details class="${cls} qa"${idA(el)}${mo}><summary class="qa-q">${escapeHtml(c.問い)}</summary><p class="qa-a">${textHtml(c.答え)}</p></details>`;
   }
   if (el.種類 === 'kit') return kitHtml(ctx, el, where);
+  if (el.種類 === 'video') return videoHtml(ctx, el, where, cls, mo);
+  if (el.種類 === 'form') {
+    const was = ctx.inForm;
+    ctx.inForm = true; // 写さずに立てて戻す(h1 の数・動き・動画の札を親と共有する)
+    const kids = (Array.isArray(el.子) ? el.子 : []).map((k, i) => elHtml(ctx, k, `${where}/子[${i}]`)).join('');
+    ctx.inForm = was;
+    const msg = typeof c.送信後の文 === 'string' && c.送信後の文 !== '' ? c.送信後の文 : FORM_THANKS;
+    if (ctx.mode === 'canvas') return `<div class="${cls} box form"${idA(el)}${mo}>${kids}</div>`;
+    ctx.kitJs.add('form');
+    return `<form class="${cls} box form"${idA(el)} novalidate data-k-form="1"${mo}>${kids}<p class="k-form-msg" role="status" hidden>${textHtml(msg)}</p></form>`;
+  }
+  if (el.種類 === 'field') return fieldHtml(ctx, el, where, cls, mo);
   // image
   if (c.絵 === '') { // まだ入れていない絵(3-3): 書き出しでは出さず、「気をつける事」に出す。窓には、場所だけ残す
     warn(ctx, `${where}/中身/絵`, '絵の入っていない絵があります。絵を入れるか、この部品を消してください', '絵が空');
@@ -587,7 +717,7 @@ function elHtml(ctx, el, where) {
     if (typeof s === 'string' && s !== '') src = ` src="${escapeHtml(s)}"`;
   }
   const da = ctx.mode === 'canvas' && a ? ` data-asset="${escapeHtml(a.id)}"` : '';
-  return `<img class="${cls} pic"${src}${da} alt="${escapeHtml(alt)}"${mo}>`;
+  return `<img class="${cls} pic"${idA(el)}${src}${da} alt="${escapeHtml(alt)}"${mo}>`;
 }
 
 export function renderPage(site, pageId, opts = {}) {
@@ -605,7 +735,7 @@ export function renderPage(site, pageId, opts = {}) {
       '<html lang="ja">',
       '<head>',
       '<meta charset="utf-8">',
-      CSP_META,
+      ctx.video ? `<meta http-equiv="Content-Security-Policy" content="${CSP_TEXT_VIDEO}">` : CSP_META,
       '<meta name="viewport" content="width=device-width, initial-scale=1">',
       `<title>${escapeHtml(page.名前)} - ${escapeHtml(site.名前)}</title>`,
       '<link rel="stylesheet" href="style.css">',

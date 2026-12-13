@@ -17,7 +17,7 @@ import { NAMES, NOTICES } from './words.mjs';
 import { buildItem, allocIds, placeTarget, targetOf, itemHeightOf, SET_KEYS, SECTION_KEYS } from './add-panel.js';
 import {
   wsList, findItem, itemId, takeOut, addNew, moveItem, removeItem, planIn, putIn, previewSite, heightOfTree, ROOT_ID,
-  findWsElement, removeInItem, pickInItem,
+  findWsElement, removeInItem, pickInItem, resizeItem, groupPick, groupUp,
 } from './workspace-core.mjs';
 
 const K = {
@@ -41,8 +41,10 @@ const K = {
   kids: '\u5b50',
   selEv: '\u9078\u3073', // 選び
   wireIt: '\u4e0b\u304c\u304d', // 下がき(ワイヤーフレームの表示か。第 4 版 10 章)
+  group: '\u307e\u3068\u3081', // まとめ(第 4 版 11 章)
 };
 const SLOP = 4;
+const HANDLES = [['nw', 0, 0], ['n', 50, 0], ['ne', 100, 0], ['e', 100, 50], ['se', 100, 100], ['s', 50, 100], ['sw', 0, 100], ['w', 0, 50]];
 const PAD_MIN_X = 800, PAD_MIN_Y = 600; // 白い画面の周りの空き(画面の px。真ん中の大きさより小さくしない)
 const ITEM_MARGIN = 200;                 // 物の周りにも空きを取る
 const ZOOM_STEP = 1.25;
@@ -200,6 +202,16 @@ export function mount(studio) {
     grab.setAttribute('role', 'button');
     grab.setAttribute('aria-label', NAMES.workspace);
     el.append(clip, grab);
+    // 大きさのつまみ 8 つ(第 4 版 11-1 の 1)。場所は % で置く(物の大きさが変わっても付いてくる)
+    for (const [hn, x, y] of HANDLES) {
+      const hd = doc.createElement('div');
+      hd.className = 'v4-ws-h';
+      hd.dataset.h = hn;
+      hd.style.left = `${x}%`;
+      hd.style.top = `${y}%`;
+      hd.addEventListener('pointerdown', (e) => onHandleDown(id, hn, e));
+      el.append(hd);
+    }
     layer.append(el);
     const listeners = new Set();
     const card = { id, el, clip, host, listeners, item: it, json: '', site: null, mw: 0, mh: 0, canvas: null };
@@ -216,6 +228,7 @@ export function mount(studio) {
       [K.wireIt]: () => !!(typeof studio.wire === 'function' && studio.wire()),
     };
     grab.addEventListener('pointerdown', (e) => onItemDown(card, e));
+    grab.addEventListener('dblclick', (e) => onItemDouble(card, e)); // まとめに入る(第 4 版 11-1 の 4)
     cards.set(id, card);
     feed(card, it, studio.site.read());
     try { card.canvas = mountCanvas(fake, host, doc, win, { [K.emptyNote]: false }); } catch { card.canvas = null; }
@@ -468,6 +481,94 @@ export function mount(studio) {
     drag = null;
   }
   function onItemCancel() { endItemDrag(); }
+  // ---------- まとめに入る・出る(作業スペース。第 4 版 11-1 の 4) ----------
+  let wsScope = null; // {item, id}
+  function insideOf(root, id, scopeId) {
+    let found = false;
+    const walk = (el, inScope) => {
+      if (!el || typeof el !== 'object' || found) return;
+      if (el.id === id && inScope) { found = true; return; }
+      for (const k of Array.isArray(el[K.kids]) ? el[K.kids] : []) walk(k, inScope || el.id === scopeId);
+    };
+    walk(root, false);
+    return found;
+  }
+  function onItemDouble(card, e) {
+    const root = card.item[K.el];
+    const deep = subAt(card, e);
+    const g = groupPick(root, deep, wsScope && wsScope.item === card.id ? wsScope.id : null);
+    const node = findWsElement(studio.site.read(), card.id, g);
+    if (!node || node[K.group] !== true || g === deep) return;
+    e.preventDefault();
+    wsScope = { item: card.id, id: g };
+    wsSelect(card.id, groupPick(root, deep, g));
+    if (typeof studio.announce === 'function') studio.announce('wsSelect');
+  }
+  function wsScopeOut() {
+    if (!wsScope) return false;
+    const card = cards.get(wsScope.item);
+    const was = wsScope;
+    const up = card ? groupUp(card.item[K.el], was.id) : null;
+    wsScope = up ? { item: was.item, id: up } : null;
+    wsSelect(was.item, was.id);
+    return true;
+  }
+  // ---------- 大きさ(つまみを引く。第 4 版 11-1 の 1) ----------
+  let rs = null;
+  function onHandleDown(id, hn, e) {
+    if (e.button !== 0 || studio.readOnly) return;
+    const card = cards.get(id);
+    if (!card) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const it = card.item;
+    const w0 = card.mw || it[K.width], h0 = card.mh || DEFAULT_H;
+    rs = { card, hn, sx: e.clientX, sy: e.clientY, w0, h0, l0: it[K.left], t0: it[K.top], w: w0, h: h0, left: it[K.left], top: it[K.top], setH: false, moved: false };
+    card.el.classList.add('is-resizing');
+    studio.dragging = true;
+    win.addEventListener('pointermove', onHandleMove, true);
+    win.addEventListener('pointerup', onHandleUp, true);
+    win.addEventListener('pointercancel', onHandleCancel, true);
+  }
+  function onHandleMove(e) {
+    if (!rs) return;
+    const z = zoomNow() || 1;
+    const dx = (e.clientX - rs.sx) / z, dy = (e.clientY - rs.sy) / z;
+    const clamp = (v) => Math.min(2000, Math.max(10, Math.round(v)));
+    const hn = rs.hn;
+    let w = rs.w0, h = rs.h0, left = rs.l0, top = rs.t0;
+    if (hn.includes('e')) w = clamp(rs.w0 + dx);
+    if (hn.includes('w')) { w = clamp(rs.w0 - dx); left = rs.l0 + (rs.w0 - w); }
+    if (hn.includes('s')) h = clamp(rs.h0 + dy);
+    if (hn.includes('n')) { h = clamp(rs.h0 - dy); top = rs.t0 + (rs.h0 - h); }
+    rs.setH = rs.setH || hn.includes('n') || hn.includes('s');
+    rs.moved = rs.moved || Math.hypot(e.clientX - rs.sx, e.clientY - rs.sy) >= SLOP;
+    Object.assign(rs, { w, h, left, top });
+    const el = rs.card.el;
+    el.style.width = `${Math.round(w * z)}px`;
+    el.style.height = `${Math.round(h * z)}px`;
+    el.style.transform = `translate(${Math.round((left - rs.l0) * z)}px, ${Math.round((top - rs.t0) * z)}px)`;
+    studio.overlay && studio.overlay.badge && studio.overlay.badge(null);
+  }
+  function endHandle() {
+    win.removeEventListener('pointermove', onHandleMove, true);
+    win.removeEventListener('pointerup', onHandleUp, true);
+    win.removeEventListener('pointercancel', onHandleCancel, true);
+    if (rs) { rs.card.el.classList.remove('is-resizing'); rs.card.el.style.transform = ''; }
+    studio.dragging = false;
+  }
+  function onHandleUp() {
+    const r = rs;
+    endHandle();
+    rs = null;
+    if (!r || !r.moved) { layout(); return; }
+    const patch = { width: r.w, left: r.left, top: r.top };
+    if (r.setH) patch.height = r.h;
+    const ok = change((d) => (resizeItem(d, r.card.id, patch) ? { ok: true } : { ok: false }));
+    if (ok) { r.card.mw = 0; r.card.mh = 0; }
+    layout();
+  }
+  function onHandleCancel() { endHandle(); rs = null; layout(); }
   // 物の窓の中の点 → その下のいちばん小さい要素の id(測りが無い時は物の根)
   function subAt(card, e) {
     const frame = card.host.querySelector('iframe');
@@ -488,7 +589,13 @@ export function mount(studio) {
     const res = intoPage ? targetAt(d.card, e) : null;
     const inWorld = active && !intoPage && overWorld(e.clientX, e.clientY);
     endItemDrag();
-    if (!active) { wsSelect(d.card.id, subAt(d.card, e)); return; } // 押しただけ: 物の中の、押した所のいちばん小さい要素を選ぶ
+    if (!active) { // 押しただけ: 物の中の、押した所の要素を選ぶ。まとめの中は、まとめごと(Ctrl・⌘ を押していれば、いちばん奥の物)
+      const deep = subAt(d.card, e);
+      const root = d.card.item[K.el];
+      if (wsScope && (wsScope.item !== d.card.id || groupPick(root, deep, wsScope.id) === deep && !insideOf(root, deep, wsScope.id))) wsScope = null;
+      wsSelect(d.card.id, e.ctrlKey || e.metaKey ? deep : groupPick(root, deep, wsScope ? wsScope.id : null));
+      return;
+    }
     if (intoPage) {
       if (!res || !res.ok) { fail(res ? res.reason : 'x'); return; }
       const target = targetOf(res, studio.width().kind);
@@ -553,7 +660,7 @@ export function mount(studio) {
   }, { passive: false });
 
   win.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { if (out) { out = null; ghost.hidden = true; } if (drag) endItemDrag(); return; }
+    if (e.key === 'Escape') { if (out) { out = null; ghost.hidden = true; } if (drag) endItemDrag(); else if (!isTyping(e.target) && !studio.selected() && wsScopeOut()) e.preventDefault(); return; }
     if (isTyping(e.target)) return;
     if (e.code === 'Space' || e.key === ' ') {
       if (!spaceDown) { spaceDown = true; stage.classList.add('is-space'); }

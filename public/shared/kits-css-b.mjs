@@ -1,5 +1,5 @@
 // kits-css-b.mjs : 部品・動きのテンプレート K2(設計書 4-2 の表の 6〜8)。名簿 kits.mjs の KIT_ROWS に足す行。
-// 6 文字の動き(流れる色・光沢・ずれ)/ 7 背景の動き(CSS 9 種)/ 8 流れる帯(マーキー)。JS は要らない(元の HTML は見ていない。地図の説明から CSS を書いた)。
+// 6 文字の動き(流れる色・光沢・ずれ)/ 7 背景の動き(CSS 9 種)/ 8 流れる帯(マーキー。第 4 版 11 章で kits/marquee.js を足した: 長さを測る・止めるボタンを足した時だけ .is-loop でずっと流す)。元の HTML は見ていない。
 // 注意: このファイルを先に読み込まない(kits.mjs と、たがいに読み合う作り。kits.mjs から読む)。
 //
 // 決まり(K1 と同じ):
@@ -160,48 +160,68 @@ const backdrop = defineKit({
   js: null,
 });
 
-// ---------- 8 流れる帯(箱。中身を 2 回並べる) ----------
-const MQ_LAPS = 3; // 3 周で止まる(1 周で元の場所に戻る)
-const BAND_SEC = { ゆっくり: 40, ふつう: 20, 速い: 10 };
+// ---------- 8 流れる帯 = ループの箱(箱。中身を 2 回並べる。第 4 版 11 章で続きを足した) ----------
+// 速さは 1 秒に動く px(0 で止まる)。向きは 左へ・右へ・上へ・下へ。スマホの幅だけ別の向きにできる(すき間は、箱の「すき間」を幅ごとに)。
+// 動かす長さ(--mqd)と時間は kits/marquee.js が測って入れる(JS が無い時は、半分の長さを 20 秒)。写しは読み上げない・さわれない
+const BAND_PX = { ゆっくり: 30, ふつう: 60, 速い: 120 }; // 古いサイトの「帯の速さ」を px に読みかえる
+const MQ_LAPS = 3; // JS が無い時は 3 周で止まる(止める手が無いので。ミスの記録 N8)。JS が止めるボタンを足した時だけ、ずっと流す(.is-loop)
+const MQ_PHONE = 767; // スマホの境目(model の 境目.phone の既定と同じ)
+const MQ_DIR = { 左へ: ['X', ''], 右へ: ['X', ' reverse'], 上へ: ['Y', ''], 下へ: ['Y', ' reverse'] };
 const marquee = defineKit({
   id: 'kitMarquee',
   クラス: 'k-marquee',
   区分: '動き',
   型: '流れる帯',
   項目: [
-    { 名前: '速さ', 型: '選ぶ', 選べる物: SPEED, 既定: 'ふつう' },
-    { 名前: '向き', 型: '選ぶ', 選べる物: ['左へ', '右へ'], 既定: '左へ' },
+    { 名前: '速さ', 型: '整数', 範囲: [0, 1000], 既定: 60 },
+    { 名前: '向き', 型: '選ぶ', 選べる物: ['左へ', '右へ', '上へ', '下へ'], 既定: '左へ' },
+    { 名前: 'スマホの向き', 型: '選ぶ', 選べる物: ['同じ', '左へ', '右へ', '上へ', '下へ'], 既定: '同じ' },
+    { 名前: '乗せると止まる', 型: '選ぶ', 選べる物: ['はい', 'いいえ'], 既定: 'はい' },
   ],
   当てる(el) {
     const b = pcBlock(el);
     if (!b || el.種類 !== 'box' || !has(b, '流れる帯')) return null;
-    return { 速さ: b.帯の速さ, 向き: b.流れる帯 }; // 古いサイトの「乗せると止まる」は、読むだけ(いつも止まる=「はい」と読む)
+    const px = Number.isInteger(b.帯の毎秒) ? b.帯の毎秒 : BAND_PX[b.帯の速さ];
+    return { 速さ: px, 向き: b.流れる帯, スマホの向き: b.スマホの帯, 乗せると止まる: b.乗せると止まる };
   },
   // 中身(子の HTML)を 2 回並べる。写しは読み上げない・さわれない・id を付けない
-  包む(inner) {
+  包む(inner, v) {
     const copy = String(inner).replace(/\sid="[^"]*"/g, '').replace(/\sdata-(?:in|scroll|power)="[^"]*"/g, '');
-    return `<div class="k-marquee-run"><div class="k-marquee-track">${inner}</div><div class="k-marquee-track" aria-hidden="true" inert>${copy}</div></div>`;
+    return `<div class="k-marquee-run" data-px="${v.速さ}"><div class="k-marquee-track">${inner}</div><div class="k-marquee-track" aria-hidden="true" inert>${copy}</div></div>`;
   },
   css(v, c) {
     const k = `k2-mq-${c.slice(1)}`;
     const R = `${c}>.k-marquee-run`;
+    const anim = (dir) => {
+      const [ax, rev] = MQ_DIR[dir];
+      return ax === 'X'
+        ? [`${c}{flex-direction:row;flex-wrap:nowrap;justify-content:flex-start;align-items:center}`, `${R}{display:flex;flex-direction:row;width:max-content;height:auto}`, `${R}>.k-marquee-track{flex-direction:row;min-width:50vw;min-height:0}`, `${STILL} ${R}{animation:${k}x var(--mqt,20s) linear ${MQ_LAPS}${rev}}`]
+        : [`${c}{flex-direction:column;flex-wrap:nowrap;justify-content:flex-start;align-items:stretch}`, `${R}{display:flex;flex-direction:column;width:auto;height:max-content}`, `${R}>.k-marquee-track{flex-direction:column;min-width:0}`, `${STILL} ${R}{animation:${k}y var(--mqt,20s) linear ${MQ_LAPS}${rev}}`];
+    };
     const out = [
-      `${c}{flex-direction:row;flex-wrap:nowrap;justify-content:flex-start;overflow:hidden;column-gap:32px}`, // column-gap: 編集の窓は中身を包まないので、項目の間の空きを箱が持つ(書き出しは包みの中の gap が空ける。V4-D2)
+      `${c}{overflow:hidden;position:relative}`, // はみ出しは隠す
+      `${STILL} ${R}.is-loop{animation-iteration-count:infinite}`, // 止めるボタンがある時だけ(kits/marquee.js が付ける)
+      `${STILL} ${R}.is-off{animation-play-state:paused}`,
+      `${c}>.k-mq-pause{position:absolute;right:4px;bottom:4px;z-index:1;min-width:32px;height:28px;padding:0 8px;border:0;border-radius:14px;background:rgba(0,0,0,0.6);color:#ffffff;font-size:13px;line-height:28px;cursor:pointer}`,
+      `${c}>.k-mq-pause:focus-visible{outline:2px solid #ffffff;outline-offset:2px}`,
       `${c}>*{flex:none}`,
-      `${R}{display:flex;width:max-content}`,
-      `${R}>.k-marquee-track{display:flex;flex:none;min-width:50vw;align-items:center;gap:32px;padding-right:32px;white-space:nowrap}`,
-      `@keyframes ${k}{to{transform:translateX(-50%)}}`,
-      `${STILL} ${R}{animation:${k} ${BAND_SEC[v.速さ]}s linear ${MQ_LAPS}${v.向き === '右へ' ? ' reverse' : ''}}`,
-      // 乗せる・キーの的・触る(:active)で止まる(いつも。選べない)
-      `${STILL} ${c}:hover>.k-marquee-run,${STILL} ${c}:focus-within>.k-marquee-run,${STILL} ${c}:active>.k-marquee-run{animation-play-state:paused}`,
+      `${R}{gap:inherit}`,
+      `${R}>.k-marquee-track{display:flex;flex:none;align-items:center;gap:inherit}`,
+      `@keyframes ${k}x{to{transform:translateX(calc(-1 * var(--mqd,50%)))}}`,
+      `@keyframes ${k}y{to{transform:translateY(calc(-1 * var(--mqd,50%)))}}`,
+      ...anim(v.向き),
+      `${STILL} ${c}:focus-within>.k-marquee-run{animation-play-state:paused}`, // キーの的がある間は、いつも止まる
     ];
+    if (v.乗せると止まる === 'はい') out.push(`${STILL} ${c}:hover>.k-marquee-run,${STILL} ${c}:active>.k-marquee-run{animation-play-state:paused}`);
+    if (v.速さ === 0) out.push(`${STILL} ${R}{animation:none}`);
+    if (v.スマホの向き !== '同じ' && v.スマホの向き !== v.向き) out.push(`@media (max-width:${MQ_PHONE}px){${anim(v.スマホの向き).join('')}${v.速さ === 0 ? `${STILL} ${R}{animation:none}` : ''}}`);
     return out;
   },
   減らす(v, c) { // 止める・写しを消す・手で横へ送れる
     return [`${STILL} ${c}>.k-marquee-run{animation:none}`, `${c}{overflow-x:auto;scrollbar-width:none}`, `${c}::-webkit-scrollbar{display:none}`, `${c}>.k-marquee-run>.k-marquee-track[aria-hidden]{display:none}`];
   },
   html: null,
-  js: null,
+  js: 'marquee',
 });
 
 export const KITS_B = Object.freeze([textFx, backdrop, marquee]);

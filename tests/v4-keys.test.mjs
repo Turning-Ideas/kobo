@@ -474,24 +474,24 @@ test('W14-1n 消した後・戻した後に選んでいる物: 残っていれ�
 });
 
 // ---------- W14-2: 右クリックの品書き ----------
-test('W14-2a 品書きは 11 行・13 の押す所。ぜんぶ keys.js の命令で、名前と近道の字が words.mjs のもの', () => {
-  assert.equal(MENU.MENU_ROWS.length, 11);
+test('W14-2a 品書きは 12 行・14 の押す所(第 4 版 11 章で「部品として保存」を足した)。ぜんぶ keys.js の命令で、名前と近道の字が words.mjs のもの', () => {
+  assert.equal(MENU.MENU_ROWS.length, 12);
   const cells = MENU.MENU_ROWS.flat();
-  assert.equal(cells.length, 13);
+  assert.equal(cells.length, 14);
   assert.deepEqual(MENU.MENU_ROWS.map((r) => r.map((c) => c.cmd)), [
-    ['duplicate'], ['copy'], ['cut'], ['paste'], ['remove'], ['group'], ['ungroup'], ['place'],
+    ['duplicate'], ['copy'], ['cut'], ['paste'], ['remove'], ['group'], ['ungroup'], ['saveComp'], ['place'],
     ['front', 'back'], ['moveUp', 'moveDown'], ['selectParent'],
   ]);
   const ctx = makeStudio();
   ctx.studio.select('e4');
   const st = MENU.menuState(ctx.studio);
-  assert.equal(st.rows.length, 11);
+  assert.equal(st.rows.length, 12);
   const flat = st.rows.flat();
-  assert.deepEqual(flat.map((c) => c.cmd), ['duplicate', 'copy', 'cut', 'paste', 'remove', 'group', 'ungroup', 'toFree', 'front', 'back', 'moveUp', 'moveDown', 'selectParent']);
+  assert.deepEqual(flat.map((c) => c.cmd), ['duplicate', 'copy', 'cut', 'paste', 'remove', 'group', 'ungroup', 'saveComp', 'toFree', 'front', 'back', 'moveUp', 'moveDown', 'selectParent']);
   for (const c of flat) {
     assert.equal(typeof commands[c.cmd], 'function', c.cmd);
-    assert.ok(WORDS.NAMES[c.name], `名前 ${c.name}`);
-    assert.ok(WORDS.PROVISIONAL[c.icon], `絵記号 ${c.icon}`);
+    assert.ok(WORDS.NAMES[c.name] || (c.cmd === 'saveComp' && WORDS.NOTICES[c.name]), `名前 ${c.name}`);
+    assert.ok(WORDS.PROVISIONAL[c.icon] || c.cmd === 'saveComp', `絵記号 ${c.icon}`);
     if (c.keys) assert.ok(WORDS.KEYS[c.keys], `近道の字 ${c.keys}`);
   }
   // 近道の字を、本当のキーに直すと、同じ命令になる(品書きと近道が食い違わない)
@@ -507,10 +507,10 @@ test('W14-2a 品書きは 11 行・13 の押す所。ぜんぶ keys.js の命令
     assert.ok(r, `${c.cmd} の近道 ${WORDS.KEYS[c.keys]}`);
     assert.equal(r.name, c.cmd, `${c.cmd} の近道は、同じ名前の命令になる`);
   }
-  assert.equal(flat.filter((x) => x.keys).length, 12, '近道の字を持つ押す所は 12(自由に置く / 並びに戻すだけ字が無い)');
+  assert.equal(flat.filter((x) => x.keys).length, 12, '近道の字を持つ押す所は 12(自由に置く / 並びに戻すと、部品として保存は字が無い)');
   // 「自由に置く / 並びに戻す」は、今の置き方で入れかわる
   ctx.studio.select('e3');
-  const free = MENU.menuState(ctx.studio).rows[7][0];
+  const free = MENU.menuState(ctx.studio).rows[8][0];
   assert.deepEqual([free.cmd, free.name], ['toFlow', 'backToFlow']);
 });
 
@@ -520,7 +520,7 @@ test('W14-2b 使えない行はうすく(押せない)する: 根・先頭と最
   const ctx = makeStudio();
   ctx.studio.select('e1');
   const root = en(ctx.studio);
-  for (const k of ['duplicate', 'copy', 'cut', 'paste', 'remove', 'group', 'ungroup', 'toFree', 'front', 'back', 'moveUp', 'moveDown', 'selectParent']) assert.equal(root[k], false, `根の ${k}`);
+  for (const k of ['duplicate', 'copy', 'cut', 'paste', 'remove', 'group', 'ungroup', 'saveComp', 'toFree', 'front', 'back', 'moveUp', 'moveDown', 'selectParent']) assert.equal(root[k], false, `根の ${k}`);
   ctx.studio.select('e4');
   const mid = en(ctx.studio);
   assert.equal(mid.paste, false, '写しが無い');

@@ -27,3 +27,10 @@
 }
 .v4-add-card:nth-child(2n) .v4-add-tip { left: auto; right: 0; }
 .v4-add-card:hover .v4-add-tip, .v4-add-card:focus-visible .v4-add-tip { display: block; }
+
+/* 保存した部品(第 4 版 11 章) */
+.v4-add-compwrap { position: relative; }
+.v4-add-compwrap > .v4-add-card { width: 100%; }
+.v4-add-del { position: absolute; top: 2px; right: 2px; width: 24px; height: 24px; padding: 0; font-size: 16px; line-height: 22px; color: #5b6170; background: #fff; border: 1px solid var(--line); border-radius: 50%; cursor: pointer; }
+.v4-add-del:hover, .v4-add-del:focus-visible { color: #b91c1c; border-color: #b91c1c; }
+.v4-add-comps[hidden] { display: none; }

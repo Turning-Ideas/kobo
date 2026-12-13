@@ -127,7 +127,7 @@ async function main() {
       for (const [id] of SHOTS) {
         const want = KEYF[id[0]];
         const mine = await p.ev(`document.getAnimations().filter(function(a){return a.effect&&a.effect.target&&a.effect.target.classList.contains('e-${id}')||a.effect&&a.effect.target&&a.effect.target.parentElement&&a.effect.target.parentElement.classList.contains('e-${id}')&&a.effect.target.classList.contains('k-marquee-run')}).map(function(a){return a.animationName})`);
-        rec(L(`${id}: その物の animation が走る`), mine.some((n) => want.test(n) && n.endsWith(`-e-${id}`)), mine);
+        rec(L(`${id}: その物の animation が走る`), mine.some((n) => want.test(n) && (n.endsWith(`-e-${id}`) || (id.startsWith("m") && /-e-m[0-9]+[xy]$/.test(n) && n.slice(0, -1).endsWith(`-e-${id}`)))), mine);
       }
       void run;
       for (const [id, name] of SHOTS) { await p.shot(id, `1280-${name}.png`); shotCount++; }

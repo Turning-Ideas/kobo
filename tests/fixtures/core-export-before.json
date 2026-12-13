@@ -122,6 +122,7 @@
   "出力先": "出力/書き出し/tmplcafe0001",
   "ファイル": [
    "index.html",
+   "kits/marquee.js",
    "menu.html",
    "motion.js",
    "shop.html",
@@ -188,11 +189,12 @@
   ],
   "残り": [],
   "フォルダ": {
-   "index.html": "74b8d146a5d922d02d18c9ed8c21745c2de55c49d9a10ff7c48e8869e6223aba",
+   "index.html": "eb36acac03f2cf5f1398174c2333bd0b0af52df0e26d00552280647c740c4f21",
+   "kits/marquee.js": "e19b04f3754cea261c28c3a861caf99d70c02188dd895b1b798c6337c9cc6fb5",
    "menu.html": "a99d1da1935debb855df8c286646845f0dd3e44f50b681c0fe3a48fa56a8c805",
    "motion.js": "3b3e17bc4c6f410dc56726d4e0b581d96f3e4edcbe3b31ad84cd459b03e1ca78",
    "shop.html": "823c7a9a8e883d23756661e5750f8e7a07387a20c14d1d680a4df0b53e9d2085",
-   "style.css": "1a90f80a7ba058cb669519b27bfad29773709cdad35391db204a0ccf1a84097d"
+   "style.css": "bdb8c685c820e65d45e9ae4c7c65f32c11303b4dac7ce6c9758b352fd260832b"
   }
  },
  "テンプレート_shop": {

@@ -148,7 +148,7 @@ export function 気をつける事(site) {
     for (const pg of pages) {
       if (typeof pg.id === 'string') pageIds.add(pg.id);
       walkWithBg(pg.中身, (el) => {
-        if (typeof el.id === 'string') boxIds.add(el.id);
+        if (typeof el.id === 'string' && (el.種類 === 'box' || typeof el.飛び先 === 'string')) boxIds.add(el.id); // 箱か、飛び先の名前のある物
       });
     }
     for (const pg of pages) {
@@ -165,7 +165,7 @@ export function 気をつける事(site) {
         if ((el.種類 === 'text' || el.種類 === 'button') && isObj(c.リンク)) {
           const k = c.リンク;
           const lost = (k.ページ !== undefined && !pageIds.has(k.ページ)) || (k.箱 !== undefined && !boxIds.has(k.箱));
-          if (lost) list.push({ 場所: at, 種類: 種類名.切れたリンク, 文: `${pname}に、行き先が無いリンクがあります。消したページか箱を指しています。` });
+          if (lost) list.push({ 場所: at, 種類: 種類名.切れたリンク, 文: `${pname}に、行き先が無いリンクがあります。消したページか、消した飛び先(名前を外した物)を指しています。` });
         }
         if (el.種類 === 'text' && c.見出しの段 === 'h1') hasH1 = true;
         if ((el.種類 === 'text' || el.種類 === 'button') && typeof c.字 === 'string') {

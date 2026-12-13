@@ -96,7 +96,7 @@ test('U3-1 悪い見本 15 以上が、それぞれの理由で断られる', ()
   add('形の版が無い', '足りない', (s) => { delete s.形の版; });
   add('知らない版', '版', (s) => { s.形の版 = NEWEST_FORMAT_VERSION + 1; });
   add('サイトの id が大文字', '形が違う', (s) => { s.id = 'S7K2M9Q4X1AB'; }, 'id');
-  add('要素の種類が知らない物', '選べる物の外', (s) => { root(s).子 = [{ id: 'e2', 種類: 'video' }]; });
+  add('要素の種類が知らない物', '選べる物の外', (s) => { root(s).子 = [{ id: 'e2', 種類: 'marquee' }]; });
   add('文字に子がある', '部品に合わない', (s) => { root(s).子 = [{ id: 'e2', 種類: 'text', 中身: { 字: 'a' }, 子: [] }]; });
   add('文字に「並び」', '部品に合わない', (s) => { root(s).子 = [{ id: 'e2', 種類: 'text', 中身: { 字: 'a' }, 見た目: { pc: { 並び: '横' } } }]; });
   add('箱に「はめ方」', '部品に合わない', (s) => { root(s).見た目 = { pc: { はめ方: '切る' } }; });
@@ -429,7 +429,7 @@ test('newSite・newPage・newElement が出す物は、自分の確かめを通�
   }
   assert.equal(new Set(ids).size, 4);
   mustPass(s, '部品を足した後');
-  assert.throws(() => newElement(s, 'video'));
+  assert.throws(() => newElement(s, 'marquee'));
   // 同じ id を作らない
   const seen = [];
   walkElements(s.ページ[0].中身, (e) => seen.push(e.id));
@@ -637,7 +637,7 @@ test('W1 checkStyleBlock も 位置・置く所を同じに見る', () => {
   assert.equal(checkStyleBlock({ 位置: '並ぶ' }, 'qa').ok, true);
   assert.equal(checkStyleBlock({ 位置: '自由' }, 'kit').ok, true);
   assert.equal(checkStyleBlock({ 置く所: { 左: 3000, 上: 4 } }, 'box').ok, false);
-  assert.equal(checkStyleBlock({}, 'video').ok, false);
+  assert.equal(checkStyleBlock({}, 'marquee').ok, false);
 });
 
 test('W1 newElement: qa・kit も作れて、自分の確かめを通る(絵は今のまま)', () => {

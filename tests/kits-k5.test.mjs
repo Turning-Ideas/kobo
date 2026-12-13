@@ -50,7 +50,7 @@ const KINDS = [
 
 // ---------- K5-1: 3 行・項目が表どおり ----------
 const TABLE = {
-  kitCarousel: ['動き', '横に送る', [['送り方', '選ぶ', ['手で', '自動で']], ['間隔', '選ぶ', ['ゆっくり', 'ふつう', '速い']], ['点の色', '色', null]]],
+  kitCarousel: ['動き', '横に送る', [['送り方', '選ぶ', ['手で', '自動で']], ['間隔', '選ぶ', ['ゆっくり', 'ふつう', '速い']], ['点の色', '色', null], ['向き', '選ぶ', ['横', '縦']], ['見える数', '整数', null], ['送る速さ', '選ぶ', ['ゆっくり', 'ふつう', '速い']], ['乗せると止まる', '選ぶ', ['はい', 'いいえ']]]], // 第 4 版 11 章で 4 つ足した
   kitMenu: ['部品', 'メニュー', [['色', '色', null], ['並び', '選ぶ', ['横', '縦']]]],
   kitNav: ['部品', 'ページの案内', [['色', '色', null], ['印の形', '選ぶ', ['下線', '丸', '背景']]]],
 };
@@ -92,7 +92,7 @@ test('K5-1b メニュー・ページの案内は model の KIT_TYPES と項目�
     assert.equal(checkSite(siteOf(KIT('e2', 型, bad))).ok, false, `${型} ${JSON.stringify(bad)}`);
   }
   // 名簿を直に通すと、外の値は既定に戻る
-  assert.deepEqual(resolveValues(row('kitCarousel'), { 送り方: '自動;', 間隔: '1', 点の色: 'url(x)' }), { 送り方: '手で', 間隔: 'ふつう', 点の色: '#336699' });
+  assert.deepEqual(resolveValues(row('kitCarousel'), { 送り方: '自動;', 間隔: '1', 点の色: 'url(x)' }), { 送り方: '手で', 間隔: 'ふつう', 点の色: '#336699', 向き: '横', 見える数: 1, 送る速さ: 'ふつう', 乗せると止まる: 'はい' });
   assert.deepEqual(resolveValues(row('kitMenu'), { 並び: 'x', 色: '#ABCDEF' }), { 色: '#abcdef', 並び: '横' });
   assert.deepEqual(resolveValues(row('kitNav'), {}), { 色: '#336699', 印の形: '下線' });
 });
@@ -207,9 +207,9 @@ test('K5-2e 横に送る: 箱の子を入れものに包む(JS なしで手で�
   const s = siteOf(CAR({ 並び: '横', すき間: 12 }));
   ok(s);
   const html = renderPage(s, 'p1').html;
-  assert.ok(html.includes('<div class="e2 box" id="e2"><div class="k5-car" data-auto="1" data-ms="3000"><div class="k5-track" role="group" aria-label="横に送る" tabindex="0"><p class="e3 txt">あ</p>'), html);
+  assert.ok(html.includes('<div class="e2 box" id="e2"><div class="k5-car" data-auto="1" data-ms="3000" data-n="1" data-sp="500" data-hover="1"><div class="k5-track" role="group" aria-label="横に送る" tabindex="0"><p class="e3 txt">あ</p>'), html);
   const manual = renderPage(siteOf(CAR({ 横に送る: '手で', 送る間隔: 'ゆっくり' })), 'p1').html;
-  assert.ok(manual.includes('<div class="k5-car" data-ms="8000">') && !manual.includes('data-auto'), manual);
+  assert.ok(manual.includes('<div class="k5-car" data-ms="8000" data-n="1" data-sp="500" data-hover="1">') && !manual.includes('data-auto'), manual);
   assert.ok(renderPage(siteOf(CAR({ 送る間隔: 'ふつう' })), 'p1').html.includes('data-ms="5000"'));
   const canvas = renderPage(s, 'p1', { mode: 'canvas' }).html;
   assert.equal(count(canvas, /k5-car|k5-track|<script/g), 0, '編集の窓では包まない');

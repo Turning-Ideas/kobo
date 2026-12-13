@@ -19,7 +19,7 @@ export const KIT_PAGE_MAX = 24576;    // 1 ページが読む部品の JS の合
 export const KIT_NAME = /^[a-z0-9-]{1,40}$/;
 const KIT_SRC = /<script src="kits\/([^"\/]*)\.js" defer>/g;
 const PAGE_NAME = /^[a-z0-9-]+\.html$/;
-const IMG_NAME = /^[A-Za-z0-9_-]+\.(png|jpg|jpeg|webp|gif)$/;
+const IMG_NAME = /^[A-Za-z0-9_-]+\.(png|jpg|jpeg|webp|gif|mp4|webm)$/; // mp4・webm は動画(第 4 版 11 章)
 
 const fail = (status, message, extra = {}) => ({ ok: false, status, message, ...extra });
 const brief = (errors) => (errors || []).slice(0, 20).map((e) => ({ 場所: e.場所, 理由: e.理由 }));

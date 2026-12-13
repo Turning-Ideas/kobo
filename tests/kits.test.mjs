@@ -242,9 +242,9 @@ test('K0-2a 名簿の行の形: 要る項目が全部あり、型と値が model
   }
 });
 
-test('K0-2b 名簿の id は、words.mjs の KIT_IDS の 25 個のどれか(見本の行は本番に無い)', async () => {
+test('K0-2b 名簿の id は、words.mjs の KIT_IDS の 26 個のどれか(見本の行は本番に無い)', async () => {
   const { KIT_IDS } = await import('../public/v4/words.mjs'); // 読めない時は、黙って飛ばさず落ちる(区切り C のコード点検 9)
-  assert.equal(KIT_IDS.length, 25); // 第 4 版 10 章で 3D を足した
+  assert.equal(KIT_IDS.length, 26); // 第 4 版 10 章で 3D・11 章でトグルを足した
   for (const r of KIT_ROWS) assert.ok(KIT_IDS.includes(r.id), `名簿の外の id: ${r.id}`);
   assert.equal(KIT_ROWS.some((r) => r.id.startsWith('sample-')), false, '見本の行は本番の名簿に置かない');
   const real = KIT_ROWS.map((r) => r.id);

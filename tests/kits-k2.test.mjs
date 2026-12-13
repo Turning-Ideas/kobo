@@ -39,7 +39,7 @@ const KINDS = [
 const TABLE = {
   kitTextFx: ['文字の動き', [['種類', '選ぶ', TEXTS], ['色2', '色', null], ['速さ', '選ぶ', ['ゆっくり', 'ふつう', '速い']]]],
   kitBackdrop: ['背景の動き', [['種類', '選ぶ', BGS], ['色2', '色', null], ['速さ', '選ぶ', ['ゆっくり', 'ふつう', '速い']], ['向き', '選ぶ', ['右へ', '左へ', '上へ', '下へ']]]],
-  kitMarquee: ['流れる帯', [['速さ', '選ぶ', ['ゆっくり', 'ふつう', '速い']], ['向き', '選ぶ', ['左へ', '右へ']]]],
+  kitMarquee: ['流れる帯', [['速さ', '整数', [0, 1000]], ['向き', '選ぶ', ['左へ', '右へ', '上へ', '下へ']], ['スマホの向き', '選ぶ', ['同じ', '左へ', '右へ', '上へ', '下へ']], ['乗せると止まる', '選ぶ', ['はい', 'いいえ']]]], // 第 4 版 11 章で 1 秒の px・上下・スマホの向き・乗せると止まる
 };
 test('K2-1a 名簿に 3 行(words.mjs の KIT_IDS の id)・項目の名前と型と値が設計書 4-2 の表どおり・背景の動きは 9 種・名簿(KIT_ROWS)に入っている', () => {
   assert.deepEqual(KITS_B.map((r) => r.id), Object.keys(TABLE));
@@ -50,7 +50,7 @@ test('K2-1a 名簿に 3 行(words.mjs の KIT_IDS の id)・項目の名前と�
     assert.equal(r.区分, '動き');
     assert.equal(r.型, 型);
     assert.deepEqual(r.項目.map((i) => [i.名前, i.型, i.型 === '選ぶ' ? [...i.選べる物] : i.型 === '整数' ? i.範囲 : null]), items, id);
-    assert.equal(r.js, null, `${id}: JS は要らない`);
+    assert.equal(r.js, id === 'kitMarquee' ? 'marquee' : null, `${id}: JS は流れる帯(長さを測る・止めるボタン。第 4 版 11 章)だけ`);
   }
   assert.equal(row('kitBackdrop').項目[0].選べる物.length, 9);
   assert.equal(KINDS.length, 13);
@@ -63,7 +63,7 @@ test('K2-1b 名簿の値の範囲が model(STYLE_NAMES)と同じ・部品の種�
   assert.deepEqual([...S('背景の動き').選べる物], BGS);
   assert.equal(S('背景の色2').型, '色');
   assert.deepEqual([...S('背景の向き').選べる物], TABLE.kitBackdrop[1][3][2]);
-  assert.deepEqual([...S('流れる帯').選べる物], ['左へ', '右へ']);
+  assert.deepEqual([...S('流れる帯').選べる物], ['左へ', '右へ', '上へ', '下へ']);
   assert.deepEqual([...S('乗せると止まる').選べる物], ['はい', 'いいえ']);
   for (const n of ['文字の動き', '背景の動き', '流れる帯', '帯の速さ']) assert.equal(MOTION_NAMES.has(n), false, n); // 見た目として足した
   // 文字=文字だけ・背景/帯=箱だけ
@@ -80,11 +80,11 @@ test('K2-1c 値は名簿の物だけ: 外の値は model が断り、名簿を�
   for (const bad of [{ 背景の動き: '花火' }, { 背景の色2: '#12345' }, { 背景の速さ: 5 }, { 背景の向き: '斜め' }]) {
     assert.equal(checkSite(withRoot([BG('e2', '雲', bad)])).ok, false, JSON.stringify(bad));
   }
-  for (const bad of [{ 流れる帯: '上へ' }, { 帯の速さ: 'ゆっくりめ' }, { 乗せると止まる: 'たぶん' }]) {
+  for (const bad of [{ 流れる帯: '斜め' }, { 帯の速さ: 'ゆっくりめ' }, { 乗せると止まる: 'たぶん' }, { 帯の毎秒: 1001 }]) {
     assert.equal(checkSite(withRoot([MQ('e2', bad)])).ok, false, JSON.stringify(bad));
   }
   assert.deepEqual(resolveValues(row('kitBackdrop'), { 種類: '花火;', 色2: 'url(x)', 速さ: 1, 向き: null }), { 種類: 'ストライプ', 色2: '#6aa7ff', 速さ: 'ふつう', 向き: '右へ' });
-  assert.deepEqual(resolveValues(row('kitMarquee'), {}), { 速さ: 'ふつう', 向き: '左へ' }); // 「乗せると止まる」の項目は外した(N8)
+  assert.deepEqual(resolveValues(row('kitMarquee'), {}), { 速さ: 60, 向き: '左へ', スマホの向き: '同じ', 乗せると止まる: 'はい' }); // 第 4 版 11 章: 止めるボタンがあるので、乗せると止まるは選べる
   assert.deepEqual(resolveValues(row('kitTextFx'), { 種類: 'ずれ', 色2: '#ABCDEF' }), { 種類: 'ずれ', 色2: '#abcdef', 速さ: 'ふつう' });
 });
 
@@ -97,8 +97,8 @@ test('K2-2a どの種類(13)を書き出しても、HTML に style=・<style・s
     assert.deepEqual(fuda(r.files['index.html']), { style: 0, styleTag: 0, scriptNoSrc: 0, on: 0 }, name);
     const css = r.files['style.css'];
     assert.equal(count(css, /<|!important|url\(|@import|expression/gi), 0, `${name}: 悪い字`);
-    assert.deepEqual(r.部品JS, [], `${name}: 部品の JS は要らない`);
-    assert.ok(count(css, /\.e2\{/g) >= 1 && count(css, /@keyframes k2-/g) === 1, `${name}: その物の @keyframes が 1 つ`);
+    assert.deepEqual(r.部品JS, name === '流れる帯' ? ['marquee'] : [], `${name}: 部品の JS は流れる帯(長さを測る・止めるボタン)だけ`);
+    assert.ok(count(css, /\.e2\{/g) >= 1 && count(css, /@keyframes k2-/g) === (name === '流れる帯' ? 2 : 1), `${name}: その物の @keyframes が 1 つ(流れる帯は横と縦の 2 つ)`);
   }
 });
 
@@ -135,10 +135,10 @@ test('K2-2c 使っていない種類の CSS は 0 字(使った種類の決ま�
     assert.equal(count(c, /text-shadow|background-clip|k-marquee/g), 0, k);
     assert.equal(count(c, /@property/g), k === '波紋' ? 1 : 0, `${k}: @property`);
   }
-  // 流れる帯: 古い「いいえ」でも、止める決まりが出る(いつも止まる・3 周で止まる)
-  assert.equal(count(renderCss(siteOf(MQ('e2', { 乗せると止まる: 'いいえ' }))), /paused/g), 1);
-  assert.equal(count(renderCss(siteOf(MQ('e2', { 乗せると止まる: 'いいえ' }))), /:hover>/g), 1);
-  assert.equal(count(renderCss(siteOf(MQ('e2'))), /paused/g), 1);
+  // 流れる帯: 「いいえ」は乗せても止まらない(キーの的・止めるボタンで止まる)・JS が無い時は 3 周で止まる
+  assert.equal(count(renderCss(siteOf(MQ('e2', { 乗せると止まる: 'いいえ' }))), /:hover>/g), 0);
+  assert.equal(count(renderCss(siteOf(MQ('e2', { 乗せると止まる: 'いいえ' }))), /:focus-within>/g), 1);
+  assert.equal(count(renderCss(siteOf(MQ('e2'))), /:hover>/g), 1);
   assert.equal(count(renderCss(siteOf(MQ('e2', { 流れる帯: '右へ' }))), /linear 3 reverse/g), 1);
   assert.equal(count(renderCss(siteOf(MQ('e2', { 流れる帯: '左へ' }))), /linear 3 reverse/g), 0);
   // 同じ種類を 2 つ使っても、その物の名前で 1 組ずつ(名前がぶつからない)
