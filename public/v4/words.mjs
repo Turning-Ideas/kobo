@@ -27,6 +27,8 @@ export const NAMES = {
   warn: '気をつける事', selectParent: '親を選ぶ',
   // ページの欄(W16。pages.js)
   addPage: 'ページを足す', rename: '名前を変える', cancel: 'やめる',
+  // ページの並び(page-stack.js。編集画面でページを縦に並べる)
+  editPage: 'ここを編集',
   // 絵記号は無いが、画面に出る名前
   image: '絵', qa: '問い', copyPlace: '場所をコピー', saveZip: 'ZIPを保存', freeHere: '自由に置く', backToFlow: '並びに戻す',
   heading: '見出し', basic: '基本', sets: '集まり', mySites: '作ったサイト', blank: '空白',

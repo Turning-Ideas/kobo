@@ -141,6 +141,8 @@
   "v4/overlay.css",
   "v4/overlay.js",
   "v4/pages.css",
+  "v4/page-stack.css",
+  "v4/page-stack.js",
   "v4/pages.js",
   "v4/parts.mjs",
   "v4/place-mode.css",

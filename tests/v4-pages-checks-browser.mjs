@@ -162,12 +162,14 @@ async function editCases(pg) {
   const same = async () => sigPages(await pagesOf(pg)) === base;
   const push = (name, 合う, extra = {}) => out.push({ name, 合う: !!合う, ...extra });
 
-  // 足す
+  // 足す(2026-12-13 から: 最後ではなく、今のページのすぐ次に入る。設計書_ズームとページの並び.md の 3)
+  const curAt = await pg.ev(`window.v4studio.site.read()['ページ'].findIndex((p) => p.id === window.v4studio.page())`);
   await clickSel(pg, '.v4-page-add');
   await waitPages(pg, 4);
   let ps = await pagesOf(pg);
-  push('足す: 最後に 1 枚・名前「ページ4」・選ばれて真ん中が切りかわる', ps.length === 4 && ps[3]['名前'] === 'ページ4' && ps[3]['ファイル名'] === 'page4' && (await pg.ev('window.v4studio.page()')) === ps[3].id,
-    { 名前: ps[3] && ps[3]['名前'] });
+  const nw = ps[curAt + 1];
+  push('足す: 今のページのすぐ次に 1 枚・名前「ページ4」・選ばれて真ん中が切りかわる', curAt >= 0 && ps.length === 4 && !!nw && nw['名前'] === 'ページ4' && nw['ファイル名'] === 'page4' && (await pg.ev('window.v4studio.page()')) === nw.id,
+    { 今のページの番目: curAt, 名前: nw && nw['名前'] });
   await undo(pg); await waitPages(pg, 3);
   push('足す: 戻す 1 回で元', await same());
 
