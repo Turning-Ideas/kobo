@@ -22,6 +22,8 @@
 //     setMoveMode('free'|'flow')        選ぶ(固定の間・読むだけの間は選んだ方だけ覚える/押す所は aria-disabled)。効いている方が変わると emit {type:'moveMode', value}
 //     canvas                            真ん中の窓(canvas.js の口: edit(id) は startEdit=編集を始める・測り・ドラッグできる・試し中・状態)
 //     tryMotion(id) -> bool             その物の動きを窓で 1 回見せる
+//     wire() -> bool / setWire(on)      ワイヤー表示(灰色の下がき。第 4 版 10 章)。サイトごとに localStorage に覚える。emit {type:'wire'}
+//     announce(type)                    部品から知らせを出す('wsSelect' だけ=作業スペースで選んだ)
 //     left / right                      欄。left.add(key, el) -> remove / .open(key?) / .close() / .toggle(key) / .current() / .isOpen() / .afterPlace()
 //                                       key は words.mjs の NAMES のキー(左=add pages layers assets templates。右=look motion)。
 //                                       左は幅 1200 より狭い時に真ん中の上へ重ねて開く。物を置いたら left.afterPlace() で自分で閉じる
@@ -81,6 +83,7 @@ const K = {
   widthEv: '\u5e45',
   group: '\u307e\u3068\u3081', // まとめ
   cont: '\u7d9a\u304d',       // 続き
+  wireIt: '\u4e0b\u304c\u304d', // 下がき(窓の口: ワイヤーフレームの表示か。第 4 版 10 章)
   studio: '\u5de5\u623f', // 工房                  // 幅
   emptyNote: String.fromCodePoint(0x7a7a, 0x306e, 0x77e5, 0x3089, 0x305b), // 空の知らせ(窓の口の選び。canvas.js の mountCanvas)
 };
@@ -137,6 +140,17 @@ let readOnly = false;
 let leaving = false;
 let canvasHandle = null;
 let siteId = null;
+// ワイヤーフレームの表示(第 4 版 10 章)。サイトの値は変えず、窓の描き方だけを変える。サイトごとにブラウザに覚える(保存のデータには入れない)
+let wireOn = false;
+const WIRE_STORE = 'kobo-wire:';
+function readWire(id) { try { return !!id && window.localStorage.getItem(WIRE_STORE + id) === '1'; } catch { return false; } }
+function setWire(on) {
+  const v = !!on;
+  if (v === wireOn) return;
+  wireOn = v;
+  try { if (siteId) { if (v) window.localStorage.setItem(WIRE_STORE + siteId, '1'); else window.localStorage.removeItem(WIRE_STORE + siteId); } } catch { /* 覚えられなくても切りかえは効く */ }
+  emit({ type: 'wire', value: v });
+}
 
 function pageEmpty(site) {
   const p = (site[K.pages] || []).find((x) => x.id === curPage);
@@ -381,6 +395,10 @@ const studio = {
   setZoom,
   zoomFit: () => setZoom(null),
   zoomIsAuto: () => userZoom === null,
+  wire: () => wireOn,
+  setWire,
+  // 部品からの知らせ(決まった種類だけ): 'wsSelect' = 作業スペースで選ぶ物が変わった(右の欄が見直す)
+  announce(type) { if (type === 'wsSelect') emit({ type }); },
   get canvas() { return canvasHandle; },
   // 窓の口の名前は「試す」(canvas.js の戻りの名前)。K の表と同じく、字の番号で書く
   tryMotion: (id) => (canvasHandle && typeof canvasHandle['\u8a66\u3059'] === 'function' ? !!canvasHandle['\u8a66\u3059'](id) : false),
@@ -440,12 +458,13 @@ const legacy = {
   [K.pick]: (id) => select(id),
   [K.curWidth]: () => ({ [K.kind]: widthKind, [K.w]: WIDTHS[widthKind], [K.zoom]: zoom }),
   [K.onChange]: (fn) => studio.on((e) => {
-    const map = { site: K.shape, page: K.pageEv, select: K.selEv, width: K.widthEv };
+    const map = { site: K.shape, page: K.pageEv, select: K.selEv, width: K.widthEv, wire: K.shape };
     if (map[e.type]) fn({ [K.kind]: map[e.type] });
   }),
   [K.closeIt]: () => studio.closeGroup(),
   [K.saveIt]: () => studio.save(),
   get [K.viewOnly]() { return readOnly; },
+  [K.wireIt]: () => wireOn,
 };
 
 // ---------- 上の帯・左の帯 ----------
@@ -664,6 +683,7 @@ async function boot() {
   if (!r.ok || !r.body || !r.body[K.site]) { showFail((r.body && r.body.message) || NOTICES.openFailed); return; }
   const site = r.body[K.site];
   siteId = id;
+  wireOn = readWire(id);
   H = createHistory(site);
   curPage = site[K.pages] && site[K.pages][0] ? site[K.pages][0].id : null;
   const baseTitle = document.title;

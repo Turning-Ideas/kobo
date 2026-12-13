@@ -168,7 +168,7 @@ async function w19(pg) {
   const cards = await pg.ev(`JSON.stringify([...document.querySelectorAll('.kp-card')].map((c) => { const r = c.getBoundingClientRect(); return { id: c.dataset.kit, sect: c.dataset.sect, name: c.querySelector('.kp-name').textContent, w: Math.round(r.width), h: Math.round(r.height), fs: parseFloat(getComputedStyle(c.querySelector('.kp-name')).fontSize), svg: !!c.querySelector('svg') }; }))`).then(JSON.parse);
   const titles = await pg.ev(`JSON.stringify([...document.querySelectorAll('.kp-title')].map((t) => t.textContent))`).then(JSON.parse);
   const small = cards.filter((c) => c.w < 44 || c.h < 44 || c.fs < 14);
-  ok('W19-1a 左の欄にカード 24 枚(動き 17・部品 7)・名前は words のとおり・組の名前が 2 つ・押す所 44px 以上・字 14px 以上', cards.length === 24 && KIT_IDS.every((id, i) => cards.some((c) => c.id === id && c.name === NAMES[id])) && cards.filter((c) => c.sect === 'motion').length === 17 && cards.filter((c) => c.sect === 'part').length === 7 && titles.length === 2 && titles[0] === NAMES.motion && titles[1] === NAMES.part && small.length === 0 && cards.every((c) => c.svg),
+  ok('W19-1a 左の欄にカード 25 枚(動き 17・部品 8。第 4 版 10 章で 3D を足した)・名前は words のとおり・組の名前が 2 つ・押す所 44px 以上・字 14px 以上', cards.length === 25 && KIT_IDS.every((id, i) => cards.some((c) => c.id === id && c.name === NAMES[id])) && cards.filter((c) => c.sect === 'motion').length === 17 && cards.filter((c) => c.sect === 'part').length === 8 && titles.length === 2 && titles[0] === NAMES.motion && titles[1] === NAMES.part && small.length === 0 && cards.every((c) => c.svg),
     { 枚数: cards.length, 組: titles, 小さい: small.slice(0, 3) });
   await pg.shot(path.join(SHOT, 'shot1-templates-pane-1280.png'));
 

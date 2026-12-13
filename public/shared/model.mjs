@@ -143,6 +143,8 @@ export const KIT_TYPES = new Map([
   ['はじめの幕', new Map([KS('字', Object.freeze({ 型: '字', 字数: LIMITS.幕の字数 })), KS('色', Object.freeze({ 型: '色' })), KS('時間', N(500, 5000))])],
   ['メニュー', new Map([KS('色', Object.freeze({ 型: '色' })), KS('並び', E('横', '縦'))])],
   ['ページの案内', new Map([KS('色', Object.freeze({ 型: '色' })), KS('印の形', E('下線', '丸', '背景'))])],
+  // 第 4 版 10 章: 3D(CSS の立体だけで描く。JS なし)
+  ['3D', new Map([KS('形', E('部屋', '箱', '台')), KS('色', Object.freeze({ 型: '色' })), KS('揺れ', E('ゆれる', '止める')), KS('向き', E('斜め', '正面', '上から'))])],
 ]);
 
 // 動きの名簿(2-7)。要素の「動き」の中の名前

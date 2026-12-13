@@ -125,6 +125,15 @@ const Q_HIT = (selector) => {
   const bad = [];
   let count = 0;
   for (const el of document.querySelectorAll(selector)) {
+    // 欄の中でスクロールしないと見えない物(第 4 版 10 章でひな形 9 枚を足し、1024×768 では足す欄の下が見えない)は、欄の中でスクロールしてから見る(重なりは今までどおり落ちる)
+    for (let p = el.parentElement; p; p = p.parentElement) {
+      const cs = getComputedStyle(p);
+      if (/(auto|scroll)/.test(cs.overflowY) && p.scrollHeight > p.clientHeight) {
+        const pr = p.getBoundingClientRect(), er = el.getBoundingClientRect();
+        if (er.top < pr.top || er.bottom > pr.bottom) el.scrollIntoView({ block: 'nearest' });
+        break;
+      }
+    }
     const r = el.getBoundingClientRect();
     if (r.width < 1 || r.height < 1) continue;
     count++;
