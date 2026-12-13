@@ -25,6 +25,10 @@ const K = {
   pages: '\u30da\u30fc\u30b8',        // ページ
   body: '\u4e2d\u8eab',          // 中身
   kids: '\u5b50',            // 子
+  parts: '\u90e8\u54c1',         // 部品(保存した部品。第 4 版 11 章)
+  elem: '\u8981\u7d20',          // 要素
+  partName: '\u540d\u524d',      // 名前
+  anchorName: '\u98db\u3073\u5148', // 飛び先
   kind: '\u7a2e\u985e',          // 種類
   look: '\u898b\u305f\u76ee',        // 見た目
   pos: '\u4f4d\u7f6e',           // 位置
@@ -101,6 +105,88 @@ const K = {
   wMailBtn: '\u30e1\u30fc\u30eb\u3067\u554f\u3044\u5408\u308f\u305b\u308b', // メールで問い合わせる
   wCopy: '\u00a9 \u5e97\u306e\u540d\u524d', // © 店の名前
   wPicAlt: '\u7d75\u3092\u5165\u308c\u308b\u6240', // 絵を入れる所
+  // 第 4 版 11 章: できている部品とフォーム
+  video: '\u52d5\u753b', // 動画
+  form: '\u30d5\u30a9\u30fc\u30e0', // フォーム
+  field: '\u30d5\u30a3\u30fc\u30eb\u30c9', // フィールド
+  type: '\u578b', // 型
+  label: '\u9805\u76ee\u540d', // 項目名
+  req: '\u5fc5\u9808', // 必須
+  ph: '\u3046\u3059\u3044\u5b57', // うすい字
+  opts: '\u9078\u629e\u80a2', // 選択肢
+  itype: '\u5165\u529b\u306e\u7a2e\u985e', // 入力の種類
+  mail: '\u30e1\u30fc\u30eb', // メール
+  tel: '\u96fb\u8a71', // 電話
+  addr: '\u30a2\u30c9\u30ec\u30b9', // アドレス
+  target: '\u5bfe\u8c61', // 対象
+  thanks: '\u9001\u4fe1\u5f8c\u306e\u6587', // 送信後の文
+  fInput: '\u5165\u529b', // 入力
+  fText: '\u6587\u7ae0', // 文章
+  fSelect: '\u9078\u3076', // 選ぶ
+  fRadio: '\u3072\u3068\u3064', // ひとつ
+  fConfirm: '\u78ba\u8a8d', // 確認
+  fCheck: '\u3044\u304f\u3064\u3067\u3082', // いくつでも
+  fFile: '\u30d5\u30a1\u30a4\u30eb', // ファイル
+  fSubmit: '\u9001\u4fe1', // 送信
+  fSearch: '\u691c\u7d22', // 検索
+  fPassword: '\u30d1\u30b9\u30ef\u30fc\u30c9', // パスワード
+  fMailT: '\u30e1\u30fc\u30eb', // メール
+  vBtn: '\u30dc\u30bf\u30f3', // ボタン
+  vPlayer: '\u30d7\u30ec\u30fc\u30e4\u30fc', // プレーヤー
+  vInline: '\u305d\u306e\u5834\u3067', // その場で
+  vFit: '\u306f\u3081\u65b9', // はめ方
+  carousel: '\u6a2a\u306b\u9001\u308b', // 横に送る
+  autoSend: '\u81ea\u52d5\u3067', // 自動で
+  interval: '\u9001\u308b\u9593\u9694', // 送る間隔
+  normal: '\u3075\u3064\u3046', // ふつう
+  nview: '\u898b\u3048\u308b\u6570', // 見える数
+  cdir: '\u9001\u308b\u5411\u304d', // 送る向き
+  chover: '\u4e57\u305b\u308b\u3068\u6b62\u307e\u308b', // 乗せると止まる
+  yes: '\u306f\u3044', // はい
+  no: '\u3044\u3044\u3048', // いいえ
+  tgl: '\u3072\u3089\u304f', // ひらく
+  click: '\u30af\u30ea\u30c3\u30af', // クリック
+  tglOpen: '\u521d\u3081\u306b\u958b\u304f', // 初めに開く
+  tglOut: '\u5916\u3067\u9589\u3058\u308b', // 外で閉じる
+  tglSp: '\u3072\u3089\u304f\u901f\u3055', // ひらく速さ
+  loop: '\u6d41\u308c\u308b\u5e2f', // 流れる帯
+  toLeft: '\u5de6\u3078', // 左へ
+  loopPx: '\u5e2f\u306e\u6bce\u79d2', // 帯の毎秒
+  loopPhone: '\u30b9\u30de\u30db\u306e\u5e2f', // スマホの帯
+  same: '\u540c\u3058', // 同じ
+  sName: '\u304a\u540d\u524d', // お名前
+  sMail: '\u30e1\u30fc\u30eb\u30a2\u30c9\u30ec\u30b9', // メールアドレス
+  sBody: '\u304a\u554f\u3044\u5408\u308f\u305b\u306e\u5185\u5bb9', // お問い合わせの内容
+  sTel: '\u96fb\u8a71\u756a\u53f7', // 電話番号
+  sPeople: '\u4eba\u6570', // 人数
+  sTime: '\u6642\u9593\u5e2f', // 時間帯
+  sAgree: '\u5185\u5bb9\u3092\u78ba\u304b\u3081\u307e\u3057\u305f', // 内容を確かめました
+  sWhat: '\u3088\u304b\u3063\u305f\u6240', // よかった所
+  sScore: '\u6e80\u8db3\u5ea6', // 満足度
+  sMore: '\u3054\u610f\u898b', // ご意見
+  sNamePh: '\u5c71\u7530 \u82b1\u5b50', // 山田 花子
+  sPick: '\u9078\u3093\u3067\u304f\u3060\u3055\u3044', // 選んでください
+  sThanks: '\u5165\u529b\u3042\u308a\u304c\u3068\u3046\u3054\u3056\u3044\u307e\u3059\u3002\u4e0b\u306e\u30e1\u30fc\u30eb\u30a2\u30c9\u30ec\u30b9\u3078\u304a\u9001\u308a\u304f\u3060\u3055\u3044\u3002', // 入力ありがとうございます。下のメールアドレスへお送りください。
+  sMailSpot: '\u30e1\u30fc\u30eb\u30a2\u30c9\u30ec\u30b9\u3092\u5165\u308c\u3066\u304f\u3060\u3055\u3044', // メールアドレスを入れてください
+  sOpen: '\u304f\u308f\u3057\u304f\u898b\u308b', // くわしく見る
+  sSearch: '\u3055\u304c\u3059', // さがす
+  sFileT: '\u30d5\u30a1\u30a4\u30eb\u3092\u9078\u3076', // ファイルを選ぶ
+  sPass: '\u5408\u8a00\u8449', // 合言葉
+  sCard: '\u30ab\u30fc\u30c9\u306e\u898b\u51fa\u3057', // カードの見出し
+  sLoop: '\u3053\u3053\u306b\u6d41\u308c\u308b\u6587\u5b57', // ここに流れる文字
+  o1: '1 \u4eba', // 1 人
+  o2: '2 \u4eba', // 2 人
+  o3: '3 \u4eba\u4ee5\u4e0a', // 3 人以上
+  t1: '\u663c', // 昼
+  t2: '\u591c', // 夜
+  q1: '\u5473', // 味
+  q2: '\u304a\u5e97\u306e\u96f0\u56f2\u6c17', // お店の雰囲気
+  q3: '\u5024\u6bb5', // 値段
+  r1: '\u3068\u3066\u3082\u826f\u3044', // とても良い
+  r2: '\u826f\u3044', // 良い
+  r3: '\u3075\u3064\u3046', // ふつう
+  a1: '\u9805\u76ee 1', // 項目 1
+  a2: '\u9805\u76ee 2', // 項目 2
 };
 
 // 自由で置く空の箱の、はじめの大きさ(px)
@@ -109,10 +195,14 @@ export const BASIC_KEYS = Object.freeze(['box', 'text', 'heading', 'image', 'but
 export const SET_KEYS = Object.freeze(['setHeadText', 'setThreeBoxes', 'setImageText', 'setProductCard']);
 // 第 4 版 10 章: セクションのひな形(ワイヤーフレームの区切り)。押す・ページへ引く・作業スペースへ引く(足す欄と同じ手)
 export const SECTION_KEYS = Object.freeze(['secHeader', 'secHero', 'secMenu', 'secText', 'secButton', 'sec3d', 'secMap', 'secContact', 'secFooter']);
+// 第 4 版 11 章: できている部品(カルーセル・トグル・動画・ループの箱)と、フォーム(3 つの形と 11 のパーツ)
+export const READY_KEYS = Object.freeze(['rdCarousel', 'rdToggle', 'rdVideo', 'rdLoop']);
+export const FORM_KEYS = Object.freeze(['form1', 'form2', 'form3', 'fdInput', 'fdText', 'fdSelect', 'fdRadio', 'fdConfirm', 'fdCheck', 'fdFile', 'fdSubmit', 'fdSearch', 'fdPassword', 'fdMail']);
 const ICON_OF = {
   box: 'box', text: 'text', heading: 'text', image: 'assets', button: 'button', qa: 'part',
   setHeadText: 'text', setThreeBoxes: 'flow', setImageText: 'assets', setProductCard: 'box',
   secHeader: 'stackH', secHero: 'assets', secMenu: 'flow', secText: 'text', secButton: 'button', sec3d: 'part', secMap: 'assets', secContact: 'text', secFooter: 'stackH',
+  rdCarousel: 'flow', rdToggle: 'down', rdVideo: 'assets', rdLoop: 'motion', form1: 'box', form2: 'box', form3: 'box', fdSubmit: 'button',
 };
 const BPS = ['pc', 'tablet', 'phone'];
 const DRAG_START = 5; // これだけ動いたらドラッグ(px)
@@ -120,6 +210,8 @@ const DRAG_START = 5; // これだけ動いたらドラッグ(px)
 // ---------- 小さな道具(画面なし) ----------
 const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const kidsOf = (el) => (el && Array.isArray(el[K.kids]) ? el[K.kids] : []);
+// 子を入れられる物(箱とフォーム。第 4 版 11 章)
+export const isBoxy = (el) => isObj(el) && (el[K.kind] === 'box' || el[K.kind] === 'form');
 export const classOf = (id) => (/^e[0-9]+$/.test(id) ? id : `e-${id}`);
 
 export function findPage(site, pageId) {
@@ -172,14 +264,54 @@ function mk(nid, kind, patch) {
 const pcOnly = (pc, phone) => ({ pc, ...(phone ? { phone } : {}) });
 
 // key: BASIC_KEYS か SET_KEYS。nid=allocIds の物。assets=絵の名簿(最初の絵を入れるため)
+// ---------- 保存した部品(第 4 版 11 章)。足す欄のキーは 'comp:<部品の id>' ----------
+let COMPS = new Map(); // id -> {名前, 要素}
+export const COMP_PREFIX = 'comp:';
+export const isCompKey = (key) => typeof key === 'string' && key.startsWith(COMP_PREFIX);
+export function setComponents(list) {
+  COMPS = new Map((Array.isArray(list) ? list : []).filter((c) => isObj(c) && typeof c.id === 'string' && isObj(c[K.elem])).map((c) => [c.id, c]));
+}
+export function componentsNow() { return [...COMPS.values()]; }
+// 部品の写し: id は全部新しく。飛び先の名前は残す(置く時に、ページの中で重なれば外す)
+export function cloneWithIds(el, nid) {
+  const c = JSON.parse(JSON.stringify(el));
+  const walk = (e) => { if (!isObj(e)) return; e.id = nid(); for (const k of kidsOf(e)) walk(k); };
+  walk(c);
+  return c;
+}
+// 置いた写しの飛び先が、ページの木の中で重なれば外す。戻り = 外した数
+export function dropDupAnchors(root, el) {
+  const seen = new Set();
+  const mine = new Set();
+  const walkMine = (e) => { if (!isObj(e)) return; mine.add(e); for (const k of kidsOf(e)) walkMine(k); };
+  walkMine(el);
+  const walkAll = (e) => { if (!isObj(e)) return; if (!mine.has(e) && typeof e[K.anchorName] === 'string') seen.add(e[K.anchorName]); for (const k of kidsOf(e)) walkAll(k); };
+  walkAll(root);
+  let n = 0;
+  for (const e of mine) {
+    if (typeof e[K.anchorName] !== 'string') continue;
+    if (seen.has(e[K.anchorName])) { delete e[K.anchorName]; n++; } else seen.add(e[K.anchorName]);
+  }
+  return n;
+}
+
 export function buildItem(key, nid, assets = []) {
-  const first = Array.isArray(assets) ? (assets.find((a) => a && a[K.hidden] !== true) || assets[0]) : null;
+  if (isCompKey(key)) {
+    const c = COMPS.get(key.slice(COMP_PREFIX.length));
+    if (!c) throw new Error(`add-panel: unknown component ${key}`);
+    return cloneWithIds(c[K.elem], nid);
+  }
+  const pics = Array.isArray(assets) ? assets.filter((a) => isObj(a) && !/^video\//.test(String(a.type || a['\u7a2e\u985e'] || ''))) : []; // 動画は絵に使わない
+  const first = pics.find((a) => a[K.hidden] !== true) || pics[0] || null;
+  const vids = Array.isArray(assets) ? assets.filter((a) => isObj(a) && /^video\//.test(String(a['\u7a2e\u985e'] || '')) && a[K.hidden] !== true) : [];
   const imageId = first && typeof first.id === 'string' ? first.id : null;
   const image = (look) => { const e = mk(nid, 'image', look ? { look } : null); if (imageId) e[K.body][K.assets] = imageId; return e; };
   const para = (s = K.samText) => mk(nid, 'text', { content: { [K.text]: s } });
   const head = (level, s = K.samHead, size = 28) => mk(nid, 'text', { content: { [K.text]: s, [K.level]: level }, look: pcOnly({ [K.size]: size, [K.weight]: 700 }) });
   // ひな形の絵: 空(あとで入れる)。高さだけ決めた灰色の場所。説明に「〜を入れる所」
   const blank = (hgt, alt) => { const e = mk(nid, 'image', { look: pcOnly({ [K.width]: K.full, [K.height]: hgt }) }); e[K.body][K.assets] = ''; e[K.body][K.alt] = alt; return e; };
+  // フォームのパーツ(型・項目名・必須・ほか)
+  const field = (type, label, req, extra) => { const e = mk(nid, 'field'); e[K.body] = { [K.type]: type, ...(label ? { [K.label]: label } : {}), ...(req ? { [K.req]: true } : {}), ...(extra || {}) }; return e; };
   const section = (bg) => mk(nid, 'box', { look: pcOnly({ [K.width]: K.full, [K.dir]: K.col, [K.gap]: 16, [K.pad]: [40, 24, 40, 24], ...(bg ? { [K.bg]: bg } : {}) }) });
   switch (key) {
     case 'box': case 'text': case 'button': case 'qa':
@@ -271,6 +403,54 @@ export function buildItem(key, nid, assets = []) {
       box[K.kids] = [mk(nid, 'text', { content: { [K.text]: K.wShop, [K.level]: 'p' }, look: pcOnly({ [K.weight]: 700 }) }), mk(nid, 'text', { content: { [K.text]: K.wCopy, [K.level]: 'p' }, look: pcOnly({ [K.size]: 14 }) })];
       return box;
     }
+    // ---------- 第 4 版 11 章: できている部品 ----------
+    case 'rdCarousel': { // カードは同じ形(1 枚の見た目を直すと全部に当たる。props-look の change)
+      const box = mk(nid, 'box', { look: pcOnly({ [K.width]: K.full, [K.dir]: K.row, [K.gap]: 16, [K.carousel]: K.autoSend, [K.interval]: K.normal, [K.nview]: 3, [K.cdir]: K.row, [K.chover]: K.yes }, { [K.nview]: 1 }) });
+      box[K.kids] = [0, 1, 2, 3, 4].map(() => {
+        const card = mk(nid, 'box', { look: pcOnly({ [K.dir]: K.col, [K.gap]: 8, [K.pad]: [12, 12, 12, 12], [K.bg]: '#ffffff', [K.round]: 8 }) });
+        card[K.kids] = [blank(160, K.wPicAlt), mk(nid, 'text', { content: { [K.text]: K.sCard, [K.level]: 'p' }, look: pcOnly({ [K.weight]: 700 }) }), para()];
+        return card;
+      });
+      return box;
+    }
+    case 'rdToggle': {
+      const box = mk(nid, 'box', { look: pcOnly({ [K.dir]: K.col, [K.gap]: 8, [K.tgl]: K.click, [K.tglOpen]: K.no, [K.tglOut]: K.no, [K.tglSp]: K.normal }) });
+      box[K.kids] = [mk(nid, 'button', { content: { [K.text]: K.sOpen } }), para()];
+      return box;
+    }
+    case 'rdVideo': {
+      const v = mk(nid, 'video');
+      v[K.body] = { [K.video]: vids[0] && typeof vids[0].id === 'string' ? vids[0].id : '', '\u7d75': '', [K.alt]: '', [K.vBtn]: true, [K.vPlayer]: true, [K.vInline]: true, [K.vFit]: 'cover' };
+      return v;
+    }
+    case 'rdLoop': {
+      const box = mk(nid, 'box', { look: pcOnly({ [K.width]: K.full, [K.dir]: K.row, [K.gap]: 32, [K.pad]: [12, 0, 12, 0], [K.loop]: K.toLeft, [K.loopPx]: 60, [K.loopPhone]: K.same, [K.chover]: K.yes }) });
+      box[K.kids] = [0, 1, 2, 3].map(() => mk(nid, 'text', { content: { [K.text]: K.sLoop, [K.level]: 'p' }, look: pcOnly({ [K.size]: 20, [K.weight]: 700 }) }));
+      return box;
+    }
+    // ---------- フォーム(送らない。送信後の文と、メールの置き場。決定事項 2026-12-13 / 2) ----------
+    case 'form1': case 'form2': case 'form3': {
+      const f = mk(nid, 'form', { look: pcOnly({ [K.width]: K.full, [K.dir]: K.col, [K.gap]: 16, [K.pad]: [24, 24, 24, 24], [K.bg]: '#f3f4f6', [K.round]: 8 }) });
+      f[K.body] = { [K.thanks]: K.sThanks };
+      const kids = key === 'form1'
+        ? [field(K.fInput, K.sName, true, { [K.ph]: K.sNamePh }), field(K.fInput, K.sMail, true, { [K.itype]: K.mail }), field(K.fText, K.sBody, true)]
+        : key === 'form2'
+          ? [field(K.fInput, K.sName, true), field(K.fInput, K.sTel, true, { [K.itype]: K.tel }), field(K.fSelect, K.sPeople, true, { [K.opts]: [K.o1, K.o2, K.o3], [K.ph]: K.sPick }), field(K.fRadio, K.sTime, false, { [K.opts]: [K.t1, K.t2] }), field(K.fConfirm, K.sAgree, true)]
+          : [field(K.fCheck, K.sWhat, false, { [K.opts]: [K.q1, K.q2, K.q3] }), field(K.fRadio, K.sScore, true, { [K.opts]: [K.r1, K.r2, K.r3] }), field(K.fText, K.sMore, false)];
+      f[K.kids] = [...kids, field(K.fSubmit, null, false, { [K.text]: K.fSubmit }), field(K.fMailT, null, false, { [K.addr]: '', [K.text]: K.sMailSpot })];
+      return f;
+    }
+    case 'fdInput': return field(K.fInput, K.sName, false, { [K.ph]: '' });
+    case 'fdText': return field(K.fText, K.sMore, false);
+    case 'fdSelect': return field(K.fSelect, K.sPick, false, { [K.opts]: [K.a1, K.a2], [K.ph]: K.sPick });
+    case 'fdRadio': return field(K.fRadio, K.sPick, false, { [K.opts]: [K.a1, K.a2] });
+    case 'fdConfirm': return field(K.fConfirm, K.sAgree, false);
+    case 'fdCheck': return field(K.fCheck, K.sPick, false, { [K.opts]: [K.a1, K.a2] });
+    case 'fdFile': return field(K.fFile, K.fFile, false, { [K.text]: K.sFileT });
+    case 'fdSubmit': return field(K.fSubmit, null, false, { [K.text]: K.fSubmit });
+    case 'fdSearch': return field(K.fSearch, K.sSearch, false, { [K.target]: '' });
+    case 'fdPassword': return field(K.fPassword, K.sPass, false);
+    case 'fdMail': return field(K.fMailT, null, false, { [K.addr]: '', [K.text]: K.sMailSpot });
     default:
       throw new Error(`add-panel: unknown key ${key}`);
   }
@@ -321,7 +501,7 @@ function boxPath(root, map, pt, skipId) {
   const path = [root];
   for (;;) {
     const node = path[path.length - 1];
-    const hit = kidsOf(node).filter((k) => isObj(k) && k[K.kind] === 'box' && k.id !== skipId && rectOf(map, k) && inRect(rectOf(map, k), pt));
+    const hit = kidsOf(node).filter((k) => isObj(k) && isBoxy(k) && k.id !== skipId && rectOf(map, k) && inRect(rectOf(map, k), pt));
     if (!hit.length) break;
     path.push(hit[hit.length - 1]); // 重なる時は、あとに描かれる物
   }
@@ -345,7 +525,7 @@ function sideOf(pt, r, ax, zone) { // 'before' | 'after' | null
 }
 function pickEdge(site, body, path, map, pt, skip, kind) {
   const src = skip ? locate(body, skip) : null;
-  if (src && src.parent && src.el[K.kind] === 'box') {
+  if (src && src.parent && isBoxy(src.el)) {
     for (let i = 1; i < path.length; i++) {
       if (path[i - 1].id !== src.parent.id || isFreeAt(path[i], kind)) continue;
       const ax = axisOf(path[i - 1], flowOf(path[i - 1], skip, map, kind), map, kind);
@@ -468,7 +648,7 @@ export function clickTarget(site, pageId, selectedId) {
   const root = page[K.body];
   if (selectedId) {
     const loc = locate(root, selectedId);
-    if (loc && loc.el[K.kind] === 'box') return { parentId: loc.el.id, index: kidsOf(loc.el).length };
+    if (loc && isBoxy(loc.el)) return { parentId: loc.el.id, index: kidsOf(loc.el).length };
     if (loc && loc.parent) return { parentId: loc.parent.id, index: loc.index + 1 };
   }
   return { parentId: root.id, index: kidsOf(root).length };
@@ -479,7 +659,7 @@ export function planAdd(site, pageId, key, target) {
   const page = findPage(site, pageId);
   if (!page || !page[K.body] || !target) return { ok: false, reason: 'outside' };
   const loc = locate(page[K.body], target.parentId);
-  if (!loc || loc.el[K.kind] !== 'box') return { ok: false, reason: 'outside' };
+  if (!loc || !isBoxy(loc.el)) return { ok: false, reason: 'outside' };
   if (loc.depth + itemHeightOf(key) > LIMITS[K.limDepth]) return { ok: false, reason: 'tooDeep' };
   if (countAll(page[K.body]) + itemCountOf(key) > LIMITS[K.limCount]) return { ok: false, reason: 'tooMany' };
   return { ok: true };
@@ -494,6 +674,7 @@ export function applyAdd(draft, pageId, key, target, assets = []) {
   const parent = locate(page[K.body], target.parentId).el;
   const el = buildItem(key, allocIds(draft), assets);
   if (!Array.isArray(parent[K.kids])) parent[K.kids] = [];
+  let dropped = 0;
   if (target.free) {
     const f = target.free;
     const kind = BPS.includes(f.kind) ? f.kind : 'pc';
@@ -519,7 +700,8 @@ export function applyAdd(draft, pageId, key, target, assets = []) {
     const at = Math.max(0, Math.min(parent[K.kids].length, Number.isInteger(target.index) ? target.index : parent[K.kids].length));
     parent[K.kids].splice(at, 0, el);
   }
-  return { ok: true, id: el.id };
+  if (isCompKey(key)) dropped = dropDupAnchors(page[K.body], el);
+  return { ok: true, id: el.id, dropped };
 }
 
 // ---------- 画面 ----------
@@ -533,20 +715,21 @@ export function mount(studio) {
   studio.css('add-panel.css');
   const root = h('div', 'v4-add');
   const cards = [];
-  const group = (nameKey, keys) => {
-    const sec = h('section', 'v4-add-group');
+  const labelOf = (key) => (isCompKey(key) ? (COMPS.get(key.slice(COMP_PREFIX.length)) || {})[K.partName] || '' : NAMES[key]);
+  const group = (nameKey, keys, into = null) => {
+    const sec = into || h('section', 'v4-add-group');
     const title = h('h2', 'v4-add-title');
-    title.textContent = NAMES[nameKey];
+    title.textContent = NAMES[nameKey] || NOTICES[nameKey];
     const grid = h('div', 'v4-add-grid');
     for (const key of keys) {
       const card = h('button', 'v4-add-card');
       card.type = 'button';
       card.dataset.add = key;
-      card.setAttribute('aria-label', NAMES[key]);
+      card.setAttribute('aria-label', labelOf(key));
       const ic = h('span', 'v4-add-ic');
-      ic.append(icon(ICON_OF[key]));
+      ic.append(icon(ICON_OF[key] || 'box'));
       const name = h('span', 'v4-add-name');
-      name.textContent = NAMES[key];
+      name.textContent = labelOf(key);
       card.append(ic, name);
       const tipText = NOTICES['tip' + key.charAt(0).toUpperCase() + key.slice(1)];
       if (tipText) {
@@ -587,13 +770,16 @@ export function mount(studio) {
     const plan = planAdd(site, pageId, key, target);
     if (!plan.ok) { fail(plan.reason); return false; }
     let made = null;
+    let dropped = 0;
     const res = studio.change((d) => {
       const r = applyAdd(d, pageId, key, target, site[K.assets] || []);
       if (!r.ok) throw new Error('add');
       made = r.id;
+      dropped = r.dropped || 0;
     });
     if (!res.ok || !made) { fail('x'); return false; }
     studio.select(made);
+    if (dropped) studio.notify(NOTICES.anchorDropped);
     studio.left.afterPlace();
     return true;
   }
@@ -682,9 +868,9 @@ export function mount(studio) {
         suppressClick = true; // the click that follows letting go is not an add
         const g = h('div', 'v4-add-ghost');
         g.setAttribute('aria-hidden', 'true');
-        g.append(icon(ICON_OF[key]));
+        g.append(icon(ICON_OF[key] || 'box'));
         const n = h('span', 'v4-add-ghost-name');
-        n.textContent = NAMES[key];
+        n.textContent = labelOf(key);
         g.append(n);
         document.body.append(g);
         drag.ghost = g;
@@ -714,6 +900,41 @@ export function mount(studio) {
   group('basic', BASIC_KEYS);
   group('sets', SET_KEYS);
   group('sections', SECTION_KEYS);
+  group('ready', READY_KEYS);
+  group('forms', FORM_KEYS);
+  // 保存した部品(第 4 版 11 章): サイトの「部品」から作る。サイトが変わるたびに作り直す。× で消す
+  const compSec = h('section', 'v4-add-group v4-add-comps');
+  root.append(compSec);
+  let compSig = null;
+  const paintComps = () => {
+    const list = studio.site.read()[K.parts];
+    setComponents(list);
+    const sig = JSON.stringify((Array.isArray(list) ? list : []).map((c) => [c.id, c[K.partName]]));
+    if (sig === compSig) return;
+    compSig = sig;
+    for (let i = cards.length - 1; i >= 0; i--) if (compSec.contains(cards[i])) cards.splice(i, 1);
+    compSec.textContent = '';
+    const keys = componentsNow().map((c) => COMP_PREFIX + c.id);
+    compSec.hidden = !keys.length; // 保存した部品が無い時は、欄に出さない(足す欄には説明の文を置かない)
+    if (keys.length) group('compsTitle', keys, compSec);
+    for (const card of compSec.querySelectorAll('.v4-add-card')) {
+      const id = card.dataset.add.slice(COMP_PREFIX.length);
+      const x = h('button', 'v4-add-del');
+      x.type = 'button';
+      x.textContent = '\u00d7';
+      x.setAttribute('aria-label', NOTICES.compsDel);
+      x.addEventListener('click', (e) => {
+        e.stopPropagation();
+        studio.change((d) => { const l = Array.isArray(d[K.parts]) ? d[K.parts] : []; const i = l.findIndex((c) => c.id === id); if (i >= 0) l.splice(i, 1); if (!l.length) delete d[K.parts]; });
+      });
+      card.after(x);
+      const wrap = h('div', 'v4-add-compwrap');
+      card.replaceWith(wrap);
+      wrap.append(card, x);
+    }
+  };
+  paintComps();
+  studio.on((e) => { if (e && e.type === 'site') paintComps(); });
   studio.left.add('add', root);
   const paintReadOnly = () => { for (const c of cards) c.disabled = !!studio.readOnly; };
   paintReadOnly();

@@ -59,7 +59,7 @@ const EXPECTED = [
   ['free', '自由'], ['resetWidth', '上の幅に戻す'], ['alignLeft', '左そろえ'], ['alignCenter', '真ん中そろえ'],
   ['alignRight', '右そろえ'], ['stackV', '縦に並べる'], ['stackH', '横に並べる'],
   ['duplicate', '複製'], ['copy', 'コピー'], ['paste', '貼りつけ'], ['cut', '切り取り'], ['remove', '消す'],
-  ['group', '箱で包む'], ['ungroup', '包みを解く'], ['front', '手前へ'], ['back', '奥へ'], ['up', '上へ'], ['down', '下へ'],
+  ['group', 'まとめる'], ['ungroup', 'まとめを解く'], ['front', '手前へ'], ['back', '奥へ'], ['up', '上へ'], ['down', '下へ'],
   ['box', '箱'], ['text', '文字'], ['button', 'ボタン'], ['part', '部品'],
   ['warn', '気をつける事'], ['selectParent', '親を選ぶ'],
 ];
@@ -104,12 +104,12 @@ test('W5-1 キーは ASCII だけ・ツールチップは「名前 キー」', (
   assert.throws(() => tip('nothing'));
 });
 
-test('W5-1 部品 25 個の名前(問い合わせは入れない。第 4 版 10 章で 3D を足した)', () => {
-  assert.equal(KIT_IDS.length, 25);
-  assert.equal(new Set(KIT_IDS).size, 25);
+test('W5-1 部品 26 個の名前(問い合わせは入れない。第 4 版 10 章で 3D・11 章でトグルを足した)', () => {
+  assert.equal(KIT_IDS.length, 26);
+  assert.equal(new Set(KIT_IDS).size, 26);
   for (const id of KIT_IDS) assert.ok(Object.hasOwn(NAMES, id), `部品 ${id} の名前が無い`);
   for (const [k, v] of Object.entries(NAMES)) {
-    assert.ok(!/問い合わせ|フォーム/.test(v), `${k}=${v}: 問い合わせの部品は入れない`);
+    assert.ok(!/問い合わせ/.test(v), `${k}=${v}: 問い合わせの部品は入れない`); // 「フォーム」は決定事項 2026-12-13 / 2 で入れる(送らない。メールの置き場)
     assert.ok(!/STUDIO/i.test(v), `${k}: STUDIO の名前は使わない`);
   }
 });

@@ -1,5 +1,5 @@
 // kits-s2.test.mjs : N8 止まらない動きを止める(設計書_ネット版 4-5 の 3。安全点検 S2)
-// 文字の動き・背景の動きは合計 5 秒以内・流れる帯は 3 周・canvas の背景は 5 秒で止まる(乗せる・触るでも止まる)。
+// 文字の動き・背景の動きは合計 5 秒以内・流れる帯は JS が無い時 3 周(止めるボタンを足した時だけ .is-loop でずっと流す。第 4 版 11 章)・canvas の背景は 5 秒で止まる(乗せる・触るでも止まる)。
 // BG_CANVAS_FILE: 「外すと落ちる」を見るための、わざと壊した canvas の写しの場所(ふだんは本物)。CSS 側は、kits-css-b.mjs の MQ_LAPS を infinite に戻すと S2-3・S2-4 が落ちる。
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -51,22 +51,26 @@ test('S2-2 背景の動き 9 種 × 4 向き × 3 速さ: infinite が無く、�
   assert.equal(n, 108);
 });
 
-test('S2-3 流れる帯: 3 周で止まる・乗せる/キーの的/触るで止まる・「乗せると止まる」の項目は無い・古い「いいえ」も止まる', () => {
+test('S2-3 流れる帯(ループの箱): JS が無い時は 3 周で止まる・ずっと流すのは止めるボタンを足した時(.is-loop)だけ・キーの的で止まる・乗せると止まるは選べる(第 4 版 11 章)', () => {
   const row = KITS_B.find((r) => r.id === 'kitMarquee');
-  assert.deepEqual(row.項目.map((x) => x.名前), ['速さ', '向き']);
+  assert.deepEqual(row.項目.map((x) => x.名前), ['速さ', '向き', 'スマホの向き', '乗せると止まる']);
   for (const old of ['はい', 'いいえ', undefined]) for (const dir of ['左へ', '右へ']) {
     const pc = { 流れる帯: dir, 帯の速さ: 'ふつう' };
     if (old) pc.乗せると止まる = old;
     const c = css(BOX('e2', [T('e3', 'A'), T('e4', 'B')], pc));
-    assert.equal(/infinite/.test(c), false, `${old}/${dir}`);
-    assert.equal((c.match(/k2-mq-e2 20s linear 3(?: reverse)?\}/g) || []).length, 1, `${old}/${dir}: 3 周`);
-    for (const sel of [':hover>.k-marquee-run', ':focus-within>.k-marquee-run', ':active>.k-marquee-run']) assert.ok(c.includes(`.e2${sel}`), `${old}/${dir}: ${sel}`);
+    assert.equal((c.match(/infinite/g) || []).length, (c.match(/\.is-loop\{animation-iteration-count:infinite\}/g) || []).length, `${old}/${dir}: infinite は .is-loop だけ`);
+    assert.equal((c.match(/k2-mq-e2x var\(--mqt,20s\) linear 3(?: reverse)?\}/g) || []).length, 1, `${old}/${dir}: 3 周`);
+    assert.ok(c.includes('.e2:focus-within>.k-marquee-run'), `${old}/${dir}: キーの的`);
+    assert.equal(c.includes('.e2:hover>.k-marquee-run'), old !== 'いいえ', `${old}/${dir}: 乗せると止まる`);
     assert.ok(c.includes('animation-play-state:paused'), `${old}/${dir}: paused`);
   }
-  assert.deepEqual(resolveValues(row, { 速さ: 'ふつう', 向き: '左へ', 乗せると止まる: 'いいえ' }), { 速さ: 'ふつう', 向き: '左へ' });
+  assert.deepEqual(resolveValues(row, { 速さ: 60, 向き: '左へ', 乗せると止まる: 'いいえ' }), { 速さ: 60, 向き: '左へ', スマホの向き: '同じ', 乗せると止まる: 'いいえ' });
+  // ボタンを足すのは kits/marquee.js(ボタンが無いのに .is-loop を付けない)
+  const js = fs.readFileSync(new URL('../public/kits/marquee.js', import.meta.url), 'utf8');
+  assert.ok(js.indexOf("box.appendChild(b)") > 0 && js.indexOf("box.appendChild(b)") < js.indexOf("classList.add('is-loop')"));
 });
 
-test('S2-4 動き 3 種を全部使ったサイトの書き出しの CSS に infinite が 0 個', () => {
+test('S2-4 動き 3 種を全部使ったサイトの書き出しの CSS に infinite は、ループの箱の .is-loop(止めるボタンがある時)だけ', () => {
   const s = newSite('全部', { id: 's7k2m9q4x1ab', now: NOW });
   s.ページ[0].中身 = BOX('e1', [
     T('e2', '字', { 文字の動き: '光沢', 文字の色2: '#cc3366', 文字の速さ: 'ゆっくり' }),
@@ -74,7 +78,8 @@ test('S2-4 動き 3 種を全部使ったサイトの書き出しの CSS に inf
     BOX('e5', [T('e6', 'A')], { 流れる帯: '左へ', 帯の速さ: 'ゆっくり' }),
   ], { 背景: '#ffffff' });
   assert.equal(checkSite(s).ok, true, JSON.stringify(checkSite(s).errors.slice(0, 3)));
-  assert.equal(/infinite/.test(renderSite(s).files['style.css']), false);
+  const all = renderSite(s).files['style.css'];
+  assert.equal((all.match(/infinite/g) || []).length, (all.match(/\.is-loop\{animation-iteration-count:infinite\}/g) || []).length);
 });
 
 // ---------- canvas の背景(bg-canvas.js)を、まねの画面で動かす ----------
@@ -126,8 +131,8 @@ test('S2-6 canvas の背景: 乗せる・触る・キーの的で止まる', () 
 
 // ---------- 25 個の部品の全部(設計書 6-4 の N8) ----------
 import { KIT_ROWS } from '../public/shared/kits.mjs';
-test('S2-7 25 個の部品の全部: 選べる物を 1 つずつ変えて出した CSS(と共通の CSS)に infinite が 0 個', () => {
-  assert.equal(KIT_ROWS.length, 24); // 25 個のうち 2 つ(集まり・商品カード)は名簿に行が無い(kits-parts-b.mjs の注)+ 第 4 版 10 章の 3D
+test('S2-7 25 個の部品の全部: 選べる物を 1 つずつ変えて出した CSS(と共通の CSS)に infinite は、ループの箱の .is-loop だけ', () => {
+  assert.equal(KIT_ROWS.length, 25); // 第 4 版 11 章でトグルを足した。26 個のうち 2 つ(集まり・商品カード)は名簿に行が無い(kits-parts-b.mjs の注)+ 第 4 版 10 章の 3D
   let n = 0, anim = 0;
   for (const row of KIT_ROWS) {
     const cases = [{}];
@@ -135,7 +140,7 @@ test('S2-7 25 個の部品の全部: 選べる物を 1 つずつ変えて出し�
     for (const raw of cases) {
       const v = resolveValues(row, raw);
       const parts = [...[].concat(row.css(v, '.e2')), ...[].concat(row.共通css ? row.共通css(v) : [])].join('\n');
-      assert.equal(/infinite/.test(parts), false, `${row.id} ${JSON.stringify(raw)}: infinite`);
+      assert.equal((parts.match(/infinite/g) || []).length, (parts.match(/\.is-loop\{animation-iteration-count:infinite\}/g) || []).length, `${row.id} ${JSON.stringify(raw)}: infinite`);
       for (const m of parts.matchAll(/animation:[^;}]*/g)) { // 回数を書かない動き(1 回きり)は 1 回。止まらない物だけを断る
         anim++;
         assert.equal(/\binfinite\b|animation-iteration-count:\s*infinite/.test(m[0]), false, `${row.id}: ${m[0]}`);

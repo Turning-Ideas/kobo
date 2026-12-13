@@ -30,9 +30,10 @@ const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif',
+  '.mp4': 'video/mp4', '.webm': 'video/webm', // 動画(第 4 版 11 章)
 };
-const IMG_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif']);
-const PREVIEW_EXT = new Set(['.html', '.css', '.js', '.png', '.jpg', '.jpeg', '.webp', '.gif']); // 下見に .json は出さない
+const IMG_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.mp4', '.webm']);
+const PREVIEW_EXT = new Set(['.html', '.css', '.js', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.mp4', '.webm']); // 下見に .json は出さない
 // 下見の札: 既定の札に sandbox allow-scripts を足す(出どころが null になり、道具の保存の口へ届かない)
 export const PREVIEW_CSP = `${DEFAULT_CSP}; sandbox allow-scripts`;
 

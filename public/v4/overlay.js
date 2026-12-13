@@ -36,7 +36,7 @@
 //   setEnabled(on)                      false の間、受け面を止める(窓にマウスが届く。W15 の字を直す間など)。つまみ・枠は出たまま
 //   redraw()                            描き直し(ふだんは自動。測りが来た・選んだ・幅が変わった・窓の大きさが変わった時)
 
-import { NAMES } from './words.mjs';
+import { NAMES, NOTICES } from './words.mjs';
 import { idFromClass } from '../canvas.js';
 
 // サイトの値の名前(Unicode の書き方。コメントが読み方)
@@ -56,9 +56,10 @@ const K = {
   weather: '\u5929\u6c17',            // 天気
   measure: '\u6e2c\u308a',        // 測り
   canDrag: '\u30c9\u30e9\u30c3\u30b0\u3067\u304d\u308b', // ドラッグできる
+  group: '\u307e\u3068\u3081',     // まとめ(第 4 版 11 章)
 };
 const BPS = ['pc', 'tablet', 'phone'];
-const KINDS = new Set(['box', 'text', 'image', 'button', 'qa', 'kit']);
+const KINDS = new Set(['box', 'text', 'image', 'button', 'qa', 'kit', 'video', 'form', 'field']);
 const KIT_FOUR = new Set([K.spinner, K.weather]);          // 角の 4 つ(比を保つ)
 const KIT_NAME = { // 部品の型の名前 → words のキー(名前の札用)
   [K.spinner]: 'kitSpinner', [K.weather]: 'kitWeather',
@@ -74,6 +75,7 @@ const MAX_BADGE = 40;
 const Z_MIN = -10, Z_MAX = 10;
 
 const isInt = (v) => typeof v === 'number' && Number.isInteger(v);
+const KIND_LBL = { video: NOTICES.lblVideo, form: NOTICES.lblForm, field: NOTICES.lblField };
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 // ---------- サイトの形から「選ぶ順」の索引を作る(DOM には触れない。試験用に export) ----------
@@ -103,7 +105,7 @@ export function buildIndex(site, pageId, widthKind) {
     const kitType = kind === 'kit' && isObj(el[K.body]) && typeof el[K.body][K.type] === 'string' ? el[K.body][K.type] : null;
     const key = [z, free || z !== 0 ? 1 : 0, i];
     const path = parent ? parent.path.concat([key]) : [key];
-    const node = { id: el.id, kind, kit: kitType, root, free, z, parent: parent ? parent.id : null, depth, path };
+    const node = { id: el.id, kind, kit: kitType, root, free, z, parent: parent ? parent.id : null, depth, path, group: el[K.group] === true };
     out.set(el.id, node);
     if (Array.isArray(el[K.kids])) el[K.kids].forEach((c, j) => walk(c, node, j, depth + 1));
   };
@@ -112,6 +114,45 @@ export function buildIndex(site, pageId, widthKind) {
 }
 
 // 2 つの物の「上下」: 正=a が上。同じ箱の中の兄弟は 重なり → 位置ありか → あとに描かれる順。親子は子(深い方)が上
+// 中を選ぶ(第 4 版 11-1 の 4): いちばん奥の物 deepId から、ふつうのクリックで選ぶ物を決める。
+// 根から下へたどり、入っていない(scope でも、scope の親でもない)まとめに当たったら、そのまとめを選ぶ。当たらなければ deepId。
+export function resolvePick(index, deepId, scope = null) {
+  if (!index || !deepId || !index.get(deepId)) return deepId;
+  const chain = [];
+  for (let n = index.get(deepId); n; n = n.parent ? index.get(n.parent) : null) chain.unshift(n);
+  const inside = new Set();
+  for (let n = scope ? index.get(scope) : null; n; n = n.parent ? index.get(n.parent) : null) inside.add(n.id);
+  for (const n of chain) {
+    if (n.root || n.id === deepId) continue;
+    if (n.group && !inside.has(n.id)) return n.id;
+  }
+  return deepId;
+}
+// isInside(index, id, scope) -> bool  id が scope の中(scope そのものは入らない)
+export function isInside(index, id, scope) {
+  if (!scope) return true;
+  for (let n = index.get(id); n; n = n.parent ? index.get(n.parent) : null) if (n.parent === scope) return true;
+  return false;
+}
+// 範囲選択(第 4 版 11-1 の 2): 四角 [x,y,w,h](stage)の中にすっぽり入る物のうち、いちばん外の物。入っていないまとめの中の物は数えない
+export function marqueePick(index, rects, box, scope = null) {
+  const inBox = (t) => t && t[0] >= box[0] && t[1] >= box[1] && t[0] + t[2] <= box[0] + box[2] && t[1] + t[3] <= box[1] + box[3] && (t[2] > 0 || t[3] > 0);
+  const out = [];
+  for (const [id, t] of rects) {
+    const n = index.get(id);
+    if (!n || n.root || !inBox(t)) continue;
+    if (scope && !isInside(index, id, scope)) continue;
+    if (resolvePick(index, id, scope) !== id) continue; // まとめの中の物
+    let covered = false;
+    for (let a = n.parent ? index.get(n.parent) : null; a && !a.root; a = a.parent ? index.get(a.parent) : null) {
+      if (a.id === scope) break;
+      if (inBox(rects.get(a.id))) { covered = true; break; }
+    }
+    if (!covered) out.push(id);
+  }
+  return out;
+}
+
 export function compareStack(a, b) {
   const n = Math.min(a.path.length, b.path.length);
   for (let i = 0; i < n; i++) {
@@ -132,6 +173,8 @@ export function handlesFor(node) {
 
 function kindName(node) {
   if (node.root) return NAMES.pages;
+  if (node.group) return NOTICES.lblGroup;
+  if (KIND_LBL[node.kind]) return KIND_LBL[node.kind];
   if (node.kind === 'kit') return KIT_NAME[node.kit] && NAMES[KIT_NAME[node.kit]] ? NAMES[KIT_NAME[node.kit]] : NAMES.part;
   return NAMES[node.kind] || NAMES.part;
 }
@@ -264,7 +307,49 @@ export function mount(studio) {
       const at = list.indexOf(studio.selected());
       return at < 0 ? list[0] : list[(at + 1) % list.length];
     }
-    return list[0];
+    if (opt && opt.deep) return list[0]; // Ctrl(⌘)+クリック: いちばん奥の物(第 4 版 11-1 の 4)
+    refreshIndex();
+    return resolvePick(index, list[0], scope);
+  }
+  // ----- 中に入る(まとめ)・複数を選ぶ(第 4 版 11 章) -----
+  let scope = null;          // 入っているまとめの id(null=ページ)
+  let extra = [];            // 複数を選んだ時の、2 つ目からの id
+  let marquee = null;        // 範囲選択の途中 {x0,y0,x1,y1}(stage)
+  const multiEls = [];
+  const marqueeEl = make('ov-marquee', 'marquee', 4);
+  marqueeEl.style.pointerEvents = 'none';
+  marqueeEl.hidden = true;
+  layer.append(marqueeEl);
+  const scopeChanged = () => { for (const fn of [...scopeFns]) { try { fn(scope); } catch { /* 受け手 */ } } };
+  const scopeFns = new Set();
+  function setScope(id) {
+    refreshIndex();
+    const n = id ? index.get(id) : null;
+    const next = n && !n.root ? id : null;
+    if (next === scope) return;
+    scope = next;
+    scopeChanged();
+    redraw();
+  }
+  function setMulti(ids) {
+    const sel = studio.selected();
+    extra = (Array.isArray(ids) ? ids : []).filter((x, i, a) => typeof x === 'string' && x !== sel && a.indexOf(x) === i);
+    redraw();
+    for (const fn of [...scopeFns]) { try { fn(scope); } catch { /* 受け手 */ } }
+  }
+  const selectedAll = () => { const sel = studio.selected(); return sel ? [sel, ...extra.filter((x) => x !== sel)] : []; };
+  // 外側の一段(Esc): 入っているまとめを選び、その外のまとめ(無ければページ)へ戻る
+  function scopeOut() {
+    if (!scope) return false;
+    refreshIndex();
+    const was = scope;
+    let up = null;
+    for (let n = index.get(was); n && n.parent; ) { const p = index.get(n.parent); if (!p || p.root) break; if (p.group) { up = p.id; break; } n = p; }
+    scope = up;
+    studio.select(was);
+    scopeChanged();
+    redraw();
+    return true;
   }
   function kindOf(id) {
     refreshIndex();
@@ -290,6 +375,7 @@ export function mount(studio) {
     surface.style.pointerEvents = enabled ? 'auto' : 'none';
   }
   function hideSelection() {
+    for (const el of multiEls) el.hidden = true;
     frameEl.hidden = true; labelEl.hidden = true;
     for (const h of handleEls.values()) h.hidden = true;
   }
@@ -317,6 +403,26 @@ export function mount(studio) {
       place(h, r.x + r.w * fx - HIT / 2, r.y + r.h * fy - HIT / 2);
     }
     hoverEl.hidden = true;
+    paintMulti(g);
+  }
+  function paintMulti(g) {
+    let n = 0;
+    for (const id of extra) {
+      const t = g ? nodeRect(id) : null;
+      if (!t) continue;
+      let el = multiEls[n];
+      if (!el) { el = make('ov-frame ov-multi', 'multi', 3); el.style.pointerEvents = 'none'; layer.append(el); multiEls.push(el); }
+      const r = toLayer(g, t);
+      el.hidden = false;
+      place(el, r.x, r.y, r.w, r.h);
+      n++;
+    }
+    for (let i = n; i < multiEls.length; i++) multiEls[i].hidden = true;
+    if (marquee && g) {
+      const a = toLayer(g, [Math.min(marquee.x0, marquee.x1), Math.min(marquee.y0, marquee.y1), Math.abs(marquee.x1 - marquee.x0), Math.abs(marquee.y1 - marquee.y0)]);
+      marqueeEl.hidden = false;
+      place(marqueeEl, a.x, a.y, a.w, a.h);
+    } else marqueeEl.hidden = true;
   }
   function paintGuides(g) {
     guides.textContent = '';
@@ -378,22 +484,74 @@ export function mount(studio) {
   const fire = (set, payload) => { for (const fn of [...set]) { try { fn(payload); } catch { /* 受け手のミス */ } } };
 
   surface.addEventListener('pointermove', (e) => {
+    if (marquee) { const p = toStage(e.clientX, e.clientY); if (p) { marquee.x1 = p.x; marquee.y1 = p.y; redraw(); } return; }
     if (e.buttons !== 0) return;
-    paintHover(hit(e.clientX, e.clientY));
+    paintHover(hit(e.clientX, e.clientY, { deep: e.ctrlKey || e.metaKey })); // Ctrl(⌘)の間は、いちばん奥の物に枠
+  });
+  surface.addEventListener('pointerup', (e) => {
+    if (!marquee) return;
+    const m = marquee;
+    marquee = null;
+    try { surface.releasePointerCapture(e.pointerId); } catch { /* ok */ }
+    const box = [Math.min(m.x0, m.x1), Math.min(m.y0, m.y1), Math.abs(m.x1 - m.x0), Math.abs(m.y1 - m.y0)];
+    if (box[2] < 3 && box[3] < 3) { redraw(); return; }
+    refreshIndex();
+    const ids = marqueePick(index, rectsNow() || new Map(), box, scope);
+    const keep = m.add ? selectedAll() : [];
+    const all = [...keep, ...ids.filter((x) => !keep.includes(x))];
+    studio.select(all[0] || null);
+    setMulti(all.slice(1));
   });
   surface.addEventListener('pointerleave', () => paintHover(null));
   surface.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     e.preventDefault();
-    const id = hit(e.clientX, e.clientY, { alt: e.altKey });
-    studio.select(id);
+    const deep = e.ctrlKey || e.metaKey;
+    const list = hitAll(e.clientX, e.clientY);
+    refreshIndex();
+    if (scope && (list.length === 0 || (list[0] !== scope && !isInside(index, list[0], scope)))) { scope = null; scopeChanged(); } // まとめの外を押した = 外へ戻る
+    const id = hit(e.clientX, e.clientY, { alt: e.altKey, deep });
+    if (e.shiftKey && id !== null && studio.selected()) { // Shift+クリック(動かさずに離す): 足す・外す(第 4 版 11-1 の 2)。引いた時は今までどおり縦か横の一方だけ
+      const prev = selectedAll(), sx = e.clientX, sy = e.clientY;
+      const up = (u) => {
+        window.removeEventListener('pointerup', up, true);
+        if (Math.hypot(u.clientX - sx, u.clientY - sy) >= 4) return;
+        const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+        studio.select(next[0] || null);
+        setMulti(next.slice(1));
+      };
+      window.addEventListener('pointerup', up, true);
+    }
+    if (id === null && !studio.readOnly) { // 何も無い所(根の上)を引く = 範囲選択
+      const p = toStage(e.clientX, e.clientY);
+      if (p) { marquee = { x0: p.x, y0: p.y, x1: p.x, y1: p.y, add: e.shiftKey }; try { surface.setPointerCapture(e.pointerId); } catch { /* ok */ } }
+    }
+    if (!(extra.length && (id === studio.selected() || extra.includes(id)))) { studio.select(id); setMulti([]); }
     paintHover(null);
     if (id !== null && canGrab()) fire(grabFns, { id, part: 'body', event: e });
   });
   surface.addEventListener('dblclick', (e) => {
     const id = hit(e.clientX, e.clientY);
-    if (id !== null) fire(dblFns, { id, event: e });
+    if (id === null) return;
+    refreshIndex();
+    const n = index.get(id);
+    if (n && n.group && id !== scope) { // まとめに入る: 中の、押した所の物を選ぶ(第 4 版 11-1 の 4)
+      scope = id;
+      scopeChanged();
+      const inner = hit(e.clientX, e.clientY);
+      studio.select(inner && inner !== id ? inner : id);
+      setMulti([]);
+      redraw();
+      return;
+    }
+    fire(dblFns, { id, event: e });
   });
+  doc.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !scope || studio.textEditing || studio.dragging) return;
+    const t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+    if (scopeOut()) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
   surface.addEventListener('contextmenu', (e) => {
     const id = hit(e.clientX, e.clientY);
     if (id !== null && id !== studio.selected()) studio.select(id);
@@ -411,7 +569,10 @@ export function mount(studio) {
   // ----- 描き直しの引き金 -----
   studio.on((e) => {
     if (e.type === 'site' || e.type === 'page' || e.type === 'width') dirty = true;
-    if (e.type === 'page') { hideSelection(); guideItems = []; badgeState = null; rmapFor = null; }
+    if (e.type === 'page') { hideSelection(); guideItems = []; badgeState = null; rmapFor = null; scope = null; extra = []; }
+    if (e.type === 'select' && extra.length && !extra.includes(e.id) && e.id !== null && !selectedAll().includes(e.id)) extra = [];
+    if (e.type === 'select' && e.id === null) extra = [];
+    if (e.type === 'site' && extra.length) { refreshIndex(); extra = extra.filter((x) => index.has(x)); }
     redraw();
   });
   let lastSig = '';
@@ -458,6 +619,13 @@ export function mount(studio) {
       redraw();
     },
     setEnabled(on) { enabled = !!on; redraw(); },
+    // 第 4 版 11 章: 中に入る・複数を選ぶ
+    scope: () => scope,
+    setScope,
+    scopeOut,
+    onScope: (fn) => { scopeFns.add(fn); return () => scopeFns.delete(fn); },
+    selection: selectedAll,
+    setMulti,
   };
   studio.overlay = api;
   redraw();

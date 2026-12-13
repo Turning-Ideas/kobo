@@ -365,7 +365,7 @@ async function main() {
     const pg = await openShell(br.cdp, base, id);
     const look = await call(pg, Q_LOOK);
     ok('W10-1f 札の見た目(字 14px 以上・押す所 44px 以上・名前 6 字まで・説明の文なし・はみ出さない)',
-      look.数 === 19 && /* 基本 6・集まり 4・ひな形 9(第 4 版 10 章) */ look.小さい字 === 0 && look.小さい札 === 0 && look.はみ出す札 === 0 && look.字の長さ <= 6 && look.欄の中の字 === 0 && look.欄の横はみ出し <= 0 && look.style属性 === 0, look);
+      look.数 === 37 && /* 基本 6・集まり 4・ひな形 9(第 4 版 10 章)・できた部品 4・フォーム 14(11 章) */ look.小さい字 === 0 && look.小さい札 === 0 && look.はみ出す札 === 0 && look.字の長さ <= 6 && look.欄の中の字 === 0 && look.欄の横はみ出し <= 0 && look.style属性 === 0, look);
 
     const c = await clickCases(pg);
     ok('W10-1a クリックで足す先(何も選ばない・箱・箱でない物)が 2-1 のとおり・足した物が選ばれ・戻す 1 回で元',

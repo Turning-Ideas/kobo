@@ -16,6 +16,10 @@
   "kits/bg-canvas.js",
   "kits/carousel.js",
   "kits/confetti.js",
+  "kits/form.js",
+  "kits/marquee.js",
+  "kits/toggle.js",
+  "kits/video.js",
   "net/about.html",
   "net/ai-apply.mjs",
   "net/ai-big-ui.js",
@@ -51,6 +55,7 @@
   "shared/kits-parts-a.mjs",
   "shared/kits-parts-b.mjs",
   "shared/kits-parts-c.mjs",
+  "shared/kits-parts-d.mjs",
   "shared/kits.mjs",
   "shared/model.mjs",
   "shared/motion.js",
@@ -141,6 +146,7 @@
   "v4/place-mode.css",
   "v4/place-mode.js",
   "v4/props-look.js",
+  "v4/props-parts.js",
   "v4/props-place.js",
   "v4/props.css",
   "v4/resize.js",
@@ -154,7 +160,9 @@
   "v4/workspace-core.mjs",
   "v4/workspace.css",
   "v4/workspace.js",
-  "v4/wire.js"
+  "v4/wire.js",
+  "v4/crumbs.js",
+  "v4/crumbs.css"
  ],
  "フォルダ": [
   "core/",

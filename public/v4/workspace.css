@@ -16,6 +16,14 @@
 /* 作業スペースの物 1 つ */
 .v4-ws-item { position: absolute; box-sizing: border-box; background: #fff; box-shadow: 0 1px 4px rgba(26, 31, 43, 0.28); border-radius: 2px; }
 .v4-ws-item.is-selected { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* 大きさのつまみ(第 4 版 11-1 の 1): 選んだ物だけに出る */
+.v4-ws-h { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; box-sizing: border-box; background: #fff; border: 2px solid var(--accent); border-radius: 2px; z-index: 3; display: none; touch-action: none; }
+.v4-ws-item.is-selected > .v4-ws-h { display: block; }
+.v4-ws-h[data-h="nw"], .v4-ws-h[data-h="se"] { cursor: nwse-resize; }
+.v4-ws-h[data-h="ne"], .v4-ws-h[data-h="sw"] { cursor: nesw-resize; }
+.v4-ws-h[data-h="n"], .v4-ws-h[data-h="s"] { cursor: ns-resize; }
+.v4-ws-h[data-h="e"], .v4-ws-h[data-h="w"] { cursor: ew-resize; }
+.v4-ws-item.is-resizing { z-index: 30; }
 .v4-ws-item.is-dragging { opacity: 0.72; z-index: 30; pointer-events: none; box-shadow: 0 6px 18px rgba(26, 31, 43, 0.35); }
 .v4-ws-item[data-into="true"] { outline: 2px dashed var(--accent); }
 .v4-ws-item[data-into="false"] { outline: 2px dashed #b91c1c; }

@@ -32,6 +32,7 @@ const FILE = /^[a-z0-9-]{1,40}$/; // ページのファイル名(model の決ま
 
 // ---------- 16 横に送る(箱) ----------
 const GAP_MS = { ゆっくり: 8000, ふつう: 5000, 速い: 3000 }; // 自動送りの間隔(速くても 3 秒)
+const SLIDE_MS = { ゆっくり: 900, ふつう: 500, 速い: 250 }; // 1 枚を送る時間(第 4 版 11 章)
 const carousel = defineKit({
   id: 'kitCarousel',
   クラス: 'k-carousel',
@@ -41,16 +42,22 @@ const carousel = defineKit({
     { 名前: '送り方', 型: '選ぶ', 選べる物: ['手で', '自動で'], 既定: '手で' },
     { 名前: '間隔', 型: '選ぶ', 選べる物: ['ゆっくり', 'ふつう', '速い'], 既定: 'ふつう' },
     { 名前: '点の色', 型: '色', 既定: '#336699' },
+    // 第 4 版 11 章: 向き・見える数(1〜7)・送る速さ・乗せると止まる。カードの間は、箱の「すき間」
+    { 名前: '向き', 型: '選ぶ', 選べる物: ['横', '縦'], 既定: '横' },
+    { 名前: '見える数', 型: '整数', 範囲: [1, 7], 既定: 1 },
+    { 名前: '送る速さ', 型: '選ぶ', 選べる物: ['ゆっくり', 'ふつう', '速い'], 既定: 'ふつう' },
+    { 名前: '乗せると止まる', 型: '選ぶ', 選べる物: ['はい', 'いいえ'], 既定: 'はい' },
   ],
   当てる(el) {
     const b = pcBlock(el);
     if (!b || el.種類 !== 'box' || !has(b, '横に送る')) return null;
-    return { 送り方: b.横に送る, 間隔: b.送る間隔, 点の色: b.点の色 };
+    return { 送り方: b.横に送る, 間隔: b.送る間隔, 点の色: b.点の色, 向き: b.送る向き, 見える数: b.見える数, 送る速さ: b.送る速さ, 乗せると止まる: b.乗せると止まる };
   },
   // 中身(子の HTML)を、横に送る入れものに包む。データは data- 属性(自動送りと間隔)。JS が無くても、手で送れる
   包む(inner, v) {
     const auto = v.送り方 === '自動で' ? ' data-auto="1"' : '';
-    return `<div class="k5-car"${auto} data-ms="${GAP_MS[v.間隔]}"><div class="k5-track" role="group" aria-label="横に送る" tabindex="0">${inner}</div></div>`;
+    const more = ` data-n="${v.見える数}" data-sp="${SLIDE_MS[v.送る速さ]}"${v.向き === '縦' ? ' data-dir="y"' : ''}${v.乗せると止まる === 'はい' ? ' data-hover="1"' : ''}`;
+    return `<div class="k5-car"${auto} data-ms="${GAP_MS[v.間隔]}"${more}><div class="k5-track" role="group" aria-label="横に送る" tabindex="0">${inner}</div></div>`;
   },
   css(v, c) {
     const T = `${c} .k5-track`;
@@ -73,6 +80,9 @@ const carousel = defineKit({
       `${c} .k5-dot[aria-current=true]{background:var(--k5c)}`,
       `${c} .k5-pause{min-width:28px;height:24px;margin-left:8px;padding:0 6px;border:0;border-radius:12px;background:rgba(0,0,0,0.6);color:#ffffff;font-size:12px;line-height:24px;cursor:pointer}`,
       `${c} .k5-pause:focus-visible{outline:2px solid var(--k5c);outline-offset:2px}`,
+      // 縦に送る(第 4 版 11 章): 高さは JS が、見える数のカードに合わせる
+      `${c} .k5-car[data-dir=y] .k5-track{flex-direction:column;overflow-x:hidden;overflow-y:auto;scroll-snap-type:y mandatory}`,
+      `${c} .k5-car[data-dir=y][data-k5] .k5-track{scrollbar-width:none}`,
       // 編集の窓: 包まないので、箱そのものが横に送れる
       `html[data-still] ${c}{flex-wrap:nowrap;overflow-x:auto}`,
       `html[data-still] ${c}>*{flex:none;max-width:100%}`,

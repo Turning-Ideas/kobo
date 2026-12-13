@@ -30,11 +30,12 @@ const K = {
   kids: '\u5b50',                             // 子
   kind: '\u7a2e\u985e',                       // 種類
   look: '\u898b\u305f\u76ee',                 // 見た目
+  group: '\u307e\u3068\u3081',                // まとめ
+  height: '\u9ad8\u3055',                     // 高さ
   pos: '\u4f4d\u7f6e',                        // 位置
   place: '\u7f6e\u304f\u6240',                // 置く所
   free: '\u81ea\u7531',                       // 自由
   flow: '\u4e26\u3076',                       // 並ぶ
-  height: '\u9ad8\u3055',                     // 高さ
   auto: '\u4e2d\u8eab\u306b\u5408\u308f\u305b\u308b', // 中身に合わせる
   limCount: '\u8981\u7d20\u6570',             // 要素数(LIMITS)
   limDepth: '\u6df1\u3055',                   // 深さ(LIMITS)
@@ -185,6 +186,23 @@ export function moveItem(draft, id, left, top) {
   f.item[K.top] = clampPos(top);
   return true;
 }
+// resizeItem(draft, id, {width, height, left, top}) -> bool。作業スペースの物の大きさ(第 4 版 11-1 の 1)
+// 物の幅と、根の要素の見た目 pc の幅を同じにする。height があれば根の高さも書く(ページへ入れても残る)。left・top があれば場所も動かす
+export function resizeItem(draft, id, r) {
+  const f = findItem(draft, id);
+  if (!f || !r) return false;
+  const clampW = (v) => Math.min(2000, Math.max(10, Math.round(v)));
+  const el = f.item[K.el];
+  if (!el || typeof el !== 'object') return false;
+  if (!el[K.look] || typeof el[K.look] !== 'object') el[K.look] = {};
+  if (!el[K.look].pc || typeof el[K.look].pc !== 'object') el[K.look].pc = {};
+  const pc = el[K.look].pc;
+  if (Number.isFinite(r.width)) { f.item[K.width] = clampW(r.width); pc[K.width] = f.item[K.width]; }
+  if (Number.isFinite(r.height)) pc[K.height] = clampW(r.height);
+  if (Number.isFinite(r.left)) f.item[K.left] = clampPos(r.left);
+  if (Number.isFinite(r.top)) f.item[K.top] = clampPos(r.top);
+  return true;
+}
 export function removeItem(draft, id) {
   const f = findItem(draft, id);
   if (!f) return false;
@@ -265,6 +283,40 @@ export function findWsElement(site, itemId, elId) {
   if (!f || typeof elId !== 'string') return null;
   const loc = locate(f.item[K.el], elId);
   return loc ? loc.el : null;
+}
+// groupPick(root, deepId, scopeId) -> ふつうのクリックで選ぶ物の id(第 4 版 11-1 の 4)。
+// 根から deepId へたどり、入っていない(scopeId でも、その上でもない)まとめに当たったら、そのまとめ(作業スペースの物の根も数える)
+export function groupPick(root, deepId, scopeId = null) {
+  const chain = [];
+  const walk = (el) => {
+    if (!isObj(el)) return false;
+    chain.push(el);
+    if (el.id === deepId) return true;
+    for (const k of Array.isArray(el[K.kids]) ? el[K.kids] : []) if (walk(k)) return true;
+    chain.pop();
+    return false;
+  };
+  if (!deepId || !walk(root)) return deepId;
+  const inside = new Set();
+  const sAt = scopeId ? chain.findIndex((e) => e.id === scopeId) : -1;
+  for (let i = 0; i <= sAt; i++) inside.add(chain[i].id);
+  for (let i = 0; i < chain.length - 1; i++) if (chain[i][K.group] === true && !inside.has(chain[i].id)) return chain[i].id; // 作業スペースの物は、根もまとめになれる
+  return deepId;
+}
+// groupUp(root, scopeId) -> scopeId の外の、いちばん近いまとめの id(無ければ null)
+export function groupUp(root, scopeId) {
+  const chain = [];
+  const walk = (el) => {
+    if (!isObj(el)) return false;
+    chain.push(el);
+    if (el.id === scopeId) return true;
+    for (const k of Array.isArray(el[K.kids]) ? el[K.kids] : []) if (walk(k)) return true;
+    chain.pop();
+    return false;
+  };
+  if (!scopeId || !walk(root)) return null;
+  for (let i = chain.length - 2; i >= 0; i--) if (chain[i][K.group] === true) return chain[i].id;
+  return null;
 }
 // findWsRoot(site, itemId) -> 作業スペースの物の木の根(無ければ null)。リンクの「箱」の候補を、その木の中だけから出す時に使う
 export function findWsRoot(site, itemId) {

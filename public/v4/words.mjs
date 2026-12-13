@@ -20,7 +20,7 @@ export const NAMES = {
   stackV: '縦に並べる', stackH: '横に並べる',
   // 品書き(絵記号あり)
   duplicate: '複製', copy: 'コピー', paste: '貼りつけ', cut: '切り取り', remove: '消す',
-  group: '箱で包む', ungroup: '包みを解く', front: '手前へ', back: '奥へ', up: '上へ', down: '下へ',
+  group: 'まとめる', ungroup: 'まとめを解く', front: '手前へ', back: '奥へ', up: '上へ', down: '下へ',
   // レイヤーの種類(絵記号あり。絵・問いは上の物と同じ形)
   box: '箱', text: '文字', button: 'ボタン', part: '部品',
   // そのほか(絵記号あり)
@@ -43,12 +43,19 @@ export const NAMES = {
   // 集まり(4-3)。「絵+文(横並び)」は 8 字で入らないので「絵と文」(仮)
   setHeadText: '見出し+文', setThreeBoxes: '並んだ箱3つ', setImageText: '絵と文', setProductCard: '商品カード',
   // 第 4 版 10 章: セクションのひな形・ワイヤーフレーム・3D
+  pfThanks: '送信後の文', pfType: 'パーツの型', pfLabel: '項目名', pfReq: '必須', pfPh: 'うすい字', pfInput: '入力の形', pfOpts: '選択肢',
+  pfText: '表示の字', pfAddr: 'メール', pfTarget: '絞る相手', pfVideo: '動画', pfPoster: '最初の絵', pfFit: 'はめ方', pfPlayer: 'プレーヤー',
+  pfAuto: '自動再生', pfMute: 'ミュート', pfLoop: 'くり返し', pfInline: 'その場で', pfNoPip: '小窓禁止', pfBtn: '再生ボタン',
+  pfAdd: '足す', pfUp: '上へ', pfDown: '下へ', pfDel: '消す', pfNone: 'なし', pfFirst: '最初のコマ', pfBad: '使えない値',
+  ready: 'できた部品', rdCarousel: 'カルーセル', rdToggle: 'トグル', rdVideo: '動画', rdLoop: 'ループの箱',
+  forms: 'フォーム', form1: 'フォーム1', form2: 'フォーム2', form3: 'フォーム3', fdInput: '入力', fdText: '文章', fdSelect: 'セレクト', fdRadio: 'ラジオ', fdConfirm: '確認',
+  fdCheck: 'チェック', fdFile: 'ファイル', fdSubmit: '送信', fdSearch: '検索', fdPassword: 'パスワード', fdMail: 'メール置場',
   sections: 'ひな形', secHeader: 'ヘッダー', secHero: 'メイン画像', secMenu: 'メニュー', secText: '本文', secButton: 'ボタンの帯',
   sec3d: '店内3D', secMap: '地図', secContact: '連絡先', secFooter: '足もと',
   kit3d: '3D', wire: 'ワイヤー表示', finish: '仕上げ', viewMode: '表示',
   // 部品・動き(4-2 の 24 個。問い合わせは入れない)。KIT_IDS の順
   kitReveal: '出てくる', kitScroll: 'スクロール', kitHoverCard: 'さわると', kitButtonFeel: '押した時',
-  kitImageFeel: '絵のさわり方', kitTextFx: '文字の動き', kitBackdrop: '背景の動き', kitMarquee: '流れる帯',
+  kitImageFeel: '絵のさわり方', kitTextFx: '文字の動き', kitBackdrop: '背景の動き', kitMarquee: '流れる帯', kitToggle: 'トグル',
   kitCountUp: '数が増える', kitTyping: '1字ずつ出る', kitQa: '問い', kitSpinner: '回る印',
   kitLoader: '待つ印', kitWeather: '天気', kitSplash: 'はじめの幕', kitCarousel: '横に送る',
   kitMenu: 'メニュー', kitNav: 'ページの案内', kitProductCard: '商品カード',
@@ -62,6 +69,7 @@ export const NAMES = {
   lkTextAlign: '字寄せ', lkFace: '字の形', lkRound: '角の丸み', lkShadow: '影', lkX: '横', lkY: '縦',
   lkRight: '右', lkBottom: '下', lkUnset: '指定なし', lkW300: '細い', lkW400: 'ふつう', lkW500: '少し太い', lkW700: '太い',
   lkText: '字', lkHeading: '見出し', lkH1: '大見出し', lkH2: '中見出し', lkH3: '小見出し', lkP: 'ふつうの文',
+  lkAnchor: '飛び先の名前', lkNewTab: '新しいタブ', lkToAnchor: '飛び先',
   lkAlt: '絵の説明', lkLink: 'リンク', lkNoLink: 'リンクなし', lkTarget: 'リンク先', lkExternal: '外のサイト',
   lkNoShift: 'ずらさない', lkSame: '同じにする', lkMissing: '置き場に無い', lkSelected: '選んだ物',
   // 左の欄の絵(W17。assets-panel.js)。キーは asset で始める
@@ -95,7 +103,7 @@ export const KIT_IDS = [
   'kitReveal', 'kitScroll', 'kitHoverCard', 'kitButtonFeel', 'kitImageFeel', 'kitTextFx', 'kitBackdrop',
   'kitMarquee', 'kitCountUp', 'kitTyping', 'kitQa', 'kitSpinner', 'kitLoader', 'kitWeather', 'kitSplash',
   'kitCarousel', 'kitMenu', 'kitNav', 'kitProductCard', 'kitCanvasA', 'kitCanvasB', 'kitCanvasC',
-  'kitSeason', 'kitConfetti', 'kit3d',
+  'kitSeason', 'kitConfetti', 'kit3d', 'kitToggle',
 ];
 
 // ---- 押す所のキー(ASCII だけ。ツールチップは「名前 キー」) ----
@@ -124,6 +132,11 @@ export const PROVISIONAL = {
 
 // ---- 断りと知らせ(1 文 30 字まで・「、」2 つまで) ----
 export const NOTICES = {
+  // 第 4 版 11 章の画面の名前(絵記号の表には入れない。パンくず・選ぶ枠の札に出る)
+  lblGroup: 'まとめ', lblCrumbs: '選んでいる物の道', lblWs: '作業スペース',
+  lblVideo: '動画', lblForm: 'フォーム', lblField: 'フォームの部品',
+  compsTitle: '保存した部品', compsDel: 'この部品を消す',
+  compSaved: '部品として保存しました', compBase: '部品', compSave: '部品として保存', compFull: '保存できる部品は 50 個までです', anchorDropped: '飛び先の名前が重なったので外しました',
   saved: '保存しました',
   savePending: '変更があります。まもなく保存します',
   saving: '保存しています',
@@ -141,6 +154,9 @@ export const NOTICES = {
   dropHere: 'ここに入ります',
   cannotDropHere: 'この中には入れられません',
   tooDeep: 'これ以上は深くできません',
+  groupParent: '同じ箱の中の物だけを、まとめられます',
+  multiCount: '{n} 個を選んでいます',
+  inGroup: 'まとめの中(Esc で外へ)',
   tooMany: 'これ以上は増やせません',
   wsHint: '離すと作業スペースに置きます',
   wsOut: 'ページから外して作業スペースに置きました',
@@ -214,6 +230,10 @@ export const NOTICES = {
   lkClip: 'この幅では切れるかもしれません',
   lkNoPageLink: 'リンクにできるページがありません',
   lkNoBoxLink: 'リンクにできる箱がありません',
+  lkNoAnchor: '名前を付けた飛び先がありません',
+  anBad: '頭は英字で、英数字と-_の32字までです',
+  anDup: 'その名前は、このページで使われています',
+  anCut: 'この物を指すリンクが行き先を失いました',
   // 左の欄の絵(W17)
   assetImported: '取りこみました',
   assetBusy: '取りこんでいます',

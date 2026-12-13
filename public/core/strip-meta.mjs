@@ -45,6 +45,8 @@ export function detectType(buf) {
   if (buf.length >= 8 && PNG_SIG.every((v, i) => buf[i] === v)) return 'png';
   if (buf.length >= 12 && latin1(buf, 0, 4) === 'RIFF' && latin1(buf, 8, 12) === 'WEBP') return 'webp';
   if (buf.length >= 6 && /^GIF8[79]a$/.test(latin1(buf, 0, 6))) return 'gif';
+  const vid = detectVideo(buf); // 動画(第 4 版 11 章)
+  if (vid) return vid;
   // 字の物(SVG)だけ見分ける。それ以外の字の物は null(「絵のファイルだけ」と断る)
   const head = new TextDecoder('utf-8').decode(buf.subarray(0, Math.min(buf.length, 4096))).toLowerCase();
   if (/<svg[\s>\/]/.test(head)) return 'svg';
@@ -57,6 +59,7 @@ export function stripMeta(buf) {
   try {
     const kind = detectType(buf);
     if (!kind || kind === 'svg') return BAD('絵のファイルだけ入れられます');
+    if (kind === 'mp4' || kind === 'webm') return stripVideo(buf); // 撮影の場所などの箱を外す(この下の stripVideo)
     const r = { jpeg: stripJpeg, png: stripPng, webp: stripWebp, gif: stripGif }[kind](buf);
     if (!r.data) return r;
     return { ok: true, kind, type: TYPES[kind][0], ext: TYPES[kind][1], orientationWarning: false, ...r };
@@ -344,4 +347,199 @@ function stripGif(buf) {
   }
   if (!sawTrailer || !frames || !width || !height) return BAD(MSG_BROKEN);
   return { data: concat(out), width, height, removed, orientation: 1 };
+}
+
+// ---------------------------------------------------------------------------
+// 芯: 動画(mp4・webm)の見分けと、撮影情報の箱を外す(第 4 版 11 章。決定事項 2026-12-13 / 2「10MB まで」)。ブラウザでも Node でも同じに動く。
+//   detectVideo(bytes) -> 'mp4' | 'webm' | null
+//   stripVideo(bytes)  -> { ok:true, kind, type, ext, data, width:0, height:0, removed, orientation:null, orientationWarning:false } | { ok:false, message }
+// 外す物:
+//   mp4 : いちばん上・moov・trak の中の udta・meta・uuid の箱(撮影の場所 ©xyz・機種・XMP など)。箱の名前を free にして中身を 0 で埋める(長さは変えないので、再生の位置はずれない)。
+//         mvhd・tkhd・mdhd の作った日時は 0 にする。位置などを中身に持つトラック(meta・gpmd・camm)があれば受け取らない。頭の型は isom・mp41・mp42 など(mov・HEIC は受け取らない)。
+//   webm: 頭の DocType が webm の時だけ。Segment の中の Tags・Attachments・Chapters と、Info の DateUTC・Title を、同じ長さの Void(0xEC)にして 0 で埋める。
+//         長さの無い要素の後ろに外す物があれば受け取らない。
+// 外せない形(箱の長さがおかしい・Tags の長さの書き方が合わない)は、受け取らずに断る(撮影情報を残したまま出さない)。
+// mp4 の箱を並べる(start..end の中)。size 0(終わりまで)・1(64 ビット)にも合わせる
+// EBML の数(長さの書き方)。返す: {len, val}
+const VBAD = (message) => ({ ok: false, message });
+const VMSG = '動画が読めませんでした(mp4・webm だけ入れられます)';
+const vlatin1 = (b, s, e) => String.fromCharCode(...b.subarray(s, e));
+const vu32 = (b, o) => ((b[o] << 24) >>> 0) + (b[o + 1] << 16) + (b[o + 2] << 8) + b[o + 3];
+
+export function detectVideo(buf) {
+  if (!(buf instanceof Uint8Array) || buf.length < 12) return null;
+  if (vlatin1(buf, 4, 8) === 'ftyp') return 'mp4';
+  if (buf[0] === 0x1A && buf[1] === 0x45 && buf[2] === 0xDF && buf[3] === 0xA3) return 'webm';
+  return null;
+}
+
+// mp4 の箱を並べる(start..end の中)。size 0(終わりまで)・1(64 ビット)にも合わせる
+function boxes(b, start, end) {
+  const out = [];
+  let o = start;
+  while (o + 8 <= end) {
+    let size = vu32(b, o);
+    const type = vlatin1(b, o + 4, o + 8);
+    let head = 8;
+    if (size === 1) {
+      if (o + 16 > end) throw new RangeError('box');
+      const hi = vu32(b, o + 8);
+      if (hi !== 0) throw new RangeError('box'); // 4GB を超える箱は無い(10MB まで)
+      size = vu32(b, o + 12);
+      head = 16;
+    } else if (size === 0) size = end - o;
+    if (size < head || o + size > end) throw new RangeError('box');
+    out.push({ o, size, type, head });
+    o += size;
+  }
+  if (o !== end) throw new RangeError('tail');
+  return out;
+}
+
+function blank(b, box) {
+  b[box.o + 4] = 0x66; b[box.o + 5] = 0x72; b[box.o + 6] = 0x65; b[box.o + 7] = 0x65; // free
+  b.fill(0, box.o + box.head, box.o + box.size);
+}
+
+// mp4 の頭(ftyp)の主な型。mov(qt)・3gp・HEIC・AVIF などは受け取らない(安全点検 低-2)
+const MP4_BRANDS = new Set(['isom', 'iso2', 'iso4', 'iso5', 'iso6', 'mp41', 'mp42', 'avc1', 'M4V ', 'dash', 'mmp4']);
+// 中身に位置などを持つトラックの種類(GoPro の gpmd・カメラの動き camm・時の印つきの meta)。見つけたら受け取らない(安全点検 中-1)
+const BAD_HANDLERS = new Set(['meta', 'gpmd', 'camm']);
+// 作った日時を 0 にする(mvhd・tkhd・mdhd。版 0 は 4 バイト×2・版 1 は 8 バイト×2。安全点検 低-1)
+function zeroTimes(b, box) {
+  const v = b[box.o + box.head];
+  const n = v === 1 ? 16 : 8;
+  if (box.head + 4 + n > box.size) throw new RangeError('time');
+  b.fill(0, box.o + box.head + 4, box.o + box.head + 4 + n);
+}
+function stripMp4(src) {
+  const b = new Uint8Array(src); // 写しを直す(元のバイトは変えない)
+  let removed = 0;
+  const top = boxes(b, 0, b.length);
+  if (!top.length || top[0].type !== 'ftyp' || !MP4_BRANDS.has(vlatin1(b, top[0].o + top[0].head, top[0].o + top[0].head + 4))) throw new RangeError('brand');
+  for (const t of top) {
+    if (t.type === 'udta' || t.type === 'meta' || t.type === 'uuid') { blank(b, t); removed++; continue; } // uuid = XMP など
+    if (t.type !== 'moov') continue;
+    for (const m of boxes(b, t.o + t.head, t.o + t.size)) {
+      if (m.type === 'udta' || m.type === 'meta' || m.type === 'uuid') { blank(b, m); removed++; continue; }
+      if (m.type === 'mvhd') { zeroTimes(b, m); continue; }
+      if (m.type !== 'trak') continue;
+      for (const k of boxes(b, m.o + m.head, m.o + m.size)) {
+        if (k.type === 'udta' || k.type === 'meta' || k.type === 'uuid') { blank(b, k); removed++; continue; }
+        if (k.type === 'tkhd') { zeroTimes(b, k); continue; }
+        if (k.type !== 'mdia') continue;
+        for (const d of boxes(b, k.o + k.head, k.o + k.size)) {
+          if (d.type === 'mdhd') zeroTimes(b, d);
+          if (d.type === 'hdlr' && d.head + 12 <= d.size && BAD_HANDLERS.has(vlatin1(b, d.o + d.head + 8, d.o + d.head + 12))) throw new RangeError('handler');
+        }
+      }
+    }
+  }
+  return { b, removed };
+}
+
+// EBML の数(長さの書き方)。返す: {len, val}
+function vint(b, o) {
+  const first = b[o];
+  if (first === undefined || first === 0) throw new RangeError('vint');
+  let len = 1;
+  while (!(first & (0x80 >> (len - 1)))) len++;
+  if (o + len > b.length) throw new RangeError('vint');
+  let val = first & (0xFF >> len);
+  for (let i = 1; i < len; i++) val = val * 256 + b[o + i];
+  return { len, val };
+}
+function idLen(b, o) {
+  const f = b[o];
+  if (f & 0x80) return 1;
+  if (f & 0x40) return 2;
+  if (f & 0x20) return 3;
+  if (f & 0x10) return 4;
+  throw new RangeError('id');
+}
+
+// 1 つの要素(p から cend)を、同じ長さの Void(0xEC)にして中身を 0 で埋める
+function toVoid(b, p, cl, csLen, cend) {
+  const total = cend - p;
+  const w = cl + csLen - 1; // 新しい長さの書き方の幅(ID が 1 バイトになった分を足す)
+  if (w < 1 || w > 8 || total - 1 - w >= Math.pow(2, 7 * w) - 1) throw new RangeError('void');
+  b[p] = 0xEC;
+  for (let i = 0; i < w; i++) b[p + 1 + i] = 0;
+  b[p + 1] = 0x80 >> (w - 1);
+  let v = total - 1 - w;
+  for (let i = w - 1; i >= 0; i--) { b[p + 1 + i] |= v & 0xFF; v = Math.floor(v / 256); }
+  if (v !== 0) throw new RangeError('void');
+  b.fill(0, p + 1 + w, cend);
+}
+const W_TAGS = '\x12\x54\xC3\x67', W_ATTACH = '\x19\x41\xA4\x69', W_CHAP = '\x10\x43\xA7\x70', W_INFO = '\x15\x49\xA9\x66';
+const W_DATE = '\x44\x61', W_TITLE = '\x7B\xA9';
+const W_DROP = new Set([W_TAGS, W_ATTACH, W_CHAP]); // 名札・付けたファイル(表紙の絵など)・章
+// 長さの無い要素の後ろに、外す物の印が残っていないか(あれば外せないので断る。安全点検 中-2)
+function hasDropAfter(b, from) {
+  for (let i = from; i + 4 <= b.length; i++) {
+    const id = vlatin1(b, i, i + 4);
+    if (W_DROP.has(id)) return true;
+  }
+  return false;
+}
+function stripWebm(src) {
+  const b = new Uint8Array(src);
+  let removed = 0;
+  // 頭(EBML)の DocType が webm の時だけ受け取る(mkv は受け取らない。安全点検 中-3)
+  const hl = idLen(b, 0);
+  const hs = vint(b, hl);
+  const hend = hl + hs.len + hs.val;
+  if (hend > b.length || !/\x42\x82[\x80-\xff]webm/.test(vlatin1(b, hl + hs.len, hend))) throw new RangeError('doctype');
+  let o = 0;
+  while (o < b.length) { // いちばん上: EBML の頭・Segment
+    const il = idLen(b, o);
+    const id = vlatin1(b, o, o + il);
+    const sz = vint(b, o + il);
+    const body = o + il + sz.len;
+    const unknown = sz.val === Math.pow(2, 7 * sz.len) - 1;
+    const end = unknown ? b.length : body + sz.val;
+    if (end > b.length) throw new RangeError('size');
+    if (id === '\x18\x53\x80\x67') { // Segment
+      let p = body;
+      while (p < end) {
+        const cl = idLen(b, p);
+        const cid = vlatin1(b, p, p + cl);
+        const cs = vint(b, p + cl);
+        const cunk = cs.val === Math.pow(2, 7 * cs.len) - 1;
+        if (cunk) { // 長さの無い要素(Cluster など)。この後ろに外す物があれば、外せないので断る
+          if (W_DROP.has(cid) || hasDropAfter(b, p + cl + cs.len)) throw new RangeError('unknown');
+          break;
+        }
+        const cend = p + cl + cs.len + cs.val;
+        if (cend > end) throw new RangeError('child');
+        if (W_DROP.has(cid)) { toVoid(b, p, cl, cs.len, cend); removed++; }
+        else if (cid === W_INFO) { // 作った日時と題を外す
+          let q = p + cl + cs.len;
+          while (q < cend) {
+            const gl = idLen(b, q);
+            const gid = vlatin1(b, q, q + gl);
+            const gs = vint(b, q + gl);
+            const gend = q + gl + gs.len + gs.val;
+            if (gend > cend) throw new RangeError('info');
+            if (gid === W_DATE || gid === W_TITLE) { toVoid(b, q, gl, gs.len, gend); removed++; }
+            q = gend;
+          }
+        }
+        p = cend;
+      }
+    }
+    o = end;
+  }
+  return { b, removed };
+}
+
+export function stripVideo(buf) {
+  try {
+    const kind = detectVideo(buf);
+    if (!kind) return VBAD(VMSG);
+    const { b, removed } = kind === 'mp4' ? stripMp4(buf) : stripWebm(buf);
+    return { ok: true, kind, type: `video/${kind}`, ext: kind, data: b, width: 0, height: 0, removed, orientation: 1, orientationWarning: false }; // 縦横は測らない(0)・向きはそのまま(1)
+  } catch {
+    return VBAD(VMSG);
+  }
 }
