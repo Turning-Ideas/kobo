@@ -45,6 +45,33 @@ test('U19-1 足す: 最後に新しいページが入る・ファイル名がか
   assert.equal(JSON.stringify(h.get()), before);
 });
 
+test('U19-1b 足す(after): 選んだページのすぐ次に入る(1 枚目・真ん中・最後)・無いページなら最後・戻す 1 回で戻る', () => {
+  for (const [after, at] of [['p1', 1], ['p2', 2], ['p3', 3], ['nope', 3]]) {
+    const h = createHistory(sample());
+    const before = JSON.stringify(h.get());
+    const p = planAddPage(h.get(), { after });
+    assert.equal(p.index, at);
+    assert.equal(run(h, p), true);
+    assert.equal(h.get().ページ.length, 4);
+    assert.equal(h.get().ページ[at].id, p.id, `${after} の次`);
+    assert.equal(h.get().ページ[0].ファイル名, 'index'); // 最初のページは index のまま
+    valid(h.get());
+    h.undo();
+    assert.equal(JSON.stringify(h.get()), before);
+  }
+});
+
+test('U19-1c 並びの形(page-stack.js の stackGeometry): 上の位置はページの順に、高さ + 間を足していく。今のページは白い画面の高さ', async () => {
+  const { stackGeometry, GAP, MIN_H } = await import('../public/v4/page-stack.js');
+  const g = stackGeometry([{ id: 'a' }, { id: 'b' }, { id: 'c' }], 'b', 900, (id) => ({ a: 500, c: 100 })[id]);
+  assert.deepEqual(Object.fromEntries(g.tops), { a: 0, b: 500 + GAP, c: 500 + GAP + 900 + GAP });
+  assert.equal(g.cur, 500 + GAP);
+  assert.equal(g.heights.get('c'), MIN_H); // 低すぎる窓は MIN_H
+  assert.equal(g.total, 500 + GAP + 900 + GAP + MIN_H);
+  const one = stackGeometry([], 'x', 700, () => 0);
+  assert.equal(one.cur, 0); assert.equal(one.total, 700);
+});
+
 test('U19-1 足す: 30 ページまで。31 ページ目は断る(文が出る・形は変わらない)', () => {
   const h = createHistory(newSite('たくさん'));
   for (let i = 1; i < LIMITS.ページ数; i++) run(h, planAddPage(h.get()));

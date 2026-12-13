@@ -814,8 +814,9 @@ export function mount(studio) {
     const site = studio.site.read();
     const o = { height: itemHeightOf(key), widthKind: studio.width().kind };
     if (wantFree(e)) { // 動かし方が「自由」なら自由で。「並び」の時は Alt を押して離した時だけ自由
-      const f = freePlace(site, studio.page(), pt, m, o);
-      return f.ok ? { ...f, free: true } : f;
+      // 置くモードと同じ placeTarget: 指の下に箱が無い時(空のページ=根の高さ 0・根の下の空いた所)も、根の中のその点に置く
+      // (freePlace だけでは、足したばかりの空のページに落としても入らなかった。ミスの記録 B-57)
+      return placeTarget(site, studio.page(), pt, m, { ...o, mode: 'free' });
     }
     return dropTarget(site, studio.page(), pt, m, o);
   }

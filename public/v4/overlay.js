@@ -568,7 +568,7 @@ export function mount(studio) {
 
   // ----- 描き直しの引き金 -----
   studio.on((e) => {
-    if (e.type === 'site' || e.type === 'page' || e.type === 'width') dirty = true;
+    if (e.type === 'site' || e.type === 'page' || e.type === 'width' || e.type === 'zoom') dirty = true;
     if (e.type === 'page') { hideSelection(); guideItems = []; badgeState = null; rmapFor = null; scope = null; extra = []; }
     if (e.type === 'select' && extra.length && !extra.includes(e.id) && e.id !== null && !selectedAll().includes(e.id)) extra = [];
     if (e.type === 'select' && e.id === null) extra = [];

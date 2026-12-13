@@ -219,7 +219,7 @@ export function mount(studio, doc = globalThis.document) {
       () => win.removeEventListener('wheel', onBlur, { capture: true }),
       () => win.removeEventListener('resize', onBlur),
       () => win.removeEventListener('blur', onBlur),
-      studio.on((e) => { if (e.type === 'page' || e.type === 'width') close(); }),
+      studio.on((e) => { if (e.type === 'page' || e.type === 'width' || e.type === 'zoom') close(); }),
     );
     for (let i = 0; i < grid.length; i++) if (grid[i].length) { grid[i][0].focus(); break; }
   }

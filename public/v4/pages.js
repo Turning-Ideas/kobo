@@ -159,7 +159,10 @@ export function mount(studio) {
     if (p.ok) doRemove(p); else fail(p.message);
   });
   no.addEventListener('click', () => { hideConfirm(); pendingFocus = studio.page(); render(); });
-  add.addEventListener('click', () => { apply(planAddPage(site()), (p) => { pendingFocus = p.id; studio.selectPage(p.id); }); });
+  add.addEventListener('click', () => addPage());
+  // 新しいページは、今のページのすぐ次に入れて選ぶ(編集画面では、今のページのすぐ下に出る)。並びの「+ ページを足す」(page-stack.js)もこれを使う
+  function addPage() { return apply(planAddPage(site(), { after: studio.page() }), (p) => { pendingFocus = p.id; studio.selectPage(p.id); }); }
+  studio.pages = { add: addPage, rename: (id) => { studio.left.open('pages'); startEdit(id); } };
 
   const rowButton = (id) => (id ? list.querySelector('button[data-page-id="' + CSS.escape(id) + '"]') : null);
 

@@ -1,7 +1,9 @@
 // public/v4/workspace.js : 画面の外の作業スペース(設計書 第 4 版 9 章)
 // 部品の口(app.js の約束)。白い画面(studio.el.screen)を「広い地」(.v4-ws-world)の中に置き、周りを作業スペースにする。
 //   ・パン: 地のスクロール(ホイール・Shift+ホイール)/ スペースを押しながら引く / 真ん中のボタンで引く / 何も無い地を引く
-//   ・ズーム: Ctrl(⌘)+ホイールで指の所を中心に / 右下の[小さく][大きく][合わせる][100%](app.js の studio.setZoom)
+//   ・ズーム: Ctrl(⌘)+ホイール・指 2 本のつまみ・Ctrl(⌘)と + − 0 / 右下の[小さく][大きく][合わせる][100%](app.js の studio.setZoom)。
+//     縮めは見え方だけ(app.js は 'zoom' を出す)。測った大きさ(ページの px)は捨てず、白い画面・外の物・並びのページを同じ割合で置き直すだけ
+//   ・ページの並び(page-stack.js があれば): 白い画面を、並びの中の今のページの位置に置く。外の物の原点は 1 枚目のページの左上
 //   ・作業スペースの物は 1 つずつ小さな窓(canvas.js の mountCanvas をそのまま使う。sandbox・合言葉・管は同じ)で描き、上に受け面を重ねる
 //   ・置く: 足す欄のカードを作業スペースで離す(add-panel.js が studio.workspace.dropKey を呼ぶ)/ ページの物を白い画面の外で離す
 //   ・入れる: 作業スペースの物を白い画面の上で離す(自由なら離した所・並びなら入る線の所。足す欄と同じ決まり)
@@ -128,11 +130,23 @@ export function mount(studio) {
     return { x: it[K.left] * z, y: it[K.top] * z, w: w * z, h: h * z };
   }
 
+  // ページの並び(page-stack.js)の形: 今のページの上の位置と、並び全部の高さ(どちらもページの px。1 枚目のページの上が 0)。
+  // 並びの部品が無い時は、今のページだけ(今までと同じ)
+  function stackGeo(z) {
+    const curH = screen.offsetHeight / (z || 1);
+    const ps = studio.pageStack;
+    if (ps && typeof ps.geometry === 'function') {
+      try { const g = ps.geometry(curH); if (g && Number.isFinite(g.cur) && Number.isFinite(g.total)) return g; } catch { /* the stack is only a view */ }
+    }
+    return { cur: 0, total: curH };
+  }
   function layout() {
     const z = zoomNow();
-    const pw = screen.offsetWidth, ph = screen.offsetHeight;
+    const pw = screen.offsetWidth;
     const sw = stage.clientWidth, sh = stage.clientHeight;
     if (!pw || !sw) return;
+    const sg = stackGeo(z);
+    const ph = sg.total * z; // 並び全部の高さ(画面の px)
     const padX = Math.max(sw, PAD_MIN_X), padY = Math.max(sh, PAD_MIN_Y);
     let minX = -padX, minY = -padY, maxX = pw + padX, maxY = ph + padY;
     const list = wsList(studio.site.read());
@@ -147,22 +161,24 @@ export function mount(studio) {
     if (geo) { ax = (stage.scrollLeft + sw / 2 - geo.ox) / geo.z; ay = stage.scrollTop - geo.oy; } // 縦は px のまま(前の作りと同じく、縮みが変わっても白い画面の上の位置を動かさない)
     world.style.width = `${Math.round(maxX - minX)}px`;
     world.style.height = `${Math.round(maxY - minY)}px`;
+    const sTop = oy + Math.round(sg.cur * z); // 今のページ(白い画面)の上。作業スペースの原点(oy)は 1 枚目のページの上のまま
     screen.style.left = `${ox}px`;
-    screen.style.top = `${oy}px`;
+    screen.style.top = `${sTop}px`;
     for (const it of list) placeCard(it, ox, oy, z);
+    if (studio.pageStack && typeof studio.pageStack.place === 'function') { try { studio.pageStack.place(ox, oy, z, pw); } catch { /* the stack is only a view */ } }
     if (pending) {
       stage.scrollLeft = ox + pending.px * z - pending.offX;
       stage.scrollTop = oy + pending.py * z - pending.offY;
       pending = null;
     } else if (!geo) {
       stage.scrollLeft = ox + pw / 2 - sw / 2;
-      stage.scrollTop = oy - TOP_GAP;
+      stage.scrollTop = sTop - TOP_GAP;
     } else {
       stage.scrollLeft = (recenter || (studio.zoomIsAuto() && Math.abs(z - geo.z) > 0.0005)) ? ox + pw / 2 - sw / 2 : ox + ax * z - sw / 2;
       stage.scrollTop = oy + ay;
     }
     recenter = false;
-    geo = { ox, oy, z };
+    geo = { ox, oy, z, cur: sg.cur };
   }
 
   function placeCard(it, ox, oy, z) {
@@ -178,7 +194,7 @@ export function mount(studio) {
   function zoomAt(z, cx, cy) {
     const sr = screen.getBoundingClientRect(), st = stage.getBoundingClientRect();
     const z0 = zoomNow();
-    pending = { px: (cx - sr.left) / z0, py: (cy - sr.top) / z0, offX: cx - st.left, offY: cy - st.top };
+    pending = { px: (cx - sr.left) / z0, py: (cy - sr.top) / z0 + (geo ? geo.cur : 0), offX: cx - st.left, offY: cy - st.top }; // py は並びの原点(1 枚目の上)から
     const before = z0;
     studio.setZoom(z);
     if (Math.abs(zoomNow() - before) < 0.0005) pending = null; // 変わらなかった(端)
@@ -307,8 +323,13 @@ export function mount(studio) {
     if (e.type === 'select' && e.id) wsSelect(null);
     if (e.type === 'wire') tellCards(K.shape);
     if (e.type === 'site') sync();
-    if (e.type === 'width') {
+    if (e.type === 'page') layout(); // 選んだページの所へ白い画面を動かす(並びの中の位置)
+    if (e.type === 'width') { // 幅の種類が変わった: 小さな窓の中の並びも変わるので、測り直す
       for (const c of cards.values()) { c.mw = 0; c.mh = 0; for (const fn of [...c.listeners]) { try { fn({ [K.kind]: K.widthEv }); } catch { /* mini */ } } }
+      layout();
+    }
+    if (e.type === 'zoom') { // 縮めだけ(見え方だけ): 測った大きさ(ページの px)は捨てない。小さな窓の描く大きさだけ直す
+      tellCards(K.widthEv);
       layout();
     }
   });
@@ -321,7 +342,8 @@ export function mount(studio) {
     const hit = doc.elementFromPoint(x, y);
     return !!hit && (hit === world || hit === stage || layer.contains(hit)) && !screen.contains(hit);
   }
-  const toPage = (x, y) => { const sr = screen.getBoundingClientRect(), z = zoomNow(); return { x: (x - sr.left) / z, y: (y - sr.top) / z }; };
+  // client → 作業スペースの座標(ページの px。原点は 1 枚目のページの左上。今のページが 2 枚目より下でも、外の物は動かない)
+  const toPage = (x, y) => { const sr = screen.getBoundingClientRect(), z = zoomNow(); return { x: (x - sr.left) / z, y: (y - sr.top) / z + (geo ? geo.cur : 0) }; };
 
   function change(fn) {
     let out = null;
@@ -652,14 +674,32 @@ export function mount(studio) {
   stage.addEventListener('pointerup', endPan);
   stage.addEventListener('pointercancel', endPan);
   stage.addEventListener('auxclick', (e) => { if (e.button === 1) e.preventDefault(); });
-  stage.addEventListener('wheel', (e) => {
-    if (!(e.ctrlKey || e.metaKey)) return; // ふつうのホイールは地のスクロール(パン)
+  // Ctrl(⌘)+ホイール・指 2 本のつまみ(ブラウザは ctrlKey つきのホイールで知らせる)は、編集画面のどこでも工房のズームにする。
+  // ブラウザ自体の拡大にすると、左右の欄や字まで大きくなり、自動の縮めも変わって、ページと外の物の大きさの関係がくずれて見えるため
+  win.addEventListener('wheel', (e) => {
+    if (!(e.ctrlKey || e.metaKey)) return; // ふつうのホイールは地のスクロール(パン)・欄のスクロール
     e.preventDefault();
     const f = Math.exp(-Math.max(-300, Math.min(300, e.deltaY)) * 0.002);
-    zoomAt(zoomNow() * f, e.clientX, e.clientY);
-  }, { passive: false });
+    const inStage = insideRect(stage.getBoundingClientRect(), e.clientX, e.clientY);
+    const c = inStage ? { x: e.clientX, y: e.clientY } : center();
+    zoomAt(zoomNow() * f, c.x, c.y);
+  }, { passive: false, capture: true });
+  // Ctrl(⌘)と + − 0 も工房のズーム(ブラウザの拡大にしない)。字を打つ欄の中は、ブラウザに任せる
+  function zoomKey(e) {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || isTyping(e.target)) return false;
+    const k = e.key;
+    const c = center();
+    if (k === '+' || k === '=' || k === ';' || e.code === 'NumpadAdd') zoomAt(zoomNow() * ZOOM_STEP, c.x, c.y);
+    else if (k === '-' || k === '_' || e.code === 'NumpadSubtract') zoomAt(zoomNow() / ZOOM_STEP, c.x, c.y);
+    else if (k === '0' || e.code === 'Numpad0') zoomAt(1, c.x, c.y);
+    else return false;
+    e.preventDefault();
+    e.stopPropagation();
+    return true;
+  }
 
   win.addEventListener('keydown', (e) => {
+    if (zoomKey(e)) return;
     if (e.key === 'Escape') { if (out) { out = null; ghost.hidden = true; } if (drag) endItemDrag(); else if (!isTyping(e.target) && !studio.selected() && wsScopeOut()) e.preventDefault(); return; }
     if (isTyping(e.target)) return;
     if (e.code === 'Space' || e.key === ' ') {
@@ -698,9 +738,9 @@ export function mount(studio) {
     select: (id, sub) => wsSelect(id, sub),
     zoomAt,
     // 白い画面の上が見える縦の位置(前の「scrollTop = 0」にあたる)。広い地では 0 が画面の上ではない
-    homeTop: () => (geo ? Math.max(0, geo.oy - TOP_GAP) : 0),
+    homeTop: () => (geo ? Math.max(0, geo.oy + Math.round(geo.cur * geo.z) - TOP_GAP) : 0),
     // 白い画面の下が見える縦の位置(前の「scrollTop = scrollHeight」にあたる)
-    homeBottom: () => (geo ? Math.max(0, geo.oy + screen.offsetHeight + TOP_GAP - stage.clientHeight) : stage.scrollHeight),
+    homeBottom: () => (geo ? Math.max(0, geo.oy + Math.round(geo.cur * geo.z) + screen.offsetHeight + TOP_GAP - stage.clientHeight) : stage.scrollHeight),
     root: ROOT_ID,
     layout,
   };

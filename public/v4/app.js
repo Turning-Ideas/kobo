@@ -31,7 +31,7 @@
 //     top.add(zone, el) / top.menuAdd(key, onClick)     上の帯に好きな要素・メニューの項目を足す。top.el(zone) でその入れもの
 //     el.stage / el.screen / el.host / el.exportButton   骨組みの要素(窓の親・白い画面・書き出すボタン。丸い数をここに付ける)
 //     notify(text, {kind:'info'|'error', sticky?})  知らせ(下の帯。text は words.mjs の NOTICES から。textContent で入れる)。sticky:true は 4.5 秒で消えない(置くモードの間など)。ほかの知らせが消えると、また出る。notify('') で消す
-//     on(fn) -> off                     変わった時の知らせ。fn({type, ...}) type = 'site'(形が変わった) 'select' 'page' 'width' 'save'({state}) 'pane'({side, open, key}) 'export'({body})
+//     on(fn) -> off                     変わった時の知らせ。fn({type, ...}) type = 'site'(形が変わった) 'select' 'page' 'width'(幅の種類) 'zoom'(縮めだけ=見え方だけ) 'save'({state}) 'pane'({side, open, key}) 'export'({body})
 //     onText(fn) -> off                 窓から来た字の手紙 fn(id, text)(親で model の確かめを通してから change で入れる)
 //     readOnly / saveState() / save()   見るだけ・'saved'|'dirty'|'saving'|'failed'|'conflict'|'readonly'・いま保存(戻り Promise<bool>)
 //     setAssets(list)                   絵の名簿だけ入れかえ(履歴に積まない・保存の「変更あり」にしない)。type 'site' を出す
@@ -90,6 +90,7 @@ const K = {
 
 export const WIDTHS = Object.freeze({ pc: 1280, tablet: 768, phone: 390 });
 const FIT_RATIO = 0.96;          // 白い画面を、真ん中の幅の 96% に収める(設計書 1-1)
+const MIN_PAGE_H = 360;           // 白い画面の最低の高さ(ページの px。縮めを掛けて出す)
 const OVERLAY_BELOW = 1200;      // これより狭い時、左の欄は真ん中の上に重ねる(設計書 1-3)
 const SITE_ID = /^[a-z0-9]{12}$/;
 const PART_FILE = /^[a-z0-9][a-z0-9.-]*\.(js|mjs)$/;
@@ -285,7 +286,7 @@ function notify(text, opt = {}) {
 }
 
 function currentWidth() { return { kind: widthKind, px: WIDTHS[widthKind], zoom }; }
-// 縮めを決める(null = 自動に戻す)。範囲 10%〜200%。変われば type 'width' を出す(fit の中)
+// 縮めを決める(null = 自動に戻す)。範囲 10%〜200%。変われば type 'zoom' を出す(fit の中)
 function setZoom(z) {
   if (z === null || z === undefined) userZoom = null;
   else if (typeof z === 'number' && Number.isFinite(z)) userZoom = Math.max(ZOOM_RANGE[0], Math.min(ZOOM_RANGE[1], Math.round(z * 1000) / 1000));
@@ -302,11 +303,17 @@ function fit() {
   const next = userZoom === null ? auto : userZoom;
   const changed = Math.abs(next - zoom) > 0.001;
   zoom = next;
-  $('v4-screen').style.width = `${Math.round(px * zoom)}px`;
+  const scr = $('v4-screen');
+  scr.style.width = `${Math.round(px * zoom)}px`;
+  // 白い画面の最低の高さも縮めを掛ける(ページの px で決めて、見え方だけ縮める。CSS の 100vh のままだと、縮めても白い所だけが縮まない)
+  scr.style.minHeight = `${Math.round(minPageHeight() * zoom)}px`;
   const z = $('v4-zoom');
   z.textContent = `${Math.round(zoom * 100)}%`;
-  if (changed) emit({ type: 'width', value: currentWidth() });
+  // 縮めだけが変わった時は 'zoom'(見え方だけ)。'width' は幅の種類が変わった時だけ(setWidth が出す)
+  if (changed) emit({ type: 'zoom', value: currentWidth() });
 }
+// 白い画面の最低の高さ(ページの px)。今までの CSS の max(360px, 100vh - 160px) と同じ数を、縮め 100% の時の長さとして使う
+function minPageHeight() { return Math.max(MIN_PAGE_H, (window.innerHeight || 0) - 160); }
 
 // 動かし方(自由/並び)。選んだ方は覚えない(開き直すと自由)。タブレット・スマホの幅の間は並びに固定
 let moveChoice = 'free';
@@ -395,6 +402,7 @@ const studio = {
   setZoom,
   zoomFit: () => setZoom(null),
   zoomIsAuto: () => userZoom === null,
+  minPageHeight: () => minPageHeight(), // 白い画面の最低の高さ(ページの px)。ページの並び(page-stack.js)の小さな窓も同じ高さにそろえる
   wire: () => wireOn,
   setWire,
   // 部品からの知らせ(決まった種類だけ): 'wsSelect' = 作業スペースで選ぶ物が変わった(右の欄が見直す)
@@ -458,7 +466,7 @@ const legacy = {
   [K.pick]: (id) => select(id),
   [K.curWidth]: () => ({ [K.kind]: widthKind, [K.w]: WIDTHS[widthKind], [K.zoom]: zoom }),
   [K.onChange]: (fn) => studio.on((e) => {
-    const map = { site: K.shape, page: K.pageEv, select: K.selEv, width: K.widthEv, wire: K.shape };
+    const map = { site: K.shape, page: K.pageEv, select: K.selEv, width: K.widthEv, zoom: K.widthEv, wire: K.shape }; // zoom も窓には「幅」(描く大きさの直しだけ)
     if (map[e.type]) fn({ [K.kind]: map[e.type] });
   }),
   [K.closeIt]: () => studio.closeGroup(),

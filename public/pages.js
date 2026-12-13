@@ -3,7 +3,7 @@
 //
 // ■ 計画(plan*): 画面なしの関数。どれも 戻り {ok:true, run, …} か {ok:false, message}。
 //   run は「命令」(history に積む関数)。全部の操作は 工房.命令を積む(plan.run) を通す=戻す・やり直すが効く。1 回の操作 = 履歴 1 回。
-//   planAddPage(site)                         : ページを最後に足す(30 まで)
+//   planAddPage(site, {after?})               : ページを足す(30 まで)。after(ページid)があれば、そのすぐ次に。無ければ最後に
 //   planRenamePage(site, ページid, {名前, ファイル名}) : 名前とファイル名を変える(ファイル名は checkFileName が断る)
 //   planMovePage(site, ページid, 差)           : 順番を変える(差 -1=上へ・+1=下へ)。最初のページ(index)は動かせず、その上にも置けない
 //   planDuplicatePage(site, ページid)          : 複製(要素の id は全部新しくし、ページの中の箱へのリンクも新しい箱へ向ける)
@@ -60,19 +60,23 @@ function freeFileName(site, base) {
   return `${base.slice(0, 30)}-${Date.now() % 100000}`;
 }
 
-export function planAddPage(site) {
+export function planAddPage(site, { after } = {}) {
   const pages = pagesOf(site);
   if (pages.length >= LIMITS.ページ数) return fail(PMSG.max);
   const taken = new Set(pages.map((p) => String(p.ファイル名).toLowerCase()));
   let k = pages.length + 1;
   while (taken.has(`page${k}`)) k++;
   const page = newPage(site, { ファイル名: `page${k}`, 名前: `ページ${pages.length + 1}` });
+  const at = after === undefined || after === null ? -1 : indexOfPage(site, after);
   return {
     ok: true,
     id: page.id,
+    // 入る場所(0 から数える)。after が今あるページなら、そのすぐ次。無ければ最後
+    index: at >= 0 ? at + 1 : pages.length,
     run(d) {
       if (!Array.isArray(d.ページ) || d.ページ.length >= LIMITS.ページ数) throw new Error('足せませんでした');
-      d.ページ.push(copy(page));
+      const i = at >= 0 ? d.ページ.findIndex((x) => x && x.id === after) : -1;
+      if (i >= 0) d.ページ.splice(i + 1, 0, copy(page)); else d.ページ.push(copy(page));
     },
   };
 }
