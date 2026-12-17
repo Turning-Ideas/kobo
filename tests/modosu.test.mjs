@@ -15,7 +15,16 @@ const TMP = path.join(ROOT, '出力', '_tmp', `modosu-${process.pid}`);
 fs.mkdirSync(TMP, { recursive: true });
 after(() => { safeCleanTmp(TMP, { workDir: ROOT, maxEntries: 5000 }); });
 
-const git = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+// 小さい置き場の git の設定。置き場ごとに git config を 4 回立てて書く代わりに、git を立てるたびに渡す(git を立てる回数を減らす。設計書_字の束 7-2 の 3)
+const GIT_CFG = [['user.email', 'test@example.invalid'], ['user.name', 'test'], ['commit.gpgsign', 'false'], ['core.autocrlf', 'false']];
+const GIT_C = GIT_CFG.flatMap(([k, v]) => ['-c', `${k}=${v}`]);
+// 戻す機械.mjs は自分で git を立てる(revert は版を作るので名前が要る・autocrlf が true だと戻した中身の改行が変わる)。そこには -c を足せないので、
+// -c と同じ働きの GIT_CONFIG_COUNT / KEY_n / VALUE_n(git 2.31 から)でも渡す。この試験のプロセスと、その子のプロセスだけに効く
+// 外の環境にもう GIT_CONFIG_COUNT がある時は、消さずに後ろへ足す(コード点検 L7)
+const GIT_BASE = Number.parseInt(process.env.GIT_CONFIG_COUNT || '0', 10) || 0;
+GIT_CFG.forEach(([k, v], i) => { process.env[`GIT_CONFIG_KEY_${GIT_BASE + i}`] = k; process.env[`GIT_CONFIG_VALUE_${GIT_BASE + i}`] = v; });
+process.env.GIT_CONFIG_COUNT = String(GIT_BASE + GIT_CFG.length);
+const git = (cwd, ...a) => execFileSync('git', [...GIT_C, ...a], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const CSS = 'public/v4/editor.css';
 const TPL = 'public/templates/cafe/site.json';
 let n = 0;
@@ -24,10 +33,6 @@ function makeRepo(steps) {
   const dir = path.join(TMP, `r${n++}`);
   fs.mkdirSync(dir, { recursive: true });
   git(dir, 'init', '-q', '-b', 'main');
-  git(dir, 'config', 'user.email', 'test@example.invalid');
-  git(dir, 'config', 'user.name', 'test');
-  git(dir, 'config', 'commit.gpgsign', 'false');
-  git(dir, 'config', 'core.autocrlf', 'false');
   for (const [ver, files] of steps) {
     for (const [p, text] of Object.entries(files)) { fs.mkdirSync(path.join(dir, path.dirname(p)), { recursive: true }); fs.writeFileSync(path.join(dir, p), text); }
     git(dir, 'add', '.');

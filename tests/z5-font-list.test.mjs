@@ -85,7 +85,13 @@ test('Z5-5 見本の字の枚の表: 名簿の全部の字にある・枚は fac
     for (const [file, range] of SAMPLE_FILES[f.id]) {
       assert.ok(!names.has(file), `${f.id}/${file} が 2 回`);
       names.add(file);
-      const row = face.ファイル.find((x) => x.ファイル === file);
+      // 日本語の字は、見本の枚(face.json の「見本」の欄)だけを読む。見本の枚は「ファイル」に無い(書き出しに入らない。設計書_字の束.md 2 章)
+      let row = face.ファイル.find((x) => x.ファイル === file);
+      if (f.分類 !== '欧文') {
+        assert.equal(row, undefined, `${f.id}/${file} は見本の枚なので、face.json の「ファイル」には書かない`);
+        assert.ok(face.見本 && face.見本.ファイル === file, `${f.id}/${file} が face.json の「見本」に無い`);
+        row = { ...face.見本, 太さ: [400] };
+      }
       assert.ok(row, `${f.id}/${file} が face.json に無い`);
       assert.ok(Math.min(...row.太さ) <= 400 && 400 <= Math.max(...row.太さ), `${f.id}/${file} は太さ 400 の枚でない`);
       const whole = parse(row.範囲);

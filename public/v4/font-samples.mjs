@@ -8,12 +8,10 @@
 export const SAMPLE_EN = 'Abc Design 123';
 export const SAMPLE_TAIL = ' Abc';
 
-// 日本語の 5 つは、配られた分け方が同じ(枚の番号が同じ)。098=永 / 105=遠 / 119=ひらがな / latin=欧文
+// 日本語の 5 つは、見本の字(永・遠・あいう・欧文)だけを入れた見本の枚を 1 枚ずつ持つ(face.json の「見本」の欄。設計書_字の束.md 2 章)。
+// 見本の枚は書き出しには入らない(書き出しは face.json の「ファイル」だけを読む)
 const JA = Object.freeze([
-  Object.freeze(['400-098.woff2', 'U+6C38']),
-  Object.freeze(['400-105.woff2', 'U+9060']),
-  Object.freeze(['400-119.woff2', 'U+3042, U+3044, U+3046']),
-  Object.freeze(['400-latin.woff2', 'U+20-7E']),
+  Object.freeze(['400-mihon.woff2', 'U+20-7E, U+3042, U+3044, U+3046, U+6C38, U+9060']),
 ]);
 const EN = Object.freeze([Object.freeze(['v-latin.woff2', 'U+20-7E'])]);
 

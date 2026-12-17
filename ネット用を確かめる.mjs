@@ -102,6 +102,8 @@ export function fontsAllowed(pubDir) {
       out.set(`fonts/${f.id}/face.json`, sha256hex(faceBuf));
       out.set(`fonts/${f.id}/LICENSE`, f.ライセンス.指紋);
       for (const w of face.ファイル) if (/^[a-z0-9-]+\.woff2$/.test(w.ファイル)) out.set(`fonts/${f.id}/${w.ファイル}`, w.指紋);
+      // 字の一覧の見本の枚(設計書_字の束.md 2 章)。書き出しには入らないが、ネット版の工房の画面が読む
+      if (face.見本 && /^[a-z0-9-]+\.woff2$/.test(face.見本.ファイル)) out.set(`fonts/${f.id}/${face.見本.ファイル}`, face.見本.指紋);
     }
     out.set('fonts/名簿.json', sha256hex(rosterBuf));
   } catch { return new Map(); }
