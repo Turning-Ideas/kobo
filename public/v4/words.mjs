@@ -32,6 +32,8 @@ export const NAMES = {
   // 絵記号は無いが、画面に出る名前
   image: '絵', qa: '問い', copyPlace: '場所をコピー', saveZip: 'ZIPを保存', freeHere: '自由に置く', backToFlow: '並びに戻す',
   heading: '見出し', basic: '基本', sets: '集まり', mySites: '作ったサイト', blank: '空白',
+  // 図形(書き戻し 2 の 2-1・2-2。add-panel.js のカードと、props-look.js の「形」の欄)。四角のカードは無い(箱と同じ)
+  shapes: '図形', lkShape: '形', shRect: '四角', shEll: '丸', shTri: '三角', shDia: 'ひし形', shPen: '五角形', shHex: '六角形', shStar: '星', shArrow: '矢印',
   tabShort: 'タブ', fitZoom: '合わせる', zoom100: '100%',
   saved: '保存済み', savePending: '保存待ち', saveFailed: '失敗',
   keepNew: '別に残す', reopen: '開き直す', retry: 'もう一度',
@@ -78,7 +80,7 @@ export const NAMES = {
   assetAdd: '絵を取りこむ', assetUse: '使う', assetHide: '隠す', assetUnhide: '戻す', assetHidden: '隠した絵', assetInUse: '使用中',
   // はじめの画面(W23。start.js)
   // 書き出しの帯と気をつける事の一覧(区切り B の直し)
-  openPreview: '下見を開く', warnAlt: '絵の説明', warnLink: 'リンク切れ', warnH1: '見出し無し', warnComma: '読点が多い', warnColor: '読みにくい',
+  openPreview: '下見を開く', warnAlt: '絵の説明', warnLink: 'リンク切れ', warnH1: '見出し無し', warnComma: '読点が多い', warnColor: '読みにくい', warnShape: '形で切れる',
   newSite: '新しいサイト', fromBackup: '控えから開く', brokenSite: '開けません',
   // AI の欄(AI チャット欄 A7。net/ai-chat.js)。ネット版だけに出る
   ai: 'AI', aiTitle: 'AIに相談', aiSend: '送る', aiUse: '使う', aiApply: '入れる', aiSkip: '入れない', aiApplied: '入れました',
@@ -98,6 +100,10 @@ export const NAMES = {
   vIntent: 'つまり', bigMaker: '守りの所', bigAskAnyway: 'それでも頼む',
   // 画面の外の作業スペース(設計書 第 4 版 9 章。workspace.js)
   workspace: '作業スペース', zoomIn: '大きく', zoomOut: '小さく',
+  // プレビューの画面(書き戻し 2 の 2-4。pv-panel.js)。押す所と、出し方の 3 つ
+  pv: 'プレビュー', pvSide: '横に並べる', pvFull: '全画面', pvOff: 'なし',
+  // 字の形の一覧(書き戻し 2 の 2-3。font-list.js)。fnSample は見本の字(うしろに欧文を足して出す)
+  fnAll: 'すべて', fnFind: '名前でさがす', fnCat: '分類', fnPc: 'PCの字', fnStd: '標準', fnSample: 'あいう永遠',
 };
 
 // 部品・動きの 25 個(4-2 の 25 個から問い合わせを除いた 24 個と、第 4 版 10 章の 3D)。名前は NAMES の同じキー。
@@ -222,6 +228,10 @@ export const NOTICES = {
   keyRefused: 'その形にはできません',
   // 右の欄の見た目(W13)
   lkNoSelect: '物を選んでください',
+  // 字の形の一覧(書き戻し 2 の 2-3。font-list.js)。fnSame・fnSite は、一覧の行と欄の名前
+  fnNone: '見つかりません',
+  fnSame: 'サイト全体と同じ',
+  fnSite: 'サイト全体の字の形',
   lkNotFound: '選んだ物が見つかりません',
   lkNoAssets: '絵の置き場が空です',
   lkAltEmpty: '絵の説明を入れてください',
@@ -416,6 +426,11 @@ export const NOTICES = {
   tipWire: 'ワイヤーフレーム: 灰色の箱と線で見ます',
   tipFinish: '仕上げ: 色と絵と 3D の本番の見た目です',
   wsPicked: '作業スペースの物を選びました',
+  // プレビューの枠(Z6)
+  lblPv: 'プレビュー',
+  pvOut: '外へのリンクは、ここでは開きません',
+  pvForm: 'フォームは、ここでは送りません',
+  pvFail: 'プレビューを作れませんでした',
 };
 
 // 差しこみのある文: 名前 → [関数, [試す引数の組, ...]]。試験が、試す引数の組ぜんぶで 30 字までを見る。
@@ -434,5 +449,8 @@ export const NOTICE_FNS = {
   lkTooLong: [(n) => `${n} 字までです`, [[200], [2000]]],
   assetStripped: [(n) => `撮影情報を外しました(${n} か所)`, [[1], [99]]],
   aiCode: [(status, type) => (type ? `(番号 ${status}・${type})` : `(番号 ${status})`), [[401, 'authentication_error'], [529, 'overloaded_error'], [0, '']]],
+  // プレビューの帯(pv-panel.js): 枠の幅と割合(例「390・100%」)・更新の時刻
+  pvSize: [(px, percent) => `${px}・${percent}%`, [[390, 100], [1280, 45]]],
+  pvAt: [(time) => `更新 ${time}`, [['09:05:07'], ['23:59:59']]],
   kitOnlyFor: [(kind) => `${NAMES[kind]}だけに使えます`, [['box'], ['text'], ['image'], ['button'], ['qa']]],
 };

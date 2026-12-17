@@ -119,6 +119,15 @@ async function openWin(cdp, url, w, h, pre) {
       }
       if (!x.kagi) k = x;
     }
+    // ページの並び(小さな窓)が出来てから、編集の窓のほかにも canvas の小窓がある。編集の窓は、親の画面の 1 つ目の .canvas-frame(page-stack.js ④)。
+    // その src の印(# のうしろ)と同じ住所の小窓を選ぶ(見つからない時だけ、前の決め=最後の物)
+    const mark = await ev('(() => { const f = document.querySelector(".canvas-frame"); const s = f ? String(f.getAttribute("src") || "") : ""; const i = s.indexOf("#"); return i >= 0 ? s.slice(i) : ""; })()').catch(() => '');
+    if (mark) {
+      const hrefOf = (x) => cdp.send('Runtime.evaluate', { expression: 'location.href', returnByValue: true }, x.sessionId).then((r) => String((r.result || {}).value || '')).catch(() => '');
+      let m = frames.find((x) => x.hr && x.hr.endsWith(mark));
+      if (!m) { for (const x of frames) x.hr = await hrefOf(x); m = frames.find((x) => x.hr && x.hr.endsWith(mark)); }
+      if (m) k = m;
+    }
     if (!k) throw new Error('窓の中に入れません');
     const r = await cdp.send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true }, k.sessionId);
     if (r.exceptionDetails) throw new Error('窓の評価の失敗');
@@ -167,7 +176,8 @@ async function openWin(cdp, url, w, h, pre) {
   const close = async () => { cdp.handlers.splice(cdp.handlers.indexOf(h1), 1); try { await cdp.send('Target.closeTarget', { targetId }); } catch { /* 閉じた */ } };
   // カードに的(focus)を当てて Enter(はじめが自由・カードのクリックは置くモードになったため)
   const pressCard = async (sel) => { await ev('document.querySelector(' + JSON.stringify(sel) + ').focus()'); await S('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' }); await S('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 }); };
-  return { S, ev, fev, wait, click, dbl, key, outerRect, pressEl, pressCard, innerRect, shot, resize, SITE, close, errors };
+  const frameList = async () => { const o = []; for (const x of kids) { const hr = await cdp.send('Runtime.evaluate', { expression: 'location.href + " | " + document.querySelectorAll("*").length', returnByValue: true }, x.sessionId).then((r) => String((r.result || {}).value || '')).catch((e) => 'x ' + e.message); o.push({ type: x.type, kagi: x.kagi, hr: hr.replace(/:\d+/, ':P') }); } return o; };
+  return { S, ev, fev, wait, click, dbl, key, outerRect, pressEl, pressCard, innerRect, shot, resize, SITE, close, errors, frameList };
 }
 
 const START_UP = '!!document.getElementById("v4-start") && document.querySelectorAll("#v4-start [data-card]").length >= 1';
@@ -332,6 +342,7 @@ async function main() {
       if (rr && rr.y >= 80 && rr.y + rr.h <= 780 && rr.h > 8) { tid = t.id; tr = rr; break; }
     }
     let edited = false; let opened = false;
+    if (!tr) { R.診断_小窓 = await w.frameList(); R.診断_枠 = await w.ev(`[...document.querySelectorAll("iframe")].map((f) => f.className + " | " + (f.getAttribute("src") || "").slice(0, 60) + " | " + f.getBoundingClientRect().width + " | " + (f.parentElement ? f.parentElement.className : ""))`); R.診断_字の候補 = []; for (const t of cands.slice(0, 8)) R.診断_字の候補.push({ id: t.id, 字: String((t.中身 || {}).字 || '').slice(0, 12), 位置: await w.innerRect(clsOf(t.id)) }); }
     if (tr) {
       await w.dbl(tr.x + tr.w / 2, tr.y + tr.h / 2);
       opened = await w.wait('!!document.querySelector(".editing")', 8000, true);

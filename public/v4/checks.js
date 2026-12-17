@@ -23,7 +23,7 @@ const K = {
 };
 // 場所の言い方: ページ「名前」/e5 と ページ「名前」(shared/checks.mjs の形)
 // 種類の短い名前(words.mjs の NAMES のキー。shared/checks.mjs の 種類名 と同じ順)
-const SHORT_KEYS = ['warnAlt', 'warnLink', 'warnH1', 'warnComma', 'warnColor'];
+const SHORT_KEYS = ['warnAlt', 'warnLink', 'warnH1', 'warnComma', 'warnColor', 'warnShape'];
 const PLACE_EL = /^\u30da\u30fc\u30b8\u300c([\s\S]*)\u300d\/([^/]+)$/;
 const PLACE_PAGE = /^\u30da\u30fc\u30b8\u300c([\s\S]*)\u300d$/;
 const NAME_HEAD = 20; // shared/checks.mjs が場所に入れるページの名前の長さ(これを超えると「…」)

@@ -307,7 +307,7 @@ test('保存: 形の確かめを通らない物・id 違い・大きすぎる・
     assert.equal((await save({ 元の番号: 1, サイト: { ...site, id: 'aaaaaaaaaaaa' } })).status, 400);
     assert.equal((await save({ 元の番号: '1', サイト: site })).status, 400);
     assert.equal((await save({ 元の番号: 1 })).status, 400);
-    assert.equal((await save({ 元の番号: 1, サイト: { ...site, 形の版: 3 } })).status, 422); // 第 4 版 W1: 版 2 は開ける版になった。知らない版は 3 から
+    assert.equal((await save({ 元の番号: 1, サイト: { ...site, 形の版: 4 } })).status, 422); // 書き戻し 2 の 10-4: 版 3 は開ける版になった。知らない版は 4 から
     assert.equal((await save('{こわれた')).status, 400);
     assert.equal((await save({ 元の番号: 1, サイト: site }, { 'Content-Type': 'text/plain' })).status, 415);
     const huge = await save({ 元の番号: 1, サイト: { ...site, 名前: 'x'.repeat(SAVE_LIMIT + 10) } });

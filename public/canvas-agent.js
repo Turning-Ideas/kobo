@@ -19,6 +19,15 @@
   var MAX_CSS = 2000000;
   var MAX_BLOB = 10 * 1024 * 1024 + 4096;
   var MAX_ASSETS = 500;
+  // 字の形(設計書 第 4 版 書き戻し 2 の 10-3・単位 Z4): 親が渡した中身(ArrayBuffer)から字を作る。窓からは読みに行かない(道も使わない)。札は変えない
+  var MAX_FONT = 2 * 1024 * 1024;
+  var MAX_FONTS = 1200;
+  var FONT_KEY = /^[a-z0-9-]{1,40}\/[a-z0-9-]{1,40}\.woff2$/;
+  var FONT_NAME = /^[A-Za-z0-9 ]{1,40}$/;
+  var FONT_WEIGHT = /^(400|700|400 700)$/;
+  var FONT_RANGE = /^[Uu+0-9A-Fa-f?, -]{1,20000}$/;
+  var fontKeys = {};
+  var fontCount = 0;
   // 窓に出してよい要素と属性の表(名前で 1 つずつ。まとめて通す正規表現にしない)。足した物の理由は ミスの記録.md の V4-W5 と設計書 2-7。
   // HTML: 中身を持つだけの要素(メニュー・ページの案内・問い)を足した。script・iframe・form・input・object・embed・meta・link・base・style・canvas は、今までどおり通さない
   var TAGS = { div: 1, p: 1, h1: 1, h2: 1, h3: 1, a: 1, button: 1, img: 1, br: 1, span: 1, nav: 1, ul: 1, li: 1, details: 1, summary: 1 };
@@ -419,9 +428,26 @@
     if (stops.length) el.__try = function () { for (var i = 0; i < stops.length; i++) stops[i](); };
   }
 
+  function onFont(m) {
+    if (!onlyKeys(m, ['kind', 'key', 'family', 'weight', 'range', 'buf'])) return;
+    if (typeof m.key !== 'string' || !FONT_KEY.test(m.key) || fontKeys[m.key] === 1) return;
+    if (typeof m.family !== 'string' || !FONT_NAME.test(m.family) || typeof m.weight !== 'string' || !FONT_WEIGHT.test(m.weight)) return;
+    if (typeof m.range !== 'string' || !FONT_RANGE.test(m.range)) return;
+    if (Object.prototype.toString.call(m.buf) !== '[object ArrayBuffer]' || m.buf.byteLength < 1 || m.buf.byteLength > MAX_FONT) return;
+    if (fontCount >= MAX_FONTS || typeof FontFace !== 'function' || !document.fonts) return;
+    fontKeys[m.key] = 1;
+    fontCount++;
+    try {
+      var face = new FontFace(m.family, m.buf, { style: 'normal', weight: m.weight, unicodeRange: m.range, display: 'swap' });
+      document.fonts.add(face);
+      face.load().then(function () { place(); scheduleRects(); }, function () { /* 読めない字は、予備の字で出る */ });
+    } catch (x) { /* 作れない時も、窓は止めない */ }
+  }
+
   function onParentMessage(e) {
     var m = e.data;
     if (!isPlain(m) || typeof m.kind !== 'string') return;
+    if (m.kind === 'font') { onFont(m); return; }
     if (m.kind === 'page') onPage(m);
     else if (m.kind === 'img') onImg(m);
     else if (m.kind === 'select') onSelect(m);

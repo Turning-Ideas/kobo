@@ -126,18 +126,19 @@ test('スマホだけ読みにくくなる場合も 1 件だけ出る', () => {
   assert.deepEqual(kinds(気をつける事(siteOf(t))), [種類名.読みにくい色]);
 });
 
-test('U21-1 5 つ全部が見本ごとに 1 件ずつ・まとめが数える', () => {
+test('U21-1 6 つ全部が見本ごとに 1 件ずつ・まとめが数える(6 つ目は Z2 の「形で切れる」)', () => {
   const s = siteOf(
     img('i', ''),
     text('l', 'a', { リンク: { ページ: 'nai' } }),
     text('c', '今日は、天気が良いので、外へ出て、歩きます。'),
     text('r', 'あ', {}, { pc: { 字の色: '#999999', 背景: '#FFFFFF' } }),
+    box('sb', [text('st', '中の字。')], { pc: { 形: '丸', 幅: 120, 高さ: 120 } }),
   );
   s.ページ.push({ id: 'p2', ファイル名: 'two', 名前: '2', 中身: box('b2', []) });
   const l = 気をつける事(s);
   assert.deepEqual(new Set(kinds(l)), new Set(Object.values(種類名)));
-  assert.equal(l.length, 5);
-  assert.equal(まとめる(l).length, 5);
+  assert.equal(l.length, 6);
+  assert.equal(まとめる(l).length, 6);
   assert.ok(l.every((x) => x.場所 && x.種類 && x.文));
 });
 

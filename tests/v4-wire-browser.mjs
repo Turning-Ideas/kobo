@@ -149,7 +149,6 @@ const findPageEl = (pg, text) => pg.ev(`(() => { let f = null; const walk = (e) 
 // 窓の中で、字 text を持つ要素の計算した見た目
 const styleOfText = (text) => `(function () { var all = document.querySelectorAll('.txt'); for (var i = 0; i < all.length; i++) { if (all[i].textContent.trim() === ${JSON.stringify(text)}) { var cs = getComputedStyle(all[i]); return JSON.stringify({ size: cs.fontSize, color: cs.color, family: cs.fontFamily, weight: cs.fontWeight }); } } return null; })()`;
 const setField = (pg, sel, value, evs = ['input', 'change']) => pg.ev(`(() => { const n = document.querySelector(${JSON.stringify(sel)}); if (!n) return false; n.focus(); n.value = ${JSON.stringify(value)}; for (const t of ${JSON.stringify(evs)}) n.dispatchEvent(new Event(t, { bubbles: true })); n.blur(); return true; })()`);
-const fontIndex = (name) => ['ゴシック', '明朝', '丸ゴシック', '等幅'].indexOf(name);
 
 // ---------- 通し ----------
 async function run(cdp, base, id) {
@@ -166,14 +165,15 @@ async function run(cdp, base, id) {
   await pg.click({ x: c3.l + 20, y: c3.t + c3.h / 2 });
   await sleep(300);
   const sel1 = await pg.ev('JSON.stringify(v4studio.workspace.selectedEl())');
-  const panel1 = await pg.ev(`(() => { const t = document.querySelector('.pp-look [data-key="content-lkText"]'); return { open: v4studio.right.isOpen(), text: t ? t.value : null, face: !!document.querySelector('.pp-look [data-key="字の形"]'), size: !!document.querySelector('.pp-look [data-key="字の大きさ"]'), color: !!document.querySelector('.pp-look [data-key="字の色"]'), err: !!document.querySelector('.pp-look .pp-error') }; })()`);
+  const panel1 = await pg.ev(`(() => { const t = document.querySelector('.pp-look [data-key="content-lkText"]'); return { open: v4studio.right.isOpen(), text: t ? t.value : null, face: !!document.querySelector('.pp-look [data-key="face-el-open"]'), size: !!document.querySelector('.pp-look [data-key="字の大きさ"]'), color: !!document.querySelector('.pp-look [data-key="字の色"]'), err: !!document.querySelector('.pp-look .pp-error') }; })()`);
   ok('WF2-1a 作業スペースの文字を押すと選ばれ、右の欄「見た目」が開いて字・字の形・大きさ・色の欄が出る', sel1 === JSON.stringify({ item: 'w3', el: 'w3' }) && panel1.open && panel1.text === 'WS-TEXT' && panel1.face && panel1.size && panel1.color && !panel1.err, { 選んだ: sel1, 欄: panel1 });
   // 中を開いておく(字の組は既定で開いている)
   await pg.ev(`document.querySelectorAll('.pp-look details.pp-group').forEach((d) => { d.open = true; }); true`);
   const page1 = await pageJson(pg);
   await setField(pg, '.pp-look [data-key="content-lkText"]', 'WS-AFTER');
   await sleep(150);
-  await setField(pg, '.pp-look [data-key="字の形"]', String(fontIndex('明朝')), ['change']);
+  // 字の形は、押すと開く一覧(書き戻し 2 の単位 Z5)。開いて「明朝」の行を押す
+  await pg.ev(`(() => { const o = document.querySelector('.pp-look [data-key="face-el-open"]'); if (o.getAttribute('aria-expanded') !== 'true') o.click(); const r = document.querySelector('.pp-look [data-face="el"] [data-role="face-row"][data-value="明朝"]'); if (r) r.click(); return !!r; })()`);
   await sleep(150);
   await setField(pg, '.pp-look [data-key="字の大きさ"]', '40');
   await sleep(150);

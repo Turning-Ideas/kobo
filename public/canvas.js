@@ -3,6 +3,9 @@
 //
 // 窓 = iframe(sandbox="allow-scripts" だけ)。窓の中身は、親が render.mjs で作って手紙で渡す。
 //   親→窓: page {rev, html, css, assets} / img {id, key, blob|null} / select {cls|null} / try {id}(その物の動きを 1 回だけ見せる)
+//          font {key, family, weight, range, buf}(字の形の 1 枚。設計書 第 4 版 書き戻し 2 の 10-3・単位 Z4)
+//   字の形: 窓の札は変えない(font-src は無いまま)。親が、同じ出どころから字のファイルを読み、中身(ArrayBuffer)を手紙で渡す。
+//     窓は、その中身から字を作って足す(窓からは読みに行かない。道も url( も使わない)。送るのは、今のページに出てくる字が入った枚だけ。
 //   【第 4 版・ネット版 N6(設計書 4-5 の 1)】親→窓・窓→親の手紙は、窓の JS が作った専用の管(MessageChannel)だけで送る。
 //     窓は、合言葉つきの ready に管の片方を付けて親へ送る(これだけが window の message)。親は、合う ready についてきた管だけを持ち、
 //     中身・絵・edit は、その管だけで送る('*' 宛ての送り口は無い)。窓の文書が入れかわると古い管は使えず、移った先は管を持たないので、手紙は届かない。
@@ -13,8 +16,10 @@
 // 絵: 親が口(kuchi.imageBlob)で Blob を取って手紙で渡し、窓の中で blob: にする(窓からは読みに行かない。fetch は直に書かない)。
 
 import { renderPage, renderCss } from './shared/render.mjs';
+import { usedFonts } from './shared/render.mjs'; // 字の形(Z4)。上の 1 行は、試験 R17-3 が字のまま見るので変えない
+import { prefetchFonts, fontSheetsFrom } from './core/export-core.mjs';
 import { walkElements } from './shared/model.mjs';
-import { imageBlob as kuchiImageBlob } from './shared/kuchi.mjs';
+import { imageBlob as kuchiImageBlob, fontBytes as kuchiFontBytes } from './shared/kuchi.mjs';
 import { WIRE_CSS } from './shared/wire-css.mjs';
 
 export const FRAME_URL = '/canvas.html';
@@ -113,7 +118,8 @@ export function checkFromPort(data) {
 // ---------- 窓の動き ----------
 // ui = { size(h), layout(), note(text|null) }(画面の部分。試験では差しかえる)
 // onText(id, 字) = 字の手紙を受けた時(親で model の確かめを通してから入れる)。窓が移ったら、いつも入れ直す(合言葉つき。入れ直さない形は無くした=W25・安全点検 中-1)
-export function createCanvas({ 工房, frame, win, ui, imageBlob = async () => ({ ok: false, status: 0, body: null }), now = () => Date.now(), setTimer = setTimeout, startWait = 6000, onText = () => {}, random, 空の知らせ = true }) {
+export const MAX_FONT_SHEET = 2 * 1024 * 1024; // 字の形の 1 枚の上限(いちばん大きい枚で 約 0.1MB)
+export function createCanvas({ 工房, frame, win, ui, fontBytes = async () => ({ ok: false, status: 0, body: null }), imageBlob = async () => ({ ok: false, status: 0, body: null }), now = () => Date.now(), setTimer = setTimeout, startWait = 6000, onText = () => {}, random, 空の知らせ = true }) {
   const st = { 窓の出どころ: null, 受けた手紙: 0, 捨てた手紙: 0, 捨てた理由: [], 選んだ数: 0, 描いた数: 0, 準備できた: false, 描けなかった: null, 最後の知らせ: null, 出るまで: [], 絵の失敗: 0, 測りの数: 0, 最後の測り: null, 字を受けた: 0, 窓の移り: 0, 入れ直し: 0, 窓を止めた: false };
   let rev = 0;
   let pending = null; // 直前に送った edit {cls, token}
@@ -135,6 +141,9 @@ export function createCanvas({ 工房, frame, win, ui, imageBlob = async () => (
   const windowHas = new Map(); // 絵の id -> 窓が持っている key
   const blobCache = new Map(); // 'id|key' -> Blob
   let wanted = {}; // いまのページの 絵の id -> key
+  const fontSent = new Set(); // この窓に送った字の枚(道)。窓が入れかわると空にする
+  const fontCache = new Map(); // 字の道 -> Uint8Array(中身は変わらないので、持ったままにする)
+  let fontGen = 0;
 
   // 親→窓の送り口は、ここだけ。合う ready についてきた専用の管にだけ送る(window へは送らない。星印宛ても無い)。管の無い間・窓が入れかわったあとは、何も送らない
   function toFrame(msg) {
@@ -182,6 +191,31 @@ export function createCanvas({ 工房, frame, win, ui, imageBlob = async () => (
     toFrame({ kind: 'img', id: a.id, key, blob });
   }
 
+  // 字の形: 今のページに出てくる字が入った枚だけを読み、まだ送っていない枚を窓へ渡す(字を使わないサイトは、何もしない)
+  async function loadFonts(site, html, css) {
+    let used = [];
+    try { used = usedFonts(site); } catch { used = []; }
+    if (!used.length) return;
+    const my = ++fontGen;
+    const rendered = { files: { 'page.html': html, 'style.css': css }, 使う字: used };
+    try {
+      const read = await prefetchFonts({
+        rendered,
+        cache: fontCache,
+        fetchFont: async (rel) => { const r = await fontBytes(rel); return r && r.ok && r.body instanceof Uint8Array && r.body.length <= MAX_FONT_SHEET ? r.body : null; },
+      });
+      if (my !== fontGen) return; // あとから描き直した方に任せる
+      for (const s of fontSheetsFrom(rendered, read)) {
+        if (fontSent.has(s.元)) continue;
+        const b = read(s.元);
+        if (!b) continue;
+        const weight = s.太さ.length > 1 ? `${Math.min(...s.太さ)} ${Math.max(...s.太さ)}` : String(s.太さ[0]);
+        const buf = b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
+        if (toFrame({ kind: 'font', key: s.元, family: s.名前, weight, range: s.範囲, buf })) { fontSent.add(s.元); st.字の枚 = fontSent.size; }
+      }
+    } catch { /* 字が出せなくても、窓は止めない(予備の字で出る) */ }
+  }
+
   function renderNow() {
     const site = 工房.状態を読む();
     if (!site) return;
@@ -211,6 +245,7 @@ export function createCanvas({ 工房, frame, win, ui, imageBlob = async () => (
     toFrame(currentSelectionMsg());
     st.描いた数++;
     for (const a of r.使う絵) loadImage(site, a);
+    loadFonts(site, r.html, css);
   }
 
   function schedule() {
@@ -281,7 +316,7 @@ export function createCanvas({ 工房, frame, win, ui, imageBlob = async () => (
     ready = false; st.準備できた = false;
     closePort(port); port = null; // 古い管は使えない
     if (!stopped) hide(true);
-    windowHas.clear(); sentAt.clear();
+    windowHas.clear(); sentAt.clear(); fontSent.clear();
     pending = null; usedTokens.clear(); // 使っていない token を全部捨てる
     lastSeq = -1; st.最後の測り = null;
   }
@@ -346,6 +381,7 @@ export function createCanvas({ 工房, frame, win, ui, imageBlob = async () => (
       hide(false); // 合う ready が来た: 窓を見せる
       readyGen++; // 合う ready が来た: 待ちの見張りは止める
       windowHas.clear(); // 窓が作り直された時は、絵も送り直す
+      fontSent.clear(); // 字の形も送り直す
       ui.note(null);
       if (moves > 0) { // 合う ready を受けた窓が、しばらく移らなければ、「続けて」を数え直す
         const g = ++calmGen;
@@ -454,7 +490,7 @@ export function mountCanvas(工房, stage, doc = document, win = window, opts = 
   };
   ui.note(NOTES.starting);
   ui.layout();
-  const canvas = createCanvas({ 工房, frame, win, ui, imageBlob: opts.imageBlob || kuchiImageBlob, now: () => win.performance.now(), setTimer: (...a) => win.setTimeout(...a), onText: opts.onText, random: opts.random, 空の知らせ: opts.空の知らせ !== false });
+  const canvas = createCanvas({ 工房, frame, win, ui, fontBytes: opts.fontBytes || kuchiFontBytes, imageBlob: opts.imageBlob || kuchiImageBlob, now: () => win.performance.now(), setTimer: (...a) => win.setTimeout(...a), onText: opts.onText, random: opts.random, 空の知らせ: opts.空の知らせ !== false });
   canvas.窓を入れる(); // 手紙の受け口を作ってから開く(入れた読み込みを数える。窓を置く前に入れる)
   box.append(frame);
   stage.append(note, box);

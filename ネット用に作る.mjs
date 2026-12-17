@@ -38,7 +38,7 @@ const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(ROOT, 'public');
 const OUT_BASE = path.join(ROOT, '出力', 'ネット用');
 const TEXT_EXT = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg']);
-const ALLOWED_EXT = new Set(['.html', '.js', '.mjs', '.css', '.json', '.png', '.webp', '.jpg', '.gif', '.svg']);
+const ALLOWED_EXT = new Set(['.html', '.js', '.mjs', '.css', '.json', '.png', '.webp', '.jpg', '.gif', '.svg', '.woff2']); // .woff2 = 字の形(public/fonts/。名簿の「写す」に 1 つずつ書く。「フォルダ」には入れない)
 const BLOCK_PORTS = [8830, 4800, 4801, 4910, 8765, 8770, 8807, 8820];
 // 作る側でも、社内の言葉・PC の道が入らないように止める(全部の確かめは N21b の道具)
 const BAD_WORDS = [re(W.name), re(W.co, 'i'), re(W.office), re(W.checker), re(W.downloads), /\b[A-Za-z]:\\{1,2}[A-Za-z]/, /\\Users\\/, /\/Users\//, /\/home\//, re(W.pcUser, 'i'), re(W.account, 'i')];
@@ -88,6 +88,9 @@ function stampName(now) {
   const o = Object.fromEntries(f.formatToParts(now).map((x) => [x.type, x.value]));
   return `${o.year}${o.month}${o.day}-${o.hour}${o.minute}`;
 }
+
+// プレビューの枠(pv.html)の札(設計書 第 4 版 書き戻し 2 の 10-2。server.mjs の PV_CSP と同じ字。tests/z6-pv.test.mjs が見張る)
+export const PV_CSP = "default-src 'none'; script-src 'self' blob:; style-src blob:; img-src blob:; font-src blob:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox allow-scripts";
 
 // 窓の JS を入れた canvas.html を作る。{ html, 指紋(base64) }
 export function buildCanvas(origin) {
@@ -168,7 +171,7 @@ export function v4IndexFrom(html, origin, have = new Set()) {
 
 // 前の作りの鍵を消す script を <head> のいちばん上に置く(AI の書いた物より先に動かす。安全点検 中-2)。
 // 字の位置でなく形で見る: ページは「<!doctype html> → <html …> → <head>」で始まり、その前に何も無い事(注釈・title・template で <head> の字を包む形を通さない。点検 2026-12-12 S-2)。
-// script の無いページには入れない(動く物が無いので、鍵を読めない)。工房の住所に載る HTML の全部に当てる(canvas.html は砂場の中で保存に届かないので別。T-4)
+// script の無いページには入れない(動く物が無いので、鍵を読めない)。工房の住所に載る HTML の全部に当てる(canvas.html と pv.html は砂場の中で保存に届かないので別。T-4・Z6)
 export const WIPE = '<script src="/net/wipe-old.js"></script>';
 const HEAD_START = /^\uFEFF?\s*<!doctype html>\s*<html(?:\s[^<>]*)?>\s*<head>/i;
 export function withWipe(html, name = 'ページ') {
@@ -244,7 +247,7 @@ export function collect({ origin, 試し = false, 工房 = null, 鍵の窓 = KAG
     scanBad(p, data);
     const ext = path.extname(p).toLowerCase();
     if (ext === '.svg') { const sp = svgProblem(data.toString('utf8')); if (sp) throw fail(`${p}: ${sp} は載せません`); }
-    if (ext === '.html' && p !== 'canvas.html' && p !== 'v4/index.html') data = Buffer.from(withWipe(data.toString('utf8'), p), 'utf8');
+    if (ext === '.html' && p !== 'canvas.html' && p !== 'pv.html' && p !== 'v4/index.html') data = Buffer.from(withWipe(data.toString('utf8'), p), 'utf8');
     files.set(p, data);
   };
   for (const p of sec.写す) {
@@ -422,7 +425,7 @@ function main(argv) {
       if (!argv.includes('--試し')) {
         const c = banCheck({ root: top, kobo: rel, force: argv.includes('--版なしで作る') });
         if (!c.ok && c.reason === 'noBan') throw fail(`最後の版(${c.ban})より後に工房が変わっていて、新しい版がありません。先に node 版を残す.mjs --何を "…" を動かしてください(持ち主が言った時だけ --版なしで作る)。変わった物: ${c.files.slice(0, 5).join(' ')}`);
-        if (!c.ok && c.reason === 'sig') throw fail(`保存の形の版が最後の版(${c.ban})と違います(${c.sigOld} → ${c.sigCur})。形の版は上げない決まりです(決定事項 2026-12-10 / 5)`);
+        if (!c.ok && c.reason === 'sig') throw fail(`保存の形の版が最後の版(${c.ban})と違います(${c.sigOld} → ${c.sigCur})。形の版を変えた作り直しのあとは、先に node 版を残す.mjs --何を "…" で新しい版を残してください(2026-12-16 の決め: 新しい項目を使ったサイトだけ版 3 で書く。使っていないサイトは版 2 のまま)`);
       }
       工房 = { 版: lastBan(top) || '', 中身: contentPrint(top, rel) };
     } catch (e) {

@@ -1,0 +1,32 @@
+/* プレビューの画面(設計書 第 4 版 書き戻し 2 の 2-4。pv-panel.js)。色は工房の今の色だけを使う */
+
+/* 上の帯の押す所(絵記号 + 短い字)と、出し方の品書き */
+.v4-pv-pick { position: relative; display: flex; align-items: center; }
+.v4-pv-btn { width: auto; padding: 0 10px 0 6px; gap: 4px; }
+.v4-pv-btn[data-on="1"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.v4-pv-btn[data-on="1"]:hover { background: var(--accent); }
+.v4-pv-menu { left: auto; right: 0; min-width: 168px; }
+.v4-pv-menu .v4-menu-item { border-left: 4px solid transparent; }
+.v4-pv-menu .v4-menu-item[aria-checked="true"] { font-weight: 700; border-left-color: var(--accent); background: #eef0f5; }
+
+/* 入れ物: 横に並べる = 真ん中の窓の右に同じ幅で並ぶ */
+.v4-pv { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; background: var(--bg); border-left: 1px solid var(--line); z-index: 11; }
+/* 全画面 = 編集の画面の上にかぶせる(白い画面は動かさない) */
+.v4-pv.v4-pv-full { position: fixed; left: 0; top: 0; right: 0; bottom: 0; border-left: 0; z-index: 60; }
+
+.v4-pv-bar {
+  flex: none; min-height: var(--bar-h); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 4px 8px;
+  background: var(--panel); border-bottom: 1px solid var(--line);
+}
+.v4-pv-title { font-size: 14px; font-weight: 700; white-space: nowrap; }
+.v4-pv-seg .v4-seg-btn { min-width: 44px; }
+.v4-pv-size, .v4-pv-time { font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.v4-pv-time { color: var(--muted); }
+.v4-pv-note { flex: 1; min-width: 0; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v4-pv-note[data-kind="error"] { color: var(--error); }
+.v4-pv-close { margin-left: auto; }
+
+/* 機械の枠: 外の箱は見える大きさ(縮めた後)・中の入れ物は機械の幅のまま縮めて出す */
+.v4-pv-area { flex: 1; min-height: 0; overflow: hidden; padding: 16px; display: flex; justify-content: center; align-items: flex-start; }
+.v4-pv-box { flex: none; overflow: hidden; background: #fff; box-shadow: 0 1px 6px rgba(26, 31, 43, 0.25); }
+.v4-pv-host { position: relative; transform-origin: 0 0; background: #fff; }

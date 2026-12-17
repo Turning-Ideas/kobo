@@ -283,13 +283,14 @@ async function main() {
         const pg = await openPage(cdp, `${base}/v4/?site=${ids.A}`, { width: 1100, height: 900 });
         await pg.waitFor(SHOWN);
         await sleep(300);
-        const z = JSON.parse(await pg.ev(`(()=>{const z=window.工房.今の幅();const f=document.querySelector('iframe.canvas-frame');const b=document.querySelector('.canvas-box');const st=document.getElementById('v4-stage');return JSON.stringify({縮め:z.縮め,box:b.getBoundingClientRect().width,stageContent:st.clientWidth,scroll:st.scrollWidth-st.clientWidth,transform:f.style.transform})})()`));
+        const z = JSON.parse(await pg.ev(`(()=>{const z=window.工房.今の幅();const f=document.querySelector('iframe.canvas-frame');const b=document.querySelector('.canvas-box');const st=document.getElementById('v4-stage');return JSON.stringify({縮め:z.縮め,box:b.getBoundingClientRect().width,stageContent:st.clientWidth,scroll:st.scrollWidth-st.clientWidth,transform:f.style.transform,boxL:b.getBoundingClientRect().left,boxR:b.getBoundingClientRect().right,stL:st.getBoundingClientRect().left,stR:st.getBoundingClientRect().right})})()`));
         const r = JSON.parse(await pg.fev(`(()=>{const r=document.querySelector('.e3').getBoundingClientRect();return JSON.stringify({x:r.left+r.width/2,y:r.top+r.height/2})})()`));
         const f = JSON.parse(await pg.ev(`(()=>{const r=document.querySelector('iframe.canvas-frame').getBoundingClientRect();return JSON.stringify({x:r.left,y:r.top,w:r.width})})()`));
         await click(pg, f.x + r.x * z.縮め, f.y + r.y * z.縮め); await sleep(250);
         const sel = await pg.ev(`window.工房.選んでいる要素()`);
         await pg.shot(path.join(SHOT, '窓_縮め.png'));
-        ok('U10-3 狭い画面で縮めても、押した物が合う', z.縮め < 1 && sel === 'e3' && z.box <= z.stageContent + 1 && z.scroll <= 0, { ...z, 押して選ばれた: sel });
+        // 作業スペース(白い画面の周りの空き)が出来てから、真ん中は横にスクロールできる。見るのは「白い画面が、見えている所に全部入っている」事
+        ok('U10-3 狭い画面で縮めても、押した物が合う', z.縮め < 1 && sel === 'e3' && z.box <= z.stageContent + 1 && z.boxL >= z.stL - 1 && z.boxR <= z.stR + 1, { ...z, 押して選ばれた: sel });
         await pg.close();
       }
 

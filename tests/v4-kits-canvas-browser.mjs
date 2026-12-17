@@ -244,7 +244,8 @@ async function main() {
     const cards = await pg.ev(`JSON.stringify([...document.querySelectorAll('.kp-card')].map((c) => ({ id: c.dataset.kit, sect: c.dataset.sect })))`).then(JSON.parse);
     const partIds = cards.filter((c) => c.sect === 'part').map((c) => c.id);
     const motionIds = cards.filter((c) => c.sect === 'motion').map((c) => c.id);
-    ok('24 個の数: 部品 7・動き 17', partIds.length === 7 && motionIds.length === 17 && KIT_IDS.length === 24, { 部品: partIds.length, 動き: motionIds.length });
+    // 数は決め打ちしない(部品が足されるたびに古くなったため)。カードの数が名簿(KIT_IDS)と同じ事を見る
+    ok('カードの数は名簿と同じ(部品 7 以上・動き 17 以上)', partIds.length >= 7 && motionIds.length >= 17 && partIds.length + motionIds.length === KIT_IDS.length, { 部品: partIds.length, 動き: motionIds.length, 名簿: KIT_IDS.length });
 
     // ---------- ① 部品 7 つを置く(+ 初めからある問い・文字・箱) ----------
     const placed = {};

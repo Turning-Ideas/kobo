@@ -67,7 +67,7 @@ const OWNER_ONLY = [/^\.github\//, /^置き場の型\//, /^機械\//, /^見張�
   /^public\/net\/gh-call\.mjs$/, /^public\/shared\/model\.mjs$/, /^ネット用に作る\.mjs$/, /^ネット用を確かめる\.mjs$/, /^戻す機械\.mjs$/, /^版の道具\.mjs$/,
   /^確かめる\.mjs$/, /^tests\//, /^package(-lock)?\.json$/, /^\.npmrc$/, /(^|\/)\.gitattributes$/,
   // 段「全部」の安全点検 3: 試しの工房を作る job(Cloudflare の鍵がある)が読みこむ物・CSP の札・配る名簿・版の道具
-  /^public\/net\/(fuda-check|ai-call|ai-schema|ai-prompt|ai-budget)\.mjs$/, /^public\/net\/_headers\.tmpl$/, /^public\/net\/名簿\.json$/,
+  /^public\/net\/(fuda-check|ai-call|ai-schema|ai-prompt|ai-budget)\.mjs$/, /^public\/net\/_headers\.tmpl$/, /^public\/net\/名簿\.json$/, /^public\/fonts\/名簿\.json$/, // 字の形の名簿(設計書 第 4 版 書き戻し 2 の 10-3)も配る名簿
   /^public\/core\/(zip|strip-meta)\.mjs$/, /^外に出さない言葉\.mjs$/, /^版を残す\.mjs$/, /^前の版に戻す\.mjs$/, /^版の一覧\.md$/,
   // 安全点検 6: git の決まりと Claude の設定
   /(^|\/)\.gitmodules$/, /(^|\/)\.gitignore$/, /^\.claude\//,

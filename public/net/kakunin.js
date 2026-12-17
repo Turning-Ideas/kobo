@@ -14,6 +14,8 @@ const toUrlPath = (rel) => `/${rel.split('/').map(encodeURIComponent).join('/')}
 const header = (res, name) => { try { const v = res.headers.get(name); return typeof v === 'string' ? v : null; } catch { return null; } };
 
 // 名簿の道から、.html つきの道と取った道(きれいな URL)を作る
+// プレビューの枠の札(server.mjs・ネット用に作る.mjs の PV_CSP と同じ字。tests/z6-pv.test.mjs が見張る)
+const PV_CSP = "default-src 'none'; script-src 'self' blob:; style-src blob:; img-src blob:; font-src blob:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox allow-scripts";
 export function pathsFor(rel) {
   const p = toUrlPath(rel);
   if (rel === 'index.html') return [p, '/'];
@@ -76,7 +78,7 @@ export async function runChecks({ origin, fetchFn, subtle } = {}) {
     // 4. 札: 工房の HTML は、.html つきの道にも取った道にも 1 つずつ
     const policies = [];
     const fudaBad = [];
-    const htmls = list.map((f) => f.道).filter((d) => d.endsWith('.html') && d !== 'canvas.html' && d !== '404.html');
+    const htmls = list.map((f) => f.道).filter((d) => d.endsWith('.html') && d !== 'canvas.html' && d !== 'pv.html' && d !== '404.html');
     let count = 0;
     for (const rel of htmls) {
       for (const p of pathsFor(rel)) {
@@ -100,6 +102,16 @@ export async function runChecks({ origin, fetchFn, subtle } = {}) {
       if (!j.ok) madoBad.push(`${p}(${j.詳しく})`); else policies.push(parsePolicy(text));
     }
     add('窓の札が 1 つずつ(/canvas.html と /canvas)', madoBad.length === 0, madoBad.join('、'));
+    // 5-2. プレビューの枠の札(2 道): 決まった字と 1 字も違わない(外の住所なし・砂場つき。設計書 第 4 版 書き戻し 2 の 10-2)
+    if (list.some((f) => f.道 === 'pv.html')) {
+      const pvBad = [];
+      for (const p of ['/pv.html', '/pv']) {
+        const r = await get(p, 'HEAD');
+        if (!r || !r.ok) { pvBad.push(`${p}(つながらない)`); continue; }
+        if (header(r, 'content-security-policy') !== PV_CSP) pvBad.push(`${p}(札が違う)`);
+      }
+      add('プレビューの枠の札が 1 つずつ(/pv.html と /pv)', pvBad.length === 0, pvBad.join('、'));
+    }
     const cv = bodies['canvas.html'];
     const sm = typeof cv === 'string' ? /<script>([\s\S]*)<\/script>/.exec(cv) : null;
     let hashOk = false;

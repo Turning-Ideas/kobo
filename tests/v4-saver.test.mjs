@@ -106,14 +106,15 @@ test('v4 保存-5: api が投げても failed(止まらない)・保存中に変
 
 // 入れかえ W25: 新しい画面が書く版は 2。版 1 のサイトを開いて保存すると、送る形は版 2 になる(履歴の中は書きかえない)
 const FMT = '形の版'; // 形の版
-test('W25 版-1: FORMAT_VERSION は 2・版 1 は 2 にして送り、版 2 以上はそのまま・履歴の形は変わらない', async () => {
+test('W25 版-1: FORMAT_VERSION は 2・版 1 は 2 にして送り、版 2 はそのまま・履歴の形は変わらない', async () => {
   assert.equal(FORMAT_VERSION, 2);
   const old = { [FMT]: 1, n: 0 };
   const st = stampVersion(old);
   assert.equal(st[FMT], 2);
   assert.equal(old[FMT], 1, '元の形は書きかえない');
   assert.equal(stampVersion({ [FMT]: 2, n: 1 })[FMT], 2);
-  assert.equal(stampVersion({ [FMT]: 3, n: 1 })[FMT], 3, '新しい版を古くしない');
+  assert.equal(stampVersion({ [FMT]: 3, n: 1 })[FMT], 2, '新しい項目を使っていない版 3 は 2 に戻す(書き戻し 2 の 10-4)');
+  assert.equal(stampVersion({ [FMT]: 4, n: 1 })[FMT], 4, '知らない新しい版は触らない');
   const sent = [];
   const h = createHistory({ [FMT]: 1, n: 0 });
   const s = createSaver({ history: h, id: 'a', base: 1, api: { save: async (id, base, site) => { sent.push(site); return ok(2); } }, setTimer: () => 1, clearTimer: () => {} });

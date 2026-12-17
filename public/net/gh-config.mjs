@@ -4,8 +4,8 @@
 //   REPO: '持ち主/置き場'(例 'kobo-org/kobo-site')
 //   BOTS: 段の行を書いてよい機械の名前(例 'kobo-iru-kakari[bot]')。この名前の行だけ段に使う
 //   TRIAL_HOST: 試しの工房の名前の後ろ(pr-<番号>. の後ろ)
-export const REPO = 'Turning-Ideas/kobo';
-export const BOTS = Object.freeze(['kobo-ireru[bot]']);
+export const REPO = '';
+export const BOTS = Object.freeze([]);
 export const TRIAL_HOST = 'no-ko-do.pages.dev';
 // STAGE: 機械の設定(機械/設定.json の「変えてよい所」)と同じにする。'all' = どの要望にも紫のカード / 'stage1' = 見た目・テンプレートだけ(設計書 19 章。試験が 2 つを比べる)
 export const STAGE = 'all';

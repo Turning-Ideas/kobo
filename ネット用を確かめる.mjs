@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { zipFingerprint, checkOrigin, rosterProblem, svgProblem } from './ネット用に作る.mjs';
+import { zipFingerprint, checkOrigin, rosterProblem, svgProblem, PV_CSP } from './ネット用に作る.mjs';
 import { W, re } from './外に出さない言葉.mjs';
 import { readZip } from './public/core/zip.mjs';
 import { stripMeta, detectType } from './public/core/strip-meta.mjs';
@@ -87,6 +87,29 @@ function routesFor(p) {
   return [`/${p}`, `/${p.slice(0, -'.html'.length)}`];
 }
 
+// 字の形(fonts/)で載せてよい物(設計書 第 4 版 書き戻し 2 の 10-3。単位 Z3)。元の public/fonts/名簿.json と、字ごとの face.json から作る。
+// 戻り Map(道 → 指紋(sha256 の 16 進))。元の名簿が無い・読めない時は空(fonts/ の物は全部「字の名簿に載っていない物」になる)
+export const FONT_FACE_PATH = /^fonts\/[a-z0-9-]+\/face\.json$/;
+export function fontsAllowed(pubDir) {
+  const out = new Map();
+  try {
+    const rosterBuf = fs.readFileSync(path.join(pubDir, 'fonts', '名簿.json'));
+    const roster = JSON.parse(rosterBuf.toString('utf8'));
+    for (const f of roster.字) {
+      if (!/^[a-z0-9-]+$/.test(f.id)) continue;
+      const faceBuf = fs.readFileSync(path.join(pubDir, 'fonts', f.id, 'face.json'));
+      const face = JSON.parse(faceBuf.toString('utf8'));
+      out.set(`fonts/${f.id}/face.json`, sha256hex(faceBuf));
+      out.set(`fonts/${f.id}/LICENSE`, f.ライセンス.指紋);
+      for (const w of face.ファイル) if (/^[a-z0-9-]+\.woff2$/.test(w.ファイル)) out.set(`fonts/${f.id}/${w.ファイル}`, w.指紋);
+    }
+    out.set('fonts/名簿.json', sha256hex(rosterBuf));
+  } catch { return new Map(); }
+  return out;
+}
+// face.json の中の字の範囲(U+8805-8807 など)は、会社の道具の番号と同じ数字になる事がある。範囲の形の所だけを伏せてから、社内の言葉を見る
+export const hideRanges = (text) => text.replace(/U\+[0-9a-fA-F?]{1,6}(-[0-9a-fA-F]{1,6})?/g, 'U+');
+
 // 戻り: 当たりの文の並び(空なら通った)
 export function check(inputDir, { 本番 = false, rosterPath = path.join(ROOT, 'public', 'net', '名簿.json') } = {}) {
   const problems = [];
@@ -125,6 +148,15 @@ export function check(inputDir, { 本番 = false, rosterPath = path.join(ROOT, '
     const src = JSON.parse(fs.readFileSync(rosterPath, 'utf8'));
     const ok = new Set([...(src.写す || []), ...(src.作る || []), ...(src.あれば || []), '名簿.json']);
     for (const n of names) if (!ok.has(n)) add(`元の名簿(public/net/名簿.json)に載っていない物です: ${n}`);
+    // 字の形(fonts/)は、元の名簿に加えて、字の名簿(public/fonts/名簿.json と face.json)にも載っていて、指紋が同じ物だけを通す
+    if (names.some((n) => n.startsWith('fonts/'))) {
+      const fonts = fontsAllowed(path.dirname(path.dirname(rosterPath)));
+      for (const n of names) {
+        if (!n.startsWith('fonts/')) continue;
+        if (!fonts.has(n)) add(`字の名簿(public/fonts/名簿.json)に載っていない物です: ${n}`);
+        else if (sha256hex(files[n]) !== fonts.get(n)) add(`${n}: 字の名簿の指紋と中身が違います(書きかえられた疑い)`);
+      }
+    }
   } catch { add('元の名簿(public/net/名簿.json)を読めません'); }
 
   // --- 名前・種類 ---
@@ -154,6 +186,7 @@ export function check(inputDir, { 本番 = false, rosterPath = path.join(ROOT, '
     if (!isText && !isImg) continue;
     let text = isText ? files[n].toString('utf8') : files[n].toString('latin1');
     if (origin && !本番 && isText) text = text.split(origin).join('(出どころ)');
+    if (FONT_FACE_PATH.test(n)) text = hideRanges(text);
     const seen = new Set();
     const hit = (re, label) => { if (!seen.has(label) && re.test(text)) { seen.add(label); add(`${n}: ${label}が入っています`); } };
     if (isText) {
@@ -221,13 +254,15 @@ export function check(inputDir, { 本番 = false, rosterPath = path.join(ROOT, '
     for (const n of names) {
       if (!n.endsWith('.html')) continue;
       const kind = n === 'canvas.html' ? 'mado' : 'kobo';
-      const routes = n === 'canvas.html' ? ['/canvas.html', '/canvas'] : routesFor(n);
+      const routes = n === 'canvas.html' ? ['/canvas.html', '/canvas'] : n === 'pv.html' ? ['/pv.html', '/pv'] : routesFor(n);
       for (const rt of routes) {
         const b = byRoute.get(rt);
         if (!b) { add(`札の規則が無い道: ${rt}(${n})`); continue; }
         const csps = b.札.filter(([k]) => k === 'content-security-policy');
         if (csps.length !== 1) { add(`${rt}: CSP が ${csps.length} 個です(1 個だけ)`); continue; }
         if (b.札.filter(([k]) => k === 'x-frame-options').length !== 1) add(`${rt}: X-Frame-Options が 1 個ではありません`);
+        // プレビューの枠(pv.html)は、決まった札と 1 字も違わない事(外の住所なし・砂場つき。設計書 第 4 版 書き戻し 2 の 10-2)
+        if (n === 'pv.html') { if (csps[0][1] !== PV_CSP) add(`${rt}: プレビューの枠の札が、決まった字と違います`); continue; }
         const j = judgePolicy(csps[0][1], kind === 'mado' ? 'mado' : kindForPath(rt));
         if (!j.ok) add(`${rt}: 札が基準に合いません(${j.詳しく})`);
       }

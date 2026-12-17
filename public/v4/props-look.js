@@ -9,10 +9,13 @@
 //   studio.propsHost(要素)があれば、その中へ自分の組を足す。無ければ studio.right.add('look', 要素) で自分の面を作る。
 
 import { partFields } from './props-parts.js';
-import { STYLE_NAMES, LIMITS, checkStyleBlock, checkLink, walkElements, ANCHOR } from '../shared/model.mjs';
+import { SHAPE_IDS } from './add-panel.js';
+import { STYLE_NAMES, SHAPE_NAMES, LIMITS, FONT_VALUES, checkStyleBlock, checkLink, walkElements, ANCHOR } from '../shared/model.mjs';
 import { NAMES, NOTICES, NOTICE_FNS, tip } from './words.mjs';
 import { icon } from './icons.mjs';
 import { findWsElement, findWsRoot } from './workspace-core.mjs';
+import { createFontList, faceName } from './font-list.js'; // 字の形の一覧(書き戻し 2 の 2-3・単位 Z5)
+import { fontBytes as kuchiFontBytes } from '../shared/kuchi.mjs';
 
 // サイトの値の日本語の名前(Unicode の書き方。コメントが読み方)
 const K = {
@@ -70,6 +73,8 @@ const K = {
   tnum: '\u6574\u6570', // 整数
   tedge: '\u56db\u65b9', // 四方
   tcolor: '\u8272', // 色
+  shapeK: '\u5f62', // 形(書き戻し 2 の 2-2)
+  skinds: '\u4f7f\u3048\u308b\u7a2e\u985e', // 使える種類
 };
 export const STYLE_KEYS = Object.freeze({ ...K });
 
@@ -92,6 +97,7 @@ const rangeText = (min, max) => NOTICE_FNS.lkRange[0](min, max);
 // 「位置・幅・高さ」は props-place.js の持ち分なので、ここには無い。
 const FONT_ONLY = new Set([K.fcolor, K.fsize, K.fweight, K.leading, K.talign, K.face]); // 絵には出さない
 export const SECTIONS = Object.freeze([
+  { id: 'shape', name: 'lkShape', fields: [K.shapeK] },
   { id: 'layout', name: 'lkLayout', fields: [K.dir, K.justify, K.align, K.gap, K.wrap, K.overflow] },
   { id: 'margin', name: 'margin', fields: [K.margin, K.padding] },
   { id: 'color', name: 'color', fields: [K.bg, K.fcolor] },
@@ -115,6 +121,7 @@ export function fieldsFor(kind) {
       const spec = STYLE_NAMES.get(n);
       if (!spec) return false;
       if (spec[K.sonly] && spec[K.sonly] !== (kind === 'form' ? 'box' : kind)) return false; // フォームは箱と同じ見た目
+      if (spec[K.skinds] && !spec[K.skinds].includes(kind)) return false; // 形: 箱と絵だけ(フォームには出さない)
       if (kind === 'image' && FONT_ONLY.has(n)) return false;
       return true;
     });
@@ -214,6 +221,30 @@ export function setShiftKey(el, w, key, value) {
 export function clearShift(el, w) {
   for (const k of SHIFT_KEYS) setShiftKey(el, w, k, 0);
 }
+// ---------- 形(書き戻し 2 の 2-2・10-5)。PC の値だけに書く(どの幅を見ていても同じ形) ----------
+// SHAPE_IDS(絵の名前)は model の SHAPE_NAMES と同じ順。0 番が四角
+export const SHAPE_HIDES = Object.freeze([K.round, K.shadow]); // 形が四角以外の間は出さない欄(切り抜きで見えなくなる物)
+// いまの形の番号(SHAPE_NAMES の位置)。形なし・知らない値・箱と絵のほかは 0(四角)
+export function shapeIndex(el) {
+  if (!el || (el[K.kind] !== 'box' && el[K.kind] !== 'image')) return 0;
+  const i = SHAPE_NAMES.indexOf(ownValue(el, 'pc', K.shapeK));
+  return i > 0 ? i : 0;
+}
+export const hiddenByShape = (el, name) => SHAPE_HIDES.includes(name) && shapeIndex(el) > 0;
+// 形を入れる(draft を直す)。四角は名前ごと消す(形なしと同じ=版も元に戻る)。
+// 絵に四角以外の形をつけた時は、はめ方を全部の幅で「切る」にする(形いっぱいに絵を広げる)。戻り = 書けたか
+export function setShape(el, value) {
+  if (!el || (el[K.kind] !== 'box' && el[K.kind] !== 'image')) return false;
+  const i = SHAPE_NAMES.indexOf(value);
+  if (i < 0) return false;
+  setStyle(el, 'pc', K.shapeK, i === 0 ? undefined : value);
+  if (i > 0 && el[K.kind] === 'image') {
+    const cut = STYLE_NAMES.get(K.fit)[K.schoices][0];
+    for (const w of WIDTH_KEYS) setStyle(el, w, K.fit, cut);
+  }
+  return true;
+}
+
 // 下の幅(上の幅の値と違う物)の一覧。PC → [タブレット, スマホ] のうち別の値を持つ物
 export function lowerDiffs(el, w, ownFn) {
   const out = [];
@@ -235,6 +266,15 @@ export function checkStyleValue(kind, name, value) {
   if (value === undefined) return { ok: true };
   const r = checkStyleBlock({ [name]: value }, kind);
   return r.ok ? { ok: true } : { ok: false, text: refuseText(name) };
+}
+// サイト全体の字の形(書き戻し 2 の 2-3・10-3)。値は、物の「字の形」と同じ物。undefined = 決めない(キーごと消す)
+export const siteFace = (site) => (isObj(site) && has(site, K.face) ? site[K.face] : undefined);
+export function setSiteFace(site, value) {
+  if (!isObj(site)) return;
+  if (value === undefined) delete site[K.face]; else site[K.face] = value;
+}
+export function checkSiteFace(value) {
+  return value === undefined || FONT_VALUES.includes(value) ? { ok: true } : { ok: false, text: refuseText(K.face) };
 }
 export function checkShiftValue(key, value) {
   const r = checkStyleBlock({ [K.shift]: { [key]: value } }, 'box');
@@ -368,7 +408,10 @@ export function mount(studio, doc = (typeof document !== 'undefined' ? document 
   // 組の開け閉め: はじめは、その種類でよく使う組だけ開く。手で開け閉めした組は、このページを開いている間おぼえる(userOpen)
   const OFTEN = { text: ['content', 'font'], box: ['layout', 'color'], image: ['content'], button: ['content', 'color'] };
   const userOpen = new Map();
-  const oftenOpen = (kind, id) => (OFTEN[kind] || OFTEN.box).includes(id);
+  // 字の形の一覧の開け閉め・さがす字・分類(右の欄を作り直しても持ち越す。el = 物の字の形 / site = サイト全体の字の形)
+  const faceState = { el: { open: false, q: '', cat: '', top: 0 }, site: { open: false, q: '', cat: '', top: 0 } };
+  const fontBytes = typeof studio.fontBytes === 'function' ? studio.fontBytes : kuchiFontBytes;
+  const oftenOpen = (kind, id) => (id === 'siteface' ? true : id === 'shape' ? shapeIndex(curEl()) > 0 : (OFTEN[kind] || OFTEN.box).includes(id)); // 「形」の組は、形のついた物(図形)を選んだ時だけ、はじめから開く
 
   // 作業スペースの物を選んでいる時(ページの物は選んでいない時)は、その物の木の中を見る(第 4 版 10 章)。戻り {item, el} か null
   const wsSel = () => {
@@ -414,7 +457,7 @@ export function mount(studio, doc = (typeof document !== 'undefined' ? document 
     const ws = wsSel();
     const pages = site && site[K.pages] ? site[K.pages].map((p) => [p.id, p[K.pname]]) : [];
     const assets = site && site[K.assets] ? site[K.assets].map((a) => [a.id, a[K.orig], a[K.hidden]]) : [];
-    return JSON.stringify([id, ws ? ws.item : null, el, curW(), pages, assets, studio.page ? studio.page() : null, readOnly()]);
+    return JSON.stringify([id, ws ? ws.item : null, el, curW(), pages, assets, studio.page ? studio.page() : null, readOnly(), siteFace(site) ?? null]);
   }
 
   // ---------- 変更を積む ----------
@@ -553,6 +596,47 @@ export function mount(studio, doc = (typeof document !== 'undefined' ? document 
     });
   }
 
+  // ---------- 字の形(書き戻し 2 の 2-3)。押すと開く一覧。選んでも開いたまま ----------
+  function faceField() {
+    const b = styleB(K.face);
+    return frame(b, LABEL_KEY[K.face], (ui) => {
+      const fl = createFontList({
+        doc, h, key, scope: 'el', id: ui.id, state: faceState.el, fontBytes, show: ui.show,
+        current: () => { const e = curEl(); return e ? effectiveValue(e, curW(), K.face) : undefined; },
+        pick: (v) => { closeGroup(); return put(b, v); },
+        sameName: NOTICES.fnSame,
+        sameSub: () => faceName(siteFace(siteNow())) || NAMES.fnStd,
+      });
+      return { node: fl.node, refresh() { fl.refresh(); } };
+    });
+  }
+  // サイト全体の字の形(ページのいちばん外の箱を選んだ時に出す)。幅ごとの差分は無い
+  function siteFaceField() {
+    const n = ++uid;
+    const wrap = h(doc, 'div', { class: 'pp-row', data: { field: 'site/face' } });
+    const head = h(doc, 'div', { class: 'pp-row-head' }, h(doc, 'label', { class: 'pp-label', for: `pp-c-${n}`, text: NAMES.lkFace }));
+    const msg = h(doc, 'p', { class: 'pp-msg', role: 'alert', hidden: true, data: { role: 'msg' } });
+    const show = (t) => { msg.textContent = t || ''; msg.hidden = !t; };
+    const fl = createFontList({
+      doc, h, key, scope: 'site', id: `pp-c-${n}`, state: faceState.site, fontBytes, show,
+      current: () => siteFace(siteNow()),
+      pick: (v) => {
+        closeGroup();
+        const c = checkSiteFace(v);
+        if (!c.ok) return c;
+        if (readOnly() || siteFace(siteNow()) === v) return { ok: true }; // 同じ値: 何も積まない
+        mine = true;
+        try { studio.change((d) => { setSiteFace(d, v); }); } finally { mine = false; }
+        return { ok: true };
+      },
+      sameName: NAMES.fnStd,
+      sameSub: () => '',
+    });
+    wrap.append(head, fl.node, msg);
+    refreshers.push(() => fl.refresh());
+    return wrap;
+  }
+
   function numberInput(ui, b, { group, allowEmpty }) {
     const input = key(h(doc, 'input', { id: ui.id, type: 'text', inputmode: 'numeric', autocomplete: 'off', class: 'pp-num' }), b.id);
     let bad = false;
@@ -650,6 +734,38 @@ export function mount(studio, doc = (typeof document !== 'undefined' ? document 
         },
       };
     });
+  }
+
+  // ---------- 形(書き戻し 2 の 2-2): 8 つの小さい絵が並び、押すと変わる。1 回押す = 1 回の「戻す」 ----------
+  function shapeField() {
+    const wrap = h(doc, 'div', { class: 'pp-row', data: { field: K.shapeK } });
+    const box = h(doc, 'div', { class: 'pp-shapes', role: 'group', 'aria-label': NAMES.lkShape });
+    const msg = h(doc, 'p', { class: 'pp-msg', role: 'alert', hidden: true, data: { role: 'msg' } });
+    const show = (t) => { msg.textContent = t || ''; msg.hidden = !t; };
+    const btns = SHAPE_IDS.map((id, i) => {
+      const name = NAMES[`sh${id.charAt(0).toUpperCase()}${id.slice(1)}`];
+      const b = key(h(doc, 'button', { type: 'button', class: 'pp-shape', data: { shape: id }, title: name, 'aria-label': name, 'aria-pressed': 'false' },
+        h(doc, 'span', { class: 'v4-shape-ic', data: { shape: id }, 'aria-hidden': 'true' })), `shape-${id}`);
+      b.addEventListener('click', () => {
+        closeGroup();
+        const v = SHAPE_NAMES[i];
+        const c = checkStyleValue(kindNow(), K.shapeK, v);
+        if (!c.ok) { show(c.text); return; }
+        if (shapeIndex(curEl()) === i) { show(''); return; } // 同じ形: 何も積まない
+        change((e) => { setShape(e, v); }, undefined, true);
+        show('');
+      });
+      return b;
+    });
+    box.append(...btns);
+    wrap.append(box, msg);
+    refreshers.push(() => {
+      const el = curEl();
+      if (!el) return;
+      const cur = shapeIndex(el);
+      btns.forEach((b, i) => b.setAttribute('aria-pressed', String(i === cur)));
+    });
+    return { wrap };
   }
 
   // ---------- 中身(字・見出しの段・説明・絵・リンク)。どの幅でも同じ ----------
@@ -866,10 +982,10 @@ export function mount(studio, doc = (typeof document !== 'undefined' ? document 
 
   // ---------- 全体 ----------
   // hasValues() = その組に値が入っているか(入っていれば見出しに点の印)
-  function group(id, nameKey, kids, kind, hasValues) {
+  function group(id, nameKey, kids, kind, hasValues, title) {
     const d = h(doc, 'details', { class: 'pp-group', data: { group: id } });
     d.open = userOpen.has(id) ? userOpen.get(id) : oftenOpen(kind, id);
-    const sum = h(doc, 'summary', { class: 'pp-group-title', text: NAMES[nameKey] });
+    const sum = h(doc, 'summary', { class: 'pp-group-title', text: title || NAMES[nameKey] });
     // 手で押した時だけおぼえる(組み立てで d.open を入れた時の toggle は数えない)
     sum.addEventListener('click', () => { setTimeout(() => userOpen.set(id, d.open), 0); });
     const mark = h(doc, 'span', { class: 'pp-group-mark', hidden: true, data: { role: 'group-mark' } });
@@ -912,17 +1028,31 @@ export function mount(studio, doc = (typeof document !== 'undefined' ? document 
     if (kind === 'image') content.push(assetField(), textContentField('lkAlt', K.alt, false));
     if (kind === 'video' || kind === 'form' || kind === 'field') content.push(...partFields({ doc, h, contentFrame, change, curEl, siteNow, key, focused, closeGroup, rebuild: () => setTimeout(build, 0) }, kind)); // 第 4 版 11 章
     if (!(findPageOf(site, id) && findPageOf(site, id)[K.content] && findPageOf(site, id)[K.content].id === id)) content.push(anchorField()); // ページのいちばん上の箱は、ページそのもの
+    const isPageRoot = !!(findPageOf(site, id) && findPageOf(site, id)[K.content] && findPageOf(site, id)[K.content].id === id);
+    // ページのいちばん外の箱: サイト全体の字の形(書き戻し 2 の 2-3)
+    if (isPageRoot) fs.append(group('siteface', 'lkFace', [siteFaceField()], kind, () => siteFace(siteNow()) !== undefined, NOTICES.fnSite));
     if (content.length) fs.append(group('content', 'lkContent', content, kind));
 
     for (const s of fieldsFor(kind)) {
       const kids = s.fields.map((n) => {
         const spec = STYLE_NAMES.get(n);
+        if (n === K.shapeK) return shapeField().wrap;
+        if (n === K.face) return faceField().wrap;
         if (spec[K.stype] === K.tedge) return edgeField(n).wrap;
         if (spec[K.stype] === K.tcolor) return colorField(n).wrap;
         if (spec[K.stype] === K.tnum) return numberField(LABEL_KEY[n], styleB(n), true).wrap;
         return selectField(n).wrap;
       });
-      fs.append(group(s.id, s.name, kids, kind, (e, ww) => s.fields.some((n) => effectiveValue(e, ww, n) !== undefined)));
+      const g = group(s.id, s.name, kids, kind, (e, ww) => (s.id === 'shape' ? shapeIndex(e) > 0 : s.fields.some((n) => effectiveValue(e, ww, n) !== undefined)));
+      fs.append(g);
+      // 形が四角以外の間は、丸み・影の欄を出さない(10-5)。組の欄が全部かくれたら、組ごと出さない
+      if (s.fields.some((n) => SHAPE_HIDES.includes(n))) refreshers.push(() => {
+        const e = curEl();
+        if (!e) return;
+        let shown = 0;
+        s.fields.forEach((n, i) => { const hide = hiddenByShape(e, n); kids[i].hidden = hide; if (!hide) shown++; });
+        g.hidden = shown === 0;
+      });
     }
     fs.append(group('shift', 'shift', shiftBlock(), kind, (e, ww) => SHIFT_KEYS.some((k) => shiftEffective(e, ww, k) !== 0)));
     refreshAll();

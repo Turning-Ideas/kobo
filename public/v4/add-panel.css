@@ -34,3 +34,12 @@
 .v4-add-del { position: absolute; top: 2px; right: 2px; width: 24px; height: 24px; padding: 0; font-size: 16px; line-height: 22px; color: #5b6170; background: #fff; border: 1px solid var(--line); border-radius: 50%; cursor: pointer; }
 .v4-add-del:hover, .v4-add-del:focus-visible { color: #b91c1c; border-color: #b91c1c; }
 .v4-add-comps[hidden] { display: none; }
+
+/* 図形(書き戻し 2 の 2-1): カードは絵だけ。4 つ並び。絵の形は editor.css の .v4-shape-ic */
+.v4-add-shapes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.v4-add-shape { min-height: 48px; padding: 4px; }
+.v4-add-shape .v4-shape-ic { width: 22px; height: 22px; }
+.v4-add-shape:disabled .v4-shape-ic { background: #5d6678; }
+.v4-add-shapes .v4-add-card:nth-child(2n) .v4-add-tip { left: 0; right: auto; }
+.v4-add-shapes .v4-add-card:nth-child(4n) .v4-add-tip, .v4-add-shapes .v4-add-card:nth-child(4n+3) .v4-add-tip { left: auto; right: 0; }
+.v4-add-ghost .v4-shape-ic { background: var(--accent-ink); }

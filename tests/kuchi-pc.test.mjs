@@ -37,7 +37,7 @@ test('1: 印(MODE と 出来る)と、付け A の関数がそろっている', 
   assert.equal(mod.MODE, 'pc');
   assert.deepEqual({ ...mod.出来る }, { 一覧: true, 控え: true, 下見: true, ファイル保存: false });
   const k = mod.createKuchi({});
-  for (const n of ['listSites', 'createSite', 'openSite', 'saveSite', 'opened', 'listBackups', 'openBackupAsNew', 'exportSite', 'addImage', 'hideImage', 'preview', 'saveAsNew', 'listTemplates', 'openTemplate', 'imageUrl', 'imageBlob', 'partExists', 'saveToFile', 'openFromFile']) {
+  for (const n of ['listSites', 'createSite', 'openSite', 'saveSite', 'opened', 'listBackups', 'openBackupAsNew', 'exportSite', 'addImage', 'hideImage', 'preview', 'saveAsNew', 'listTemplates', 'openTemplate', 'imageUrl', 'imageBlob', 'partExists', 'saveToFile', 'openFromFile', 'motionBytes', 'kitBytes']) {
     assert.equal(typeof k[n], 'function', n);
     assert.equal(typeof mod[n], 'function', `名前つき ${n}`);
   }
