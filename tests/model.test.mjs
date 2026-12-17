@@ -530,7 +530,7 @@ test('W1-1 悪い見本 24 以上が、それぞれの理由で断られる', ()
   add('絵の id が記号', '形が違う', withKid({ id: 'e2', 種類: 'image', 中身: { 絵: '../x' } }));
   add('名前 61 字', '長すぎる', v2((s) => { s.名前 = 'あ'.repeat(61); }), '名前');
   add('ページの名前 61 字', '長すぎる', v2((s) => { s.ページ[0].名前 = 'あ'.repeat(61); }));
-  add('形の版 3(新しい版)', '版', withVer(3));
+  add('形の版 4(新しい版)', '版', withVer(4));
   add('形の版 0', '版', withVer(0));
   add('形の版が文字 "2"', '版', withVer('2'));
   add('元のテンプレートが大文字', '形が違う', v2((s) => { s.元のテンプレート = 'Cafe'; }), '元のテンプレート');
@@ -540,19 +540,20 @@ test('W1-1 悪い見本 24 以上が、それぞれの理由で断られる', ()
   for (const c of cases) mustFail(c.site, c.code, c.label, c.place);
 });
 
-test('W1-1 新しい版(3)は「新しい版」の旗が立ち、ほかを見ない', () => {
+test('W1-1 新しい版(4)は「新しい版」の旗が立ち、ほかを見ない', () => {
   const s = base();
-  s.形の版 = 3;
+  s.形の版 = 4;
   s.ばらばら = 1;
   const r = checkSite(s);
   assert.equal(r.新しい版, true);
   assert.equal(r.errors.length, 1);
 });
 
-test('W1-2 形の版 1 も 2 も開け、2 を超えると断る(版の数)', () => {
+test('W1-2 形の版 1・2・3 を開け、3 を超えると断る(版の数。3 は書き戻し 2 の 10-4)', () => {
   assert.equal(FORMAT_VERSION, 2, "新しい画面が書く版");
-  assert.equal(NEWEST_FORMAT_VERSION, 2);
-  assert.deepEqual([...READABLE_VERSIONS], [1, 2]);
+  assert.equal(NEWEST_FORMAT_VERSION, 3);
+  assert.deepEqual([...READABLE_VERSIONS], [1, 2, 3]);
+  mustPass(v2((s) => { s.形の版 = 3; }), '版 3');
   mustPass(base(), '版 1');
   mustPass(v2(() => {}), '版 2');
   assert.equal(checkSite(base()).新しい版, false);

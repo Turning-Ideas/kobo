@@ -2,7 +2,12 @@
 // 素の ES module。Node の機能を使わない(サーバーと画面の両方で import する)。
 //
 // 出す物(後の単位が使う名前と引数):
-//   FORMAT_VERSION                  : 新しい画面が書く形の版(2)。NEWEST_FORMAT_VERSION=2(第 4 版。1 も 2 も開ける。READABLE_VERSIONS)
+//   FORMAT_VERSION                  : 新しい画面が書く形の版(2)。新しい項目(形)を使ったサイトだけ NEW_ITEMS_VERSION(3)で書く。NEWEST_FORMAT_VERSION=3(1・2・3 を開ける。READABLE_VERSIONS)
+//   SHAPE_NAMES                     : 「形」の 8 つの値(四角・丸・三角・ひし形・五角形・六角形・星・矢印)
+//   usesNewItems(site)              : 新しい項目(版 3 の物。見た目の「形」・字の形の新しい値・サイト全体の字の形)を 1 つでも使っているか(true/false。投げない)
+//   FONT_LIST / FONT_IDS / FONT_VALUES / OLD_FONT_NAMES / fontById(id) : 字の形。工房に入れた字の一覧(id・名前・分類・太さ・可変・予備)と、書ける値の全部
+//   formatVersionFor(site)          : そのサイトを書く時の版(使っていれば 3・いなければ 2)
+//   stampFormatVersion(site, {raise}) : 版を合わせた写し(同じなら元のまま返す)。raise=true(既定)は 2 か 3 に。false は 2 と 3 の境目だけ直す(版 1 はそのまま)
 //   KIT_TYPES                       : kit(決まった形の部品)の型の名簿(Map: 型の名前 -> {項目: Map})  ← 3-1。問い合わせは入れない(2026-12-07 の決定)
 //   LIMITS                          : 上限の数(ページ 30・要素 300・深さ 8・ずらし 400・重なり 10 …)
 //   STYLE_NAMES                     : 見た目の名簿(Map: 名前 -> {型, 範囲/選べる物, 使える部品})  ← 4-4。これ以外は断る
@@ -25,8 +30,9 @@
 // 行き先が無いリンク・無い絵の id は断らない(2-5 の「気をつける事」で知らせる物)。形だけ見る。
 
 export const FORMAT_VERSION = 2; // 新しい画面(第 4 版)が書く版(W25 で 1 から 2 へ上げた)。版 1 のサイトも開ける(READABLE_VERSIONS)
-export const NEWEST_FORMAT_VERSION = 2; // 第 4 版(3-1)。これより新しい版は「新しい版の道具で作られたサイト」で断る
-export const READABLE_VERSIONS = Object.freeze([1, 2]); // 開ける版(3-2)
+export const NEW_ITEMS_VERSION = 3; // 新しい項目(形)を使ったサイトだけが書く版(設計書 書き戻し 2 の 10-4)。使っていないサイトは 2 のまま
+export const NEWEST_FORMAT_VERSION = 3; // これより新しい版は「新しい版の道具で作られたサイト」で断る
+export const READABLE_VERSIONS = Object.freeze([1, 2, 3]); // 開ける版(3-2・書き戻し 2 の 10-4)
 
 export const LIMITS = Object.freeze({
   ページ数: 30,
@@ -65,6 +71,40 @@ const E = (...v) => Object.freeze({ 型: '選ぶ', 選べる物: Object.freeze(v
 const N = (min, max, only) => Object.freeze({ 型: '整数', 範囲: [min, max], ...(only ? { 使える部品: only } : {}) });
 const withOnly = (spec, only) => Object.freeze({ ...spec, 使える部品: only });
 
+// 形(書き戻し 2 の 3 章・10-5): 箱と絵を、決まった 8 つの形で切り抜く。自由な値を書く口は無い(描く側は表から引く)
+export const SHAPE_NAMES = Object.freeze(['四角', '丸', '三角', 'ひし形', '五角形', '六角形', '星', '矢印']);
+
+// 字の形(書き戻し 2 の 10-3・単位 Z4)。今までの 4 つ(PC に入っている字)と、工房に入れた字(public/fonts/名簿.json の id)。
+// 下の FONT_LIST は、字の名簿(public/fonts/名簿.json)と同じ中身(tests/z4-fonts.test.mjs が突き合わせる。名簿を変えたら、ここも直す)。
+// 予備 = その字が読めない時・その字に無い字を出す時の、PC の字の組(今までの 4 つの名前のどれか)。
+export const OLD_FONT_NAMES = Object.freeze(['ゴシック', '明朝', '丸ゴシック', '等幅']);
+const FONT = (id, 名前, 分類, 太さ, 可変, 予備) => Object.freeze({ id, 名前, 分類, 太さ: Object.freeze(太さ), 可変, 予備 });
+export const FONT_LIST = Object.freeze([
+  FONT('zen-kaku-gothic-new', 'Zen Kaku Gothic New', 'ゴシック', [400, 700], false, 'ゴシック'),
+  FONT('zen-maru-gothic', 'Zen Maru Gothic', '丸ゴシック', [400, 700], false, '丸ゴシック'),
+  FONT('zen-old-mincho', 'Zen Old Mincho', '明朝', [400, 700], false, '明朝'),
+  FONT('yusei-magic', 'Yusei Magic', '手書き', [400], false, '丸ゴシック'),
+  FONT('dela-gothic-one', 'Dela Gothic One', '見出し', [400], false, 'ゴシック'),
+  FONT('inter', 'Inter', '欧文', [400, 700], true, 'ゴシック'),
+  FONT('montserrat', 'Montserrat', '欧文', [400, 700], true, 'ゴシック'),
+  // Playfair Display と Lora は外した(2026-12-16。ライセンスの文の頭に Reserved Font Name があり、分けた枚をその名前で配ってよいかを決められない。設計書 書き戻し 2 の 4 章・10-3)
+]);
+export const FONT_IDS = Object.freeze(FONT_LIST.map((f) => f.id));
+// ライセンスの文の指紋(sha256 の 16 進。字の名簿の「ライセンス.指紋」と同じ。tests/z4-fonts.test.mjs が、名簿と、置いてあるファイルと突き合わせる)。
+// 書き出しの時、読んだライセンスの文がこれと違えば、その字は入れない(public/core/export-core.mjs)。名簿を変えたら、ここも直す。
+export const FONT_LICENSE_SHA = Object.freeze({
+  'zen-kaku-gothic-new': '0fac78a235c98d640cb06332eb5362c211d86fa03c011df438c35005d22ad2c7',
+  'zen-maru-gothic': '2a20cf7ce1909d8ee1e949095d340f7d7656705f7c810a2d6faf56800ad0cb3d',
+  'zen-old-mincho': '469d214f9842809659c827b7f2adaf40ec0df6efdd5fe18b7127665c32aafaec',
+  'yusei-magic': 'c74e8c47951ddd9c902f07097761cfa0457993e28d8e1e946e273c0250be77c9',
+  'dela-gothic-one': 'c0014792d4f4abc0508c295b277f2b17ae44465c8dc88d12af9cea48279b5fda',
+  'inter': '5b9321a4298cfeb6b34354164a1c3afc3db114569984c502b9b35d988fd58c57',
+  'montserrat': '8b7141c03fa4f8d44e6345d5d4931709290f0f67875e452e95ac1fd3a027802e',
+});
+export const FONT_VALUES = Object.freeze([...OLD_FONT_NAMES, ...FONT_IDS]); // 「字の形」に書ける値の全部(これ以外は断る)
+const FONT_BY_ID = new Map(FONT_LIST.map((f) => [f.id, f]));
+export const fontById = (id) => (typeof id === 'string' && FONT_BY_ID.has(id) ? FONT_BY_ID.get(id) : null);
+
 // 見た目の名簿(4-4)。字の太さ・字の形・行の高さの値は【案】
 export const STYLE_NAMES = new Map([
   ['並び', withOnly(E('横', '縦'), 'box')],
@@ -83,10 +123,12 @@ export const STYLE_NAMES = new Map([
   ['字の太さ', Object.freeze({ 型: '選ぶ', 選べる物: Object.freeze([300, 400, 500, 700]) })],
   ['行の高さ', N(...LIMITS.行の高さ)],
   ['字の寄せ', E('左', '中央', '右')],
-  ['字の形', E('ゴシック', '明朝', '丸ゴシック', '等幅')],
+  ['字の形', E(...FONT_VALUES)],
   ['丸み', N(...LIMITS.丸み)],
   ['影', E('なし', '弱い', '強い')],
   ['はめ方', withOnly(E('切る', '全部入れる'), 'image')],
+  // 形: 使えるのは箱と絵だけ(使える種類。フォームは入らない)。PC の値だけに書ける(PCだけ。タブレット・スマホにあれば断る)
+  ['形', Object.freeze({ 型: '選ぶ', 選べる物: SHAPE_NAMES, 使える種類: Object.freeze(['box', 'image']), PCだけ: true })],
   ['ずらす', Object.freeze({ 型: 'ずらす' })],
   // 第 4 版(3-1・2-2)。位置は「並ぶ」が既定。自由の時の左・上(箱の左上からの距離)
   ['位置', E('並ぶ', '自由')],
@@ -333,7 +375,7 @@ function checkPlace(ctx, place, v) {
   }
 }
 
-function styleBlockInto(ctx, place, block, kind) {
+function styleBlockInto(ctx, place, block, kind, bp = 'pc') {
   if (!isObj(block)) {
     bad(ctx, place, '形が違う', '見た目は 名前と値の組で書いてください');
     return;
@@ -347,6 +389,14 @@ function styleBlockInto(ctx, place, block, kind) {
     const at = `${place}/${k}`;
     if (spec.使える部品 && spec.使える部品 !== (kind === 'form' ? 'box' : kind)) { // フォームは箱と同じ見た目を持つ
       bad(ctx, at, '部品に合わない', `「${k}」は ${{ box: '箱', text: '文字', image: '絵', button: 'ボタン', qa: '問い' }[spec.使える部品] || '決まった部品'}だけに使えます`);
+      continue;
+    }
+    if (spec.使える種類 && !spec.使える種類.includes(kind)) {
+      bad(ctx, at, '部品に合わない', `「${k}」は 箱と絵だけに使えます`);
+      continue;
+    }
+    if (spec.PCだけ && bp !== 'pc') {
+      bad(ctx, at, '幅に合わない', `「${k}」は PC の見た目だけに書けます`);
       continue;
     }
     const v = block[k];
@@ -363,11 +413,12 @@ function styleBlockInto(ctx, place, block, kind) {
   }
 }
 
-export function checkStyleBlock(block, kind = 'box') {
+export function checkStyleBlock(block, kind = 'box', bp = 'pc') {
   const ctx = makeCtx();
   try {
     if (!KINDS.has(kind)) bad(ctx, '', '形が違う', '部品の種類が分かりません');
-    else styleBlockInto(ctx, '', block, kind);
+    else if (!BREAKPOINTS.includes(bp)) bad(ctx, '', '形が違う', '幅の種類が分かりません');
+    else styleBlockInto(ctx, '', block, kind, bp);
   } catch {
     bad(ctx, '', '確かめられない', '確かめている途中で問題が起きました');
   }
@@ -582,7 +633,7 @@ function checkElementShape(ctx, place, el, seenIds) {
     if (!isObj(s)) bad(ctx, `${label}/見た目`, '形が違う', '見た目は 幅ごとに書いてください');
     else {
       checkKeys(ctx, `${label}/見た目`, s, new Set(BREAKPOINTS));
-      for (const bp of BREAKPOINTS) if (has(s, bp)) styleBlockInto(ctx, `${label}/見た目/${bp}`, s[bp], kind);
+      for (const bp of BREAKPOINTS) if (has(s, bp)) styleBlockInto(ctx, `${label}/見た目/${bp}`, s[bp], kind, bp);
     }
   }
   if (has(el, '動き')) checkMotion(ctx, `${label}/動き`, el.動き);
@@ -741,7 +792,7 @@ function checkDate(ctx, place, v, name) {
 }
 
 const SITE_KEYS = ['形の版', 'id', '名前', '作った日時', '保存した日時', '保存の番号', '幅', '境目', 'ページ', '絵'];
-const SITE_KEYS_ALLOWED = new Set([...SITE_KEYS, '元のテンプレート', '作業スペース', '部品']); // 元のテンプレート・作業スペースは無くてよい(3-1・第 4 版 9-2)
+const SITE_KEYS_ALLOWED = new Set([...SITE_KEYS, '元のテンプレート', '作業スペース', '部品', '字の形']); // 字の形 = サイト全体の字の形(無くてよい。書き戻し 2 の 3 章)。 元のテンプレート・作業スペースは無くてよい(3-1・第 4 版 9-2)
 
 // 作業スペース(第 4 版 9-2): ページの外に置いておく部品。書き出し・下見には入らない(render.mjs はページだけを描く)
 export const WORKSPACE_LIMITS = Object.freeze({ 数: 50, 場所: [-20000, 20000], 幅: [10, 2000] });
@@ -818,6 +869,7 @@ export function checkSite(site) {
       bad(ctx, 'id', '形が違う', 'サイトの id は英小文字と数字 12 字です');
     }
     if (has(site, '名前')) checkString(ctx, '名前', site.名前, 'サイトの名前', 1, LIMITS.名前字数);
+    if (has(site, '字の形') && !FONT_VALUES.includes(site.字の形)) bad(ctx, '字の形', '選べる物の外', 'サイト全体の字の形は決まった物から選んでください');
     if (has(site, '作った日時')) checkDate(ctx, '作った日時', site.作った日時, '作った');
     if (has(site, '保存した日時')) checkDate(ctx, '保存した日時', site.保存した日時, '保存した');
     if (has(site, '保存の番号') && !inRange(site.保存の番号, [0, LIMITS.保存の番号])) {
@@ -842,6 +894,54 @@ export function checkSite(site) {
     bad(ctx, '', '確かめられない', '確かめている途中で問題が起きました');
   }
   return finish(ctx);
+}
+
+// ---------- 版(書き戻し 2 の 10-4) ----------
+// 新しい項目 = 前の版の工房が「知らない名前」か「知らない値」で断る物。
+//   見た目の「形」(値が「四角」でも、名前があれば数える: 前の版の工房は名前そのものを知らないため)
+//   見た目の「字の形」の新しい値(工房に入れた字の id。今までの 4 つは数えない)
+//   サイト全体の「字の形」(値が今までの 4 つでも、名前があれば数える)
+const NEW_STYLE_NAMES = ['形'];
+function elementUsesNew(el) {
+  const v = el.見た目;
+  if (!isObj(v)) return false;
+  for (const bp of BREAKPOINTS) {
+    const b = v[bp];
+    if (isObj(b) && NEW_STYLE_NAMES.some((n) => has(b, n))) return true;
+    if (isObj(b) && has(b, '字の形') && FONT_BY_ID.has(b.字の形)) return true;
+  }
+  return false;
+}
+// ページ・作業スペース・保存した部品の全部を見る(どれも site.json に入り、前の版の工房が読むため)
+export function usesNewItems(site) {
+  try {
+    if (!isObj(site)) return false;
+    let hit = has(site, '字の形');
+    const look = (root) => { if (!hit) walkElements(root, (el) => { if (!hit && elementUsesNew(el)) hit = true; }); };
+    if (Array.isArray(site.ページ)) for (const p of site.ページ) if (isObj(p)) look(p.中身);
+    for (const key of ['作業スペース', '部品']) {
+      if (Array.isArray(site[key])) for (const it of site[key]) if (isObj(it)) look(it.要素);
+    }
+    return hit;
+  } catch {
+    return false;
+  }
+}
+export function formatVersionFor(site) {
+  return usesNewItems(site) ? NEW_ITEMS_VERSION : FORMAT_VERSION;
+}
+// 版を合わせた写しを返す(元は書きかえない。同じなら元のまま)。知らない新しい版(4 から)は触らない。
+//   raise=true : 画面が保存する時。版 1・2・3 と版なしを、使っていれば 3・いなければ 2 にする
+//   raise=false: サーバー・ネット版が受ける時。使っていれば 3・使っていない版 3 は 2。ほか(版 1・版なし・形が違う物)はそのまま(確かめが断る)
+export function stampFormatVersion(site, { raise = true } = {}) {
+  if (!isObj(site)) return site;
+  const v = site.形の版;
+  if (isInt(v) && v > NEWEST_FORMAT_VERSION) return site;
+  let want = v;
+  if (usesNewItems(site)) want = NEW_ITEMS_VERSION;
+  else if (raise || v === NEW_ITEMS_VERSION) want = FORMAT_VERSION;
+  if (want === v) return site;
+  return { ...site, 形の版: want };
 }
 
 // ---------- 作る小さな関数 ----------

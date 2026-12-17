@@ -62,7 +62,7 @@ test('KT-2 古い鍵を消す script は、形で見て、script のある全部
   for (const 試し of [false, true]) {
     const files = collect({ origin: MAIN, 試し }).files;
     for (const f of files) {
-      if (!f.道.endsWith('.html') || f.道 === 'canvas.html') continue;
+      if (!f.道.endsWith('.html') || f.道 === 'canvas.html' || f.道 === 'pv.html') continue; // 窓とプレビューの枠は砂場の中(保存に届かない)
       const t = f.データ.toString('utf8');
       if (/<script/i.test(t)) assert.equal(t.search(/<script/i), t.indexOf(WIPE), `${f.道}(試し=${試し}): 最初の script が古い鍵を消す script`);
     }

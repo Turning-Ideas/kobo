@@ -93,3 +93,40 @@
 .pp-checkrow { display: flex; align-items: center; gap: 6px; min-height: 32px; font-size: 14px; }
 .pp-checkrow[hidden] { display: none; }
 .pp-check { width: 18px; height: 18px; margin: 0; }
+
+/* 形(書き戻し 2 の 2-2): 8 つの小さい絵が 4 つずつ並ぶ。選んだ形は、色の地に白い絵。絵の形は editor.css の .v4-shape-ic */
+.pp-shapes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.pp-shape { display: flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 0; background: #fff; border: 1px solid var(--pp-line); border-radius: 6px; cursor: pointer; }
+.pp-shape:hover:not(:disabled) { background: #e8edf7; }
+.pp-shape:focus-visible { outline: 3px solid var(--pp-focus); outline-offset: 2px; }
+.pp-shape[aria-pressed="true"] { background: var(--pp-accent); border-color: var(--pp-accent); }
+.pp-shape[aria-pressed="true"] .v4-shape-ic { background: #fff; }
+.pp-shape:disabled { background: #e9ecf2; cursor: not-allowed; }
+
+/* 字の形の一覧(書き戻し 2 の 2-3・単位 Z5。font-list.js)。色は今の変数だけ。押す所は 44px 以上・字は 14px 以上 */
+.pp-face { display: block; min-width: 0; }
+.pp-face-open { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 44px; padding: 8px 10px; font: inherit; font-size: 16px; color: var(--pp-ink); background: #fff; border: 1px solid var(--pp-line); border-radius: 6px; cursor: pointer; text-align: left; }
+.pp-face-open:hover:not(:disabled) { background: #e8edf7; }
+.pp-face-open:disabled { color: #5d6678; background: #e9ecf2; cursor: not-allowed; }
+.pp-face-cur { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-face-mark { flex: none; width: 8px; height: 8px; margin: 0 4px 4px; border-right: 2px solid var(--pp-muted); border-bottom: 2px solid var(--pp-muted); transform: rotate(45deg); }
+.pp-face-open[aria-expanded="true"] .pp-face-mark { margin: 4px 4px 0; transform: rotate(225deg); }
+.pp-face-body { margin-top: 6px; display: grid; gap: 6px; min-width: 0; }
+.pp-face-q { display: block; width: 100%; min-height: 44px; padding: 8px 10px; font: inherit; font-size: 14px; color: var(--pp-ink); background: #fff; border: 1px solid var(--pp-line); border-radius: 6px; }
+.pp-face-cats { display: flex; flex-wrap: wrap; gap: 4px; }
+.pp-face-cat { min-height: 44px; min-width: 44px; padding: 4px 8px; font: inherit; font-size: 14px; color: var(--pp-ink); background: #fff; border: 1px solid var(--pp-line); border-radius: 6px; cursor: pointer; }
+.pp-face-cat[aria-pressed="false"]:hover:not(:disabled) { background: #e8edf7; }
+.pp-face-cat[aria-pressed="true"] { color: #fff; background: var(--pp-accent); border-color: var(--pp-accent); }
+.pp-face-list { max-height: 300px; overflow-y: auto; border: 1px solid var(--pp-line); border-radius: 6px; background: #fff; }
+.pp-face-row { display: grid; gap: 0; width: 100%; min-height: 44px; padding: 6px 10px; font: inherit; color: var(--pp-ink); background: #fff; border: 0; border-bottom: 1px solid #e3e7ef; border-radius: 0; cursor: pointer; text-align: left; }
+.pp-face-row:last-child { border-bottom: 0; }
+.pp-face-row[aria-pressed="false"]:hover:not(:disabled) { background: #e8edf7; }
+.pp-face-row[aria-pressed="true"] { color: #fff; background: var(--pp-accent); }
+.pp-face-sample { min-width: 0; font-size: 18px; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-face-name { min-width: 0; font-size: 14px; line-height: 1.4; color: var(--pp-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-face-row[aria-pressed="true"] .pp-face-name { color: #fff; }
+.pp-face-none { font-size: 14px; color: var(--pp-muted); padding: 10px 2px; }
+.pp-face-open:focus-visible, .pp-face-q:focus-visible, .pp-face-cat:focus-visible { outline: 3px solid var(--pp-focus); outline-offset: 2px; }
+.pp-face-row:focus-visible { outline: 3px solid var(--pp-focus); outline-offset: -3px; }
+.pp-face-open:disabled .pp-face-mark { border-color: #5d6678; }
+.pp-fieldset:disabled .pp-face-row, .pp-fieldset:disabled .pp-face-cat { cursor: not-allowed; }

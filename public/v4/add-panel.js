@@ -15,7 +15,7 @@
 //        {ok:false, reason:'outside'|'tooDeep'}   (線を出さない)
 // freePlace(site, pageId, pt, rects, opt) -> {ok:true, parentId, left, top, box} か {ok:false, reason}   (Alt の「自由」。箱の左上からの距離)
 
-import { LIMITS, newElement, walkElements } from '../shared/model.mjs';
+import { LIMITS, SHAPE_NAMES, newElement, walkElements } from '../shared/model.mjs';
 import { NAMES, NOTICES } from './words.mjs';
 import { icon } from './icons.mjs';
 import { placeMode } from './place-mode.js';
@@ -192,6 +192,17 @@ const K = {
 // 自由で置く空の箱の、はじめの大きさ(px)
 export const EMPTY_BOX = Object.freeze({ w: 320, h: 160 });
 export const BASIC_KEYS = Object.freeze(['box', 'text', 'heading', 'image', 'button', 'qa']);
+// 図形(書き戻し 2 の 2-1・10-5): 形つきの箱。カードは 7 枚(四角は「箱」と同じなので作らない)。
+// SHAPE_IDS は model の SHAPE_NAMES と同じ順(四角・丸・三角・ひし形・五角形・六角形・星・矢印)。絵は CSS が data-shape の名前で描く(editor.css)
+export const SHAPE_IDS = Object.freeze(['rect', 'ell', 'tri', 'dia', 'pen', 'hex', 'star', 'arrow']);
+export const SHAPE_KEYS = Object.freeze(['shEll', 'shTri', 'shDia', 'shPen', 'shHex', 'shStar', 'shArrow']);
+export const SHAPE_BOX = Object.freeze({ w: 120, h: 120, fill: '#2563EB' }); // 置いた図形の はじめの大きさと塗りの色
+// カードのキー -> {id: 絵の名前, value: サイトに書く形の値}。図形のキーでなければ null
+export function shapeOfKey(key) {
+  const id = typeof key === 'string' && /^sh[A-Z]/.test(key) ? key.charAt(2).toLowerCase() + key.slice(3) : '';
+  const i = SHAPE_KEYS.includes(key) ? SHAPE_IDS.indexOf(id) : -1;
+  return i > 0 ? { id, value: SHAPE_NAMES[i] } : null;
+}
 export const SET_KEYS = Object.freeze(['setHeadText', 'setThreeBoxes', 'setImageText', 'setProductCard']);
 // 第 4 版 10 章: セクションのひな形(ワイヤーフレームの区切り)。押す・ページへ引く・作業スペースへ引く(足す欄と同じ手)
 export const SECTION_KEYS = Object.freeze(['secHeader', 'secHero', 'secMenu', 'secText', 'secButton', 'sec3d', 'secMap', 'secContact', 'secFooter']);
@@ -318,6 +329,8 @@ export function buildItem(key, nid, assets = []) {
       return mk(nid, key);
     case 'heading':
       return mk(nid, 'text', { content: { [K.text]: K.samHead, [K.level]: 'h2' } });
+    case 'shEll': case 'shTri': case 'shDia': case 'shPen': case 'shHex': case 'shStar': case 'shArrow': // 図形 = 形つきの箱(PC の見た目に 形・幅・高さ・背景)
+      return mk(nid, 'box', { look: pcOnly({ [K.shape]: shapeOfKey(key).value, [K.width]: SHAPE_BOX.w, [K.height]: SHAPE_BOX.h, [K.bg]: SHAPE_BOX.fill }) });
     case 'image':
       return image(null);
     case 'setHeadText': {
@@ -711,6 +724,14 @@ function h(tag, cls) {
   return e;
 }
 
+// 形の小さい絵(色の面を CSS の clip-path で切る。絵記号のファイルは使わない)
+function shapeIcon(id) {
+  const s = h('span', 'v4-shape-ic');
+  s.dataset.shape = id;
+  s.setAttribute('aria-hidden', 'true');
+  return s;
+}
+
 export function mount(studio) {
   studio.css('add-panel.css');
   const root = h('div', 'v4-add');
@@ -727,11 +748,19 @@ export function mount(studio) {
       card.dataset.add = key;
       card.setAttribute('aria-label', labelOf(key));
       const ic = h('span', 'v4-add-ic');
-      ic.append(icon(ICON_OF[key] || 'box'));
-      const name = h('span', 'v4-add-name');
-      name.textContent = labelOf(key);
-      card.append(ic, name);
-      const tipText = NOTICES['tip' + key.charAt(0).toUpperCase() + key.slice(1)];
+      const shape = shapeOfKey(key);
+      if (shape) { // 図形のカード: 絵は形そのもの。字は出さない(乗せると名前が出る)
+        grid.classList.add('v4-add-shapes');
+        card.classList.add('v4-add-shape');
+        ic.append(shapeIcon(shape.id));
+        card.append(ic);
+      } else {
+        ic.append(icon(ICON_OF[key] || 'box'));
+        const name = h('span', 'v4-add-name');
+        name.textContent = labelOf(key);
+        card.append(ic, name);
+      }
+      const tipText = shape ? labelOf(key) : NOTICES['tip' + key.charAt(0).toUpperCase() + key.slice(1)];
       if (tipText) {
         const tip = h('span', 'v4-add-tip');
         tip.setAttribute('aria-hidden', 'true');
@@ -869,7 +898,7 @@ export function mount(studio) {
         suppressClick = true; // the click that follows letting go is not an add
         const g = h('div', 'v4-add-ghost');
         g.setAttribute('aria-hidden', 'true');
-        g.append(icon(ICON_OF[key] || 'box'));
+        g.append(shapeOfKey(key) ? shapeIcon(shapeOfKey(key).id) : icon(ICON_OF[key] || 'box'));
         const n = h('span', 'v4-add-ghost-name');
         n.textContent = labelOf(key);
         g.append(n);
@@ -899,6 +928,7 @@ export function mount(studio) {
   }
 
   group('basic', BASIC_KEYS);
+  group('shapes', SHAPE_KEYS);
   group('sets', SET_KEYS);
   group('sections', SECTION_KEYS);
   group('ready', READY_KEYS);

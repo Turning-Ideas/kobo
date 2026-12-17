@@ -164,3 +164,13 @@ summary.out-sum { list-style: none; cursor: pointer; display: flex; align-items:
   .v4-ib, .v4-btn { transition: background-color 0.15s; }
 }
 .v4-out-row .out-title:focus { outline: none; }
+
+/* 形の小さい絵(書き戻し 2 の 2-1・2-2): 足す欄の図形のカードと、右の欄の「形」が使う。値は render.mjs の SHAPE_CLIP と同じ */
+.v4-shape-ic { display: block; flex: none; width: 18px; height: 18px; background: var(--muted); }
+.v4-shape-ic[data-shape="ell"] { clip-path: ellipse(50% 50%); }
+.v4-shape-ic[data-shape="tri"] { clip-path: polygon(50% 0,100% 100%,0 100%); }
+.v4-shape-ic[data-shape="dia"] { clip-path: polygon(50% 0,100% 50%,50% 100%,0 50%); }
+.v4-shape-ic[data-shape="pen"] { clip-path: polygon(50% 0,100% 38%,81% 100%,19% 100%,0 38%); }
+.v4-shape-ic[data-shape="hex"] { clip-path: polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%); }
+.v4-shape-ic[data-shape="star"] { clip-path: polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%); }
+.v4-shape-ic[data-shape="arrow"] { clip-path: polygon(0 30%,60% 30%,60% 0,100% 50%,60% 100%,60% 70%,0 70%); }

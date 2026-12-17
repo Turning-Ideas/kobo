@@ -65,6 +65,14 @@
   Content-Security-Policy: default-src 'none'; script-src 'sha256-{{窓の指紋}}'; style-src 'self'; img-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox allow-scripts
   X-Frame-Options: SAMEORIGIN
 
+/pv.html
+  Content-Security-Policy: default-src 'none'; script-src 'self' blob:; style-src blob:; img-src blob:; font-src blob:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox allow-scripts
+  X-Frame-Options: SAMEORIGIN
+
+/pv
+  Content-Security-Policy: default-src 'none'; script-src 'self' blob:; style-src blob:; img-src blob:; font-src blob:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox allow-scripts
+  X-Frame-Options: SAMEORIGIN
+
 /*.svg
   Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; sandbox; base-uri 'none'; form-action 'none'; frame-ancestors 'self'
   X-Frame-Options: SAMEORIGIN

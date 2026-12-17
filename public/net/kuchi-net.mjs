@@ -16,7 +16,7 @@
 //     origin … 今の出どころ(省くと location.origin)。partExists が同じ出どころだけ通すために見る
 //     makeUrl(blob)/revokeUrl(道) … blob の道の作り方(省くと URL.createObjectURL)
 //   kuchi … 画面が使う物。名前つきの関数も同じ物: listSites createSite openSite saveSite opened listBackups openBackupAsNew
-//     exportSite addImage hideImage preview saveAsNew listTemplates openTemplate imageUrl imageBlob partExists saveToFile openFromFile
+//     exportSite addImage hideImage preview saveAsNew listTemplates openTemplate imageUrl imageBlob partExists saveToFile openFromFile motionBytes kitBytes
 //   kuchi の足した物(ネット版だけ):
 //     kuchi.sagyou … 作業中の倉庫(N17 が claim()・summary()・clear() に使う)
 //     kuchi.倉庫の様子() … 最後に倉庫へ書いた結果 { ok:true } か { ok:false, 理由, … }(帯を出すかを N17 が見る)。まだ書いていなければ null
@@ -41,12 +41,12 @@ import { createSagyou } from './sagyou.mjs';
 import { checkImage, LIMITS as IMAGE_LIMITS } from '../core/image-core.mjs';
 import { NET_LIMITS } from '../core/net-limits.mjs';
 import { planTemplate, TEMPLATE_NAMES } from '../core/template-core.mjs';
-import { planExport, KIT_NAME } from '../core/export-core.mjs';
+import { planExport, KIT_NAME, FONT_SRC, prefetchFonts } from '../core/export-core.mjs';
 import { makeZip } from '../core/zip.mjs';
 import { buildSaveHtml } from '../core/save-view.mjs';
 import { readSaveHtml, checkSaveSize, SITE_BYTES } from '../core/save-data.mjs';
 import { stripMeta } from '../core/strip-meta.mjs';
-import { checkSite, newSite, newId, LIMITS as MODEL_LIMITS } from '../shared/model.mjs';
+import { checkSite, newSite, newId, LIMITS as MODEL_LIMITS, stampFormatVersion } from '../shared/model.mjs';
 import { renderSite } from '../shared/render.mjs';
 
 export const MODE = 'net';
@@ -171,7 +171,7 @@ export function createKuchi({ sagyou, fetchFn: fetchOpt, origin, now = () => new
     const c = await ensure(id);
     if (!c) return missing();
     if (c.site.保存の番号 !== 元の番号) return fail(409, 'ほかのタブで先に保存されています。開き直してください', { 今の番号: c.site.保存の番号 });
-    const next = { ...incoming, id, 作った日時: c.site.作った日時, 保存した日時: now(), 保存の番号: c.site.保存の番号 + 1, 絵: c.site.絵 };
+    const next = stampFormatVersion({ ...incoming, id, 作った日時: c.site.作った日時, 保存した日時: now(), 保存の番号: c.site.保存の番号 + 1, 絵: c.site.絵 }, { raise: false }); // 版: 形を使えば 3・使わない 3 は 2(書き戻し 2 の 10-4)
     const r = checkSite(next);
     if (!r.ok) return fail(r.新しい版 ? 422 : 400, r.新しい版 ? '新しい版の道具で作られたサイトです' : '保存できない形です', { errors: brief(r.errors) });
     c.site = next;
@@ -192,7 +192,7 @@ export function createKuchi({ sagyou, fetchFn: fetchOpt, origin, now = () => new
     if (!c) return missing();
     const base = typeof 名前 === 'string' && 名前.trim() ? 名前.trim() : `${String(incoming.名前 || c.site.名前 || 'サイト')}(このタブの形)`;
     const t = now();
-    const site = { ...incoming, id: newId(), 名前: Array.from(base).slice(0, MODEL_LIMITS.名前字数).join(''), 作った日時: t, 保存した日時: t, 保存の番号: 1, 絵: structuredClone(c.site.絵) };
+    const site = stampFormatVersion({ ...incoming, id: newId(), 名前: Array.from(base).slice(0, MODEL_LIMITS.名前字数).join(''), 作った日時: t, 保存した日時: t, 保存の番号: 1, 絵: structuredClone(c.site.絵) }, { raise: false });
     const r = checkSite(site);
     if (!r.ok) return fail(r.新しい版 ? 422 : 400, r.新しい版 ? '新しい版の道具で作られたサイトです' : '残せない形です', { errors: brief(r.errors) });
     const blobs = new Map();
@@ -318,6 +318,8 @@ export function createKuchi({ sagyou, fetchFn: fetchOpt, origin, now = () => new
         }
       }
       const imgs = await bytesOf(c.blobs);
+      // 字の形(Z4): 使う字の物だけ、同じ出どころから先に読む(字を使わないサイトは、何も読まない)
+      const readFont = pre ? await prefetchFonts({ rendered: pre, fetchFont: async (rel) => (await fontBytes(rel)).body, kitTexts: [...kits.values()].map((b) => new TextDecoder().decode(b)) }) : () => null;
       const core = planExport({
         site,
         render: () => { if (preErr) throw preErr; return pre; },
@@ -325,6 +327,7 @@ export function createKuchi({ sagyou, fetchFn: fetchOpt, origin, now = () => new
         readKit: (n) => kits.get(n) ?? null,
         readImage: (f) => imgs.get(f) ?? null,
         strip: stripMeta,
+        readFont,
       });
       if (!core.ok) return reply(core.status, { ok: false, status: core.status, message: core.message, ...(core.errors ? { errors: core.errors } : {}) });
       const names = [...core.plan.keys()].sort();
@@ -400,6 +403,27 @@ export function createKuchi({ sagyou, fetchFn: fetchOpt, origin, now = () => new
     } catch { return { ok: false, status: 0, body: null }; }
   }
 
+  // プレビューの枠(Z6)が使う: 動きの部品・部品の JS の中身(バイト)。同じ出どころの決まった道だけ。PC 版の口と同じ名前・同じ返事
+  async function staticBytes(r) {
+    if (!r || !r.ok) return { ok: false, status: r ? r.status : 0, body: null };
+    return { ok: true, status: r.status, body: new Uint8Array(await r.arrayBuffer()) };
+  }
+  async function motionBytes() {
+    try { return await staticBytes(await fetchFn('/shared/motion.js')); } catch { return { ok: false, status: 0, body: null }; }
+  }
+  async function kitBytes(name) {
+    const n = String(name);
+    if (!KIT_NAME.test(n)) return { ok: false, status: 404, body: null };
+    try { return await staticBytes(await fetchFn(`/kits/${n}.js`)); } catch { return { ok: false, status: 0, body: null }; }
+  }
+
+  // 字の形(Z4): 字の名簿の物(face.json・LICENSE・woff2)。同じ出どころの決まった形の道だけ
+  async function fontBytes(rel) {
+    const r = String(rel);
+    if (!FONT_SRC.test(r)) return { ok: false, status: 404, body: null };
+    try { return await staticBytes(await fetchFn(`/fonts/${r}`)); } catch { return { ok: false, status: 0, body: null }; }
+  }
+
   function release(道) {
     if (loose.delete(道)) rmUrl(道);
   }
@@ -437,12 +461,12 @@ export function createKuchi({ sagyou, fetchFn: fetchOpt, origin, now = () => new
     openBackupAsNew: async () => NONE(),
     exportSite, addImage, hideImage,
     preview: async () => NONE(),
-    saveAsNew, listTemplates, openTemplate, imageUrl, imageBlob, partExists, saveToFile, openFromFile,
+    saveAsNew, listTemplates, openTemplate, imageUrl, imageBlob, partExists, saveToFile, openFromFile, motionBytes, kitBytes, fontBytes,
   });
 }
 
 export const kuchi = createKuchi();
 export const {
   listSites, createSite, openSite, saveSite, opened, listBackups, openBackupAsNew, exportSite, addImage,
-  hideImage, preview, saveAsNew, listTemplates, openTemplate, imageUrl, imageBlob, partExists, saveToFile, openFromFile,
+  hideImage, preview, saveAsNew, listTemplates, openTemplate, imageUrl, imageBlob, partExists, saveToFile, openFromFile, motionBytes, kitBytes, fontBytes,
 } = kuchi;

@@ -10,7 +10,7 @@
 //   種類名 / READABLE_RATIO(4.5) / COMMA_LIMIT(3)
 // ここで見ない物(Chrome の窓で測る。単位 21 の画面側): 横にはみ出して切れる物・隠れたボタン。
 
-import { LIMITS } from './model.mjs';
+import { LIMITS, SHAPE_NAMES } from './model.mjs';
 
 export const 種類名 = Object.freeze({
   説明なし: '説明の無い絵',
@@ -18,6 +18,7 @@ export const 種類名 = Object.freeze({
   大見出しなし: '大見出しの無いページ',
   読点が多い: '「、」が多い文',
   読みにくい色: '読みにくい色の字',
+  形で切れる: '中身が切れる形の箱', // 書き戻し 2 の 2-2: 形つきの箱に子がある(形の外にはみ出た所は切れる)
 });
 
 export const READABLE_RATIO = 4.5; // これより小さいと知らせる(4.5 ちょうどは出さない)
@@ -166,6 +167,13 @@ export function 気をつける事(site) {
           const k = c.リンク;
           const lost = (k.ページ !== undefined && !pageIds.has(k.ページ)) || (k.箱 !== undefined && !boxIds.has(k.箱));
           if (lost) list.push({ 場所: at, 種類: 種類名.切れたリンク, 文: `${pname}に、行き先が無いリンクがあります。消したページか、消した飛び先(名前を外した物)を指しています。` });
+        }
+        // 形つきの箱(四角以外)に子がある: 形の外にはみ出た所は切れる(形は PC の値だけ)
+        if (el.種類 === 'box' && Array.isArray(el.子) && el.子.length > 0) {
+          const shape = isObj(el.見た目) && isObj(el.見た目.pc) ? el.見た目.pc.形 : undefined;
+          if (typeof shape === 'string' && shape !== SHAPE_NAMES[0] && SHAPE_NAMES.includes(shape)) {
+            list.push({ 場所: at, 種類: 種類名.形で切れる, 文: `${pname}に、形で切り抜いた箱の中に物があります。形からはみ出た所は切れます。` });
+          }
         }
         if (el.種類 === 'text' && c.見出しの段 === 'h1') hasH1 = true;
         if ((el.種類 === 'text' || el.種類 === 'button') && typeof c.字 === 'string') {

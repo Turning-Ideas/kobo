@@ -128,6 +128,29 @@ test('入れ子の箱: 中の px の箱だけ直す', () => {
   assert.deepEqual(plan, [{ id: 'e2', height: 250 }]);
 });
 
+test('形が四角以外の箱(丸・星 など)は伸ばさない(比を保つ物)。形なし・「四角」は今までどおり伸ばす', () => {
+  const mk = (shape) => {
+    const s = newSite('試験', { id: 'abcdefghij12', now: '2026-12-08T10:00:00+09:00' });
+    s.ページ[0].中身.子 = [
+      { id: 'e2', 種類: 'box', 中身: {}, 見た目: { pc: { 高さ: 100, ...(shape ? { 形: shape } : {}) } }, 子: [
+        { id: 'e3', 種類: 'text', 中身: { 字: 'あ', 見出しの段: 'p' }, 見た目: { pc: { 位置: '自由', 置く所: { 左: 0, 上: 0 } } } },
+      ] },
+    ];
+    return s;
+  };
+  const rects = (s) => ({ [rootId(s)]: R(0, 400), e2: R(10, 100), e3: R(10, 250) });
+  for (const shape of ['丸', '三角', 'ひし形', '五角形', '六角形', '星', '矢印']) {
+    const s = mk(shape);
+    assert.equal(checkSite(s).ok, true, `${shape}: 試験のサイトの形が正しい`);
+    assert.deepEqual(planFit(s, pid(s), rects(s), pc), [], shape);
+  }
+  // 〔対照〕同じ測りで、形なし・「四角」は伸ばす(上の「空」が、測りのせいではない事)
+  for (const shape of [null, '四角']) {
+    const s = mk(shape);
+    assert.deepEqual(planFit(s, pid(s), rects(s), pc), [{ id: 'e2', height: 250 }], String(shape));
+  }
+});
+
 test('出した計画を入れた形が checkSite を通る・PC の高さだけ変わる(タブレットの差分は触らない)', () => {
   const s = base({ pc: { 高さ: 200 }, tablet: { 高さ: '中身に合わせる' } });
   const r = fit(rootId(s));

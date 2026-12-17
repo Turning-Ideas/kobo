@@ -5,23 +5,20 @@
 //   state(): 'saved' | 'dirty' | 'saving' | 'failed' | 'conflict' | 'readonly' / saveNow() -> Promise<bool> / isDirty()
 //   setTimer / clearTimer は試験用(省くと globalThis の setTimeout / clearTimeout)。
 
-import { FORMAT_VERSION } from '../shared/model.mjs';
+import { stampFormatVersion } from '../shared/model.mjs';
 
 const K = {
-  fmt: String.fromCodePoint(0x5f62, 0x306e, 0x7248),                 // 形の版
   kind: String.fromCodePoint(0x7a2e, 0x985e),                      // 種類(history の知らせの種類)
   savedNo: String.fromCodePoint(0x4fdd, 0x5b58, 0x306e, 0x756a, 0x53f7), // 保存の番号
 };
 
 export const SAVE_DELAY = 2000;
 
-// 保存する時に送る形に、新しい画面が書く版(FORMAT_VERSION=2)を書く。版 1 のサイトも開けて、保存すると版 2 になる(設計書 3-1・W25)。
-// 履歴の中の形は書きかえない(写しを返す)。版が同じか新しければ、そのまま返す(新しい版を古くしない)。
+// 保存する時に送る形に、版を書く。新しい項目(形)を使ったサイトだけ 3、使っていなければ 2(設計書 書き戻し 2 の 10-4)。
+// 版 1 のサイトも開けて、保存すると 2 になる(3-1・W25)。使わなくなった版 3 は 2 に戻る。知らない新しい版(4 から)は触らない。
+// 履歴の中の形は書きかえない(写しを返す)。決め方は model.mjs の stampFormatVersion(サーバー・ネット版と同じ関数)。
 export function stampVersion(site) {
-  if (!site || typeof site !== 'object' || Array.isArray(site)) return site;
-  const v = site[K.fmt];
-  if (Number.isInteger(v) && v >= FORMAT_VERSION) return site;
-  return { ...site, [K.fmt]: FORMAT_VERSION };
+  return stampFormatVersion(site);
 }
 
 export function createSaver({ history, id, base, api, delay = SAVE_DELAY, onState = () => {}, readOnly = false, setTimer, clearTimer }) {

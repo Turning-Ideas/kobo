@@ -26,19 +26,37 @@ export const SAVE_LIMIT = 5 * 1024 * 1024; // 保存の上限 5MB【案】
 // 窓の札(設計書 4-6 の 2。1 字も変えない)。@N は返事ごとの乱数に置きかえる
 export const CANVAS_CSP = "default-src 'none'; script-src 'nonce-@N'; style-src 'self'; img-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox allow-scripts";
 
+// プレビューの枠の札(設計書 第 4 版 書き戻し 2 の 10-2。1 字も変えない)。外の住所は無い。blob: は、枠が受けた中身から自分で作った物だけ
+export const PV_CSP = "default-src 'none'; script-src 'self' blob:; style-src blob:; img-src blob:; font-src blob:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox allow-scripts";
+// プレビューの枠の係(/pv-agent.js)は、砂場の枠(出どころ null)が読む。ブラウザは、その読む頼みに「よそのサイトから(cross-site)」と書く。
+// GET・HEAD の /pv-agent.js で、頼みの種類が no-cors・読みこむ物が script・Origin の頭が無い形に限って、その 1 項目を見ない形で確かめる(下見と同じ考え方)。
+// 係の JS は秘密を持たない(だれが読んでも同じ字)。ほかの確かめ(この PC の中か・中継の印・Host)は全部そのまま。
+export const PV_AGENT_PATH = '/pv-agent.js';
+export function pvAgentReadView(req) {
+  if ((req.method !== 'GET' && req.method !== 'HEAD') || req.url !== PV_AGENT_PATH) return null;
+  if (req.headers['sec-fetch-site'] !== 'cross-site') return null; // ふつうの確かめで足りる
+  if (req.headers['sec-fetch-mode'] !== 'no-cors' || req.headers['sec-fetch-dest'] !== 'script' || req.headers.origin !== undefined) return null;
+  const headers = { ...req.headers };
+  delete headers['sec-fetch-site'];
+  return { socket: req.socket, method: req.method, headers };
+}
+
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif',
   '.mp4': 'video/mp4', '.webm': 'video/webm', // 動画(第 4 版 11 章)
+  '.woff2': 'font/woff2', // 字の形(public/fonts/。設計書 第 4 版 書き戻し 2 の 10-3)
 };
 const IMG_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.mp4', '.webm']);
-const PREVIEW_EXT = new Set(['.html', '.css', '.js', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.mp4', '.webm']); // 下見に .json は出さない
+const PREVIEW_EXT = new Set(['.html', '.css', '.js', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.mp4', '.webm', '.woff2']); // 下見に .json は出さない(.woff2 = 字の形。Z4)
 // 下見の札: 既定の札に sandbox allow-scripts を足す(出どころが null になり、道具の保存の口へ届かない)
 export const PREVIEW_CSP = `${DEFAULT_CSP}; sandbox allow-scripts`;
 
 // 下見の道か(GET・HEAD の /preview/<12 字>/…)。handler と、下見だけの確かめの入口の両方が、同じ決め方を使う
 const PREVIEW_PATH = /^\/preview\/([a-z0-9]{12})(\/.*)$/;
+const PREVIEW_FONT = /^\/preview\/[a-z0-9]{12}\/fonts\/[a-z0-9-]{1,40}--[a-z0-9-]{1,40}\.woff2$/; // 下見の中の字のファイル(書き出しと同じ道)
+const FONT_LICENSE = /^\/fonts\/([a-z0-9-]{1,40})\/LICENSE$/; // 字の形のライセンスの文(拡張子が無いので、ここで名前を決めて出す)
 const PREVIEW_DESTS = new Set(['document', 'style', 'script', 'image']); // 下見のページが読みこむ物の種類だけ(frame・embed・object などは通さない)
 export function previewPathOf(method, url) {
   if (method !== 'GET' && method !== 'HEAD') return null;
@@ -55,6 +73,14 @@ export function previewReadView(req) {
   if (req.headers['sec-fetch-site'] !== 'cross-site') return null; // ふつうの確かめで足りる
   const mode = req.headers['sec-fetch-mode'];
   const dest = req.headers['sec-fetch-dest'];
+  // 字の形(Z4): ブラウザは、字のファイルをいつも「中身を読む頼み(cors)」で読み、出どころ null のページは Origin: null と書く。
+  // 下見の fonts/ の .woff2 で、その形(cors・font・Origin が null)の時だけ、上と同じく 1 項目を見ない形で確かめる
+  if (dest === 'font') {
+    if (mode !== 'cors' || req.headers.origin !== 'null' || !PREVIEW_FONT.test(String(req.url).split('?')[0])) return null;
+    const h = { ...req.headers };
+    delete h['sec-fetch-site'];
+    return { socket: req.socket, method: req.method, headers: h };
+  }
   if ((mode !== 'navigate' && mode !== 'no-cors') || req.headers.origin !== undefined || !PREVIEW_DESTS.has(dest)) return null;
   const headers = { ...req.headers };
   delete headers['sec-fetch-site'];
@@ -90,6 +116,14 @@ export async function start({ port = DEFAULT_PORT, outDir = startOutDir(), publi
   let server;
   const canvasFiles = new Set(['canvas.html', 'canvas-agent.js'].map((n) => path.resolve(pubDir, n).toLowerCase()));
   const isCanvasFile = (f) => canvasFiles.has(path.resolve(f).toLowerCase());
+  const pvFile = path.resolve(pubDir, 'pv.html').toLowerCase();
+  const isPvFile = (f) => path.resolve(f).toLowerCase() === pvFile;
+  // プレビューの枠のページ: 決まった札(PV_CSP)で返す。枠に入れてよいのは、同じ出どころの画面だけ
+  function sendPv(res) {
+    res.setHeader('Content-Security-Policy', PV_CSP);
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    send(res, 200, TYPES['.html'], fs.readFileSync(path.join(pubDir, 'pv.html')));
+  }
   const netRoot = path.resolve(pubDir, 'net').toLowerCase(); // ネット版の部品(public/net/)は、PC の工房では出さない(設計書 N14)
   const isNetFile = (f) => { const r = path.resolve(f).toLowerCase(); return r === netRoot || r.startsWith(netRoot + path.sep); };
 
@@ -255,6 +289,8 @@ export async function start({ port = DEFAULT_PORT, outDir = startOutDir(), publi
       const rel = m[2].endsWith('/') ? m[2] + 'index.html' : m[2];
       res.setHeader('Content-Security-Policy', PREVIEW_CSP);
       res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin'); // 出どころ null の下見のページが、自分の css・絵・js を読めるように。この道の返事だけ
+      // 字のファイルだけ: 出どころ null のページが読めるように「どこからでも読める印」を付ける(中身は配られている字。秘密は無い。設計書 10-3)
+      if (PREVIEW_FONT.test(pathname)) res.setHeader('Access-Control-Allow-Origin', '*');
       return sendFile(res, dir && safeJoin(dir, rel), { onlyExt: PREVIEW_EXT }) ? undefined : notFound(res);
     }
     // 入れかえ(W25): 「/」と「/index.html」は新しい画面(/v4/)へ送る。古い道 /?site=<id> は、同じサイトを新しい画面で開く
@@ -265,12 +301,21 @@ export async function start({ port = DEFAULT_PORT, outDir = startOutDir(), publi
       return res.end();
     }
     if (req.url === '/canvas.html') return sendCanvas(res); // 完全一致の時だけ窓の札(?x や /x つきは、下で守りの部品の既定のまま)
+    if (req.url === '/pv.html') return sendPv(res); // 完全一致の時だけ枠の札(ほかの書き方は、下で出さない)
+    if (req.url === PV_AGENT_PATH) res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin'); // 出どころ null の枠が、自分の係を読めるように。この道の返事だけ
+    if ((m = FONT_LICENSE.exec(pathname))) { // 字の形のライセンスの文(プレビューの計画が、書き出しと同じ中身を作るために読む)
+      const dir = safeJoin(path.join(pubDir, 'fonts'), m[1]);
+      const lic = dir && safeJoin(dir, 'LICENSE');
+      let buf = null;
+      try { buf = lic && fs.statSync(lic).isFile() ? fs.readFileSync(lic) : null; } catch { buf = null; }
+      return buf ? send(res, 200, 'text/plain; charset=utf-8', buf) : notFound(res);
+    }
     const low = pathname.toLowerCase();
-    if (low === '/canvas-agent.js' || low.startsWith('/canvas.html')) return notFound(res); // 窓の JS は単独で読ませない・窓の型は完全一致の道だけ
+    if (low === '/canvas-agent.js' || low.startsWith('/canvas.html') || low.startsWith('/pv.html')) return notFound(res); // 窓の JS は単独で読ませない・窓の型は完全一致の道だけ
     // 道具の画面: public/ だけ
     const file = urlToFile(pubDir, pathname.endsWith('/') ? pathname + 'index.html' : pathname);
     // 道を 2 回デコードされても(%252D・/./ など)、出るファイルが窓の 2 つなら出さない(道の字ではなく、出るファイルで見る)
-    if (file && (isCanvasFile(file) || isNetFile(file))) return notFound(res);
+    if (file && (isCanvasFile(file) || isNetFile(file) || isPvFile(file))) return notFound(res);
     return sendFile(res, file) ? undefined : notFound(res);
   }
 
@@ -279,7 +324,7 @@ export async function start({ port = DEFAULT_PORT, outDir = startOutDir(), publi
   const mamoriEntry = server.listeners('request')[0];
   server.removeAllListeners('request');
   server.on('request', (req, res) => {
-    const view = previewPathOf(req.method, req.url) ? previewReadView(req) : null;
+    const view = previewPathOf(req.method, req.url) ? previewReadView(req) : pvAgentReadView(req);
     if (!view) return mamoriEntry(req, res);
     setSecurityHeaders(res, {});
     const bad = checkRequest(view, { port: server.address().port });

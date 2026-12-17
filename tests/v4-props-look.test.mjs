@@ -686,3 +686,129 @@ test('W13-2k サイトの字は textContent だけ: <b> を含む字も、その
   const un = P.mount(makeStudio().studio, doc);
   assert.equal(typeof un.unmount, 'function');
 });
+
+// ====================================================================
+// 3) 字の形の一覧(書き戻し 2 の 2-3・単位 Z5)。行の決まりは tests/z5-font-list.test.mjs
+// ====================================================================
+const faceBox = (root, scope) => root.find((n) => n.dataset && n.dataset.face === scope)[0];
+const faceOpen = (box) => box.find((n) => n.dataset && n.dataset.role === 'face-open')[0];
+const faceRows = (box) => box.find((n) => n.dataset && n.dataset.role === 'face-row');
+const faceRow = (box, value) => faceRows(box).find((n) => n.dataset.value === value);
+const pressed = (box) => faceRows(box).filter((n) => n.attrs['aria-pressed'] === 'true').map((n) => n.dataset.value);
+
+test('Z5-6 字の形: 押すと一覧が開く(全部 12 行)。選ぶと値が入り、一覧は開いたまま。「サイト全体と同じ」で元に戻る。戻す 1 回で元に戻る', () => {
+  const doc = fakeDoc();
+  const m = makeStudio({ sel: 'e2' }); P.mount(m.studio, doc);
+  const root = () => m.added[0][1];
+  const row = rowOf(root(), '字の形');
+  assert.equal(inputOf(row).attrs.type, 'search', '今までの select は無い(さがす欄だけ)');
+  let box = faceBox(root(), 'el');
+  const body = () => box.find((n) => n.dataset && n.dataset.role === 'face-body')[0];
+  assert.equal(body().hidden, true, 'はじめは閉じている');
+  assert.equal(faceOpen(box).textContent, NOTICES.fnSame);
+  fire(faceOpen(box), 'click');
+  assert.equal(body().hidden, false);
+  assert.equal(faceOpen(box).attrs['aria-expanded'], 'true');
+  assert.equal(faceRows(box).length, 12);
+  assert.deepEqual(pressed(box), [''], '何も決めていない時は「同じ」に印');
+  const before = m.h.get();
+  fire(faceRow(box, 'zen-maru-gothic'), 'click');
+  assert.equal(el(m.h.get(), 'e2').見た目.pc.字の形, 'zen-maru-gothic');
+  assert.equal(checkSite(m.h.get()).ok, true);
+  box = faceBox(root(), 'el');
+  assert.equal(body().hidden, false, '選んでも開いたまま');
+  assert.deepEqual(pressed(box), ['zen-maru-gothic']);
+  assert.equal(faceOpen(box).textContent, 'Zen Maru Gothic');
+  // 続けて、今までの字(PC の字)も選べる
+  fire(faceRow(box, '明朝'), 'click');
+  assert.equal(el(m.h.get(), 'e2').見た目.pc.字の形, '明朝');
+  // 戻す 1 回で、1 つ前の字に戻る。一覧は開いたまま(作り直しても持ち越す)
+  m.h.undo();
+  assert.equal(el(m.h.get(), 'e2').見た目.pc.字の形, 'zen-maru-gothic');
+  box = faceBox(root(), 'el');
+  assert.equal(body().hidden, false, '戻したあとも開いたまま');
+  assert.deepEqual(pressed(box), ['zen-maru-gothic']);
+  // 「サイト全体と同じ」で、字の形が消える(元の形と同じ)
+  fire(faceRow(box, ''), 'click');
+  assert.deepEqual(m.h.get(), before, '元と同じ形');
+  assert.deepEqual(pressed(faceBox(root(), 'el')), ['']);
+  // 同じ行をもう一度押しても、戻すの段は増えない
+  const steps = () => { let n = 0; const h2 = m.h; while (h2.canUndo()) { h2.undo(); n++; } for (let i = 0; i < n; i++) h2.redo(); return n; };
+  const n0 = steps();
+  fire(faceRow(faceBox(root(), 'el'), ''), 'click');
+  assert.equal(steps(), n0);
+});
+
+test('Z5-7 字の形: 分類で絞る・名前でさがす・0 件の時は「見つかりません」。絞ったまま選べる', () => {
+  const doc = fakeDoc();
+  const m = makeStudio({ sel: 'e3' }); P.mount(m.studio, doc);
+  const box = faceBox(m.added[0][1], 'el');
+  fire(faceOpen(box), 'click');
+  const none = box.find((n) => n.dataset && n.dataset.role === 'face-none')[0];
+  const q = box.find((n) => n.dataset && n.dataset.role === 'face-q')[0];
+  const cat = (name) => box.find((n) => n.dataset && n.dataset.cat === name)[0];
+  assert.equal(box.find((n) => n.dataset && n.dataset.cat !== undefined).length, 7, 'すべて + 分類 6 つ');
+  fire(cat('欧文'), 'click');
+  assert.deepEqual(faceRows(box).map((n) => n.dataset.value), ['inter', 'montserrat']);
+  assert.equal(cat('欧文').attrs['aria-pressed'], 'true');
+  assert.equal(none.hidden, true);
+  type(q, 'MONTS');
+  assert.deepEqual(faceRows(box).map((n) => n.dataset.value), ['montserrat']);
+  fire(faceRows(box)[0], 'click');
+  assert.equal(el(m.h.get(), 'e3').見た目.pc.字の形, 'montserrat');
+  assert.deepEqual(faceRows(box).map((n) => n.dataset.value), ['montserrat'], '選んでも、絞りはそのまま');
+  type(q, 'zzz');
+  assert.equal(faceRows(box).length, 0);
+  assert.equal(none.hidden, false);
+  assert.equal(none.textContent, NOTICES.fnNone);
+  type(q, '');
+  fire(cat(''), 'click');
+  assert.equal(faceRows(box).length, 12);
+});
+
+test('Z5-8 サイト全体の字の形: ページのいちばん外の箱を選んだ時だけ出る。選ぶとサイトの値が入り、戻す 1 回で元に戻る。「標準」でキーごと消える', () => {
+  const doc = fakeDoc();
+  const s0 = site();
+  const rootId = s0.ページ[0].中身.id;
+  const m = makeStudio({ sel: 'e2' }); P.mount(m.studio, doc);
+  const root = () => m.added[0][1];
+  assert.equal(faceBox(root(), 'site'), undefined, '字の物を選んでいる時は出ない');
+  m.select(rootId);
+  let box = faceBox(root(), 'site');
+  assert.ok(box, 'いちばん外の箱で出る');
+  assert.ok(root().find((n) => n.dataset && n.dataset.group === 'siteface')[0].textContent.includes(NOTICES.fnSite));
+  assert.equal(faceOpen(box).textContent, NAMES.fnStd);
+  fire(faceOpen(box), 'click');
+  const before = m.h.get();
+  fire(faceRow(box, 'zen-old-mincho'), 'click');
+  assert.equal(m.h.get().字の形, 'zen-old-mincho');
+  assert.equal(checkSite(m.h.get()).ok, true);
+  assert.equal(P.siteFace(m.h.get()), 'zen-old-mincho');
+  assert.deepEqual(pressed(faceBox(root(), 'site')), ['zen-old-mincho']);
+  // 物の字の形の「同じ」の行に、サイト全体の字の名前が出る
+  m.select('e2');
+  const elBox = faceBox(root(), 'el');
+  fire(faceOpen(elBox), 'click');
+  assert.ok(faceRow(elBox, '').textContent.includes('Zen Old Mincho'));
+  // 戻す 1 回で元に戻る
+  m.select(rootId);
+  m.h.undo();
+  assert.deepEqual(m.h.get(), before);
+  assert.equal(Object.hasOwn(m.h.get(), '字の形'), false);
+  box = faceBox(root(), 'site');
+  assert.deepEqual(pressed(box), [''], '一覧は開いたまま、印は「標準」');
+  // 「標準」= キーごと消す
+  fire(faceRow(box, '等幅'), 'click');
+  assert.equal(m.h.get().字の形, '等幅');
+  fire(faceRow(faceBox(root(), 'site'), ''), 'click');
+  assert.equal(Object.hasOwn(m.h.get(), '字の形'), false);
+  // 決まりの口: 知らない値は断る
+  assert.equal(P.checkSiteFace('Arial').ok, false);
+  assert.equal(P.checkSiteFace(undefined).ok, true);
+  // 見るだけの時は、積まない
+  const ro = makeStudio({ sel: rootId, readOnly: true }); P.mount(ro.studio, doc);
+  const rb = faceBox(ro.added[0][1], 'site');
+  fire(faceOpen(rb), 'click');
+  fire(faceRow(rb, 'montserrat'), 'click');
+  assert.equal(Object.hasOwn(ro.h.get(), '字の形'), false);
+});

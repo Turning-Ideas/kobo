@@ -957,7 +957,7 @@ function agentWorld({ nodes = [] } = {}) {
   const mk = (obj) => vm.runInContext(`(${JSON.stringify(obj)})`, ctx);
   const fire = (data) => { const ch = chans[0]; if (ch && typeof ch.port1.onmessage === 'function') ch.port1.onmessage({ data: mk(data) }); };
   const kinds = (k) => posted.map(([m]) => m).filter((m) => m.kind === k);
-  return { posted, L, D, fontL, attrs, els, fire, kinds, P, ctx, ros, execCalls };
+  return { posted, L, D, fontL, attrs, els, fire, kinds, P, ctx, ros, execCalls, chans };
 }
 const PAGE_N = (rev) => ({ kind: 'page', rev, html: '<div></div>', css: '', assets: {} });
 
@@ -1536,4 +1536,98 @@ test('N6 外すと落ちる: 管の送り口を「窓へ \'*\' 宛て」に戻�
   const back2 = agent.replace("port.onmessage = onParentMessage;", "window.addEventListener('message', onParentMessage);");
   assert.notEqual(back2, agent);
   assert.ok(/addEventListener\('message'/.test(back2) && !/addEventListener\('message'/.test(agent));
+});
+
+// ---------- 字の形(設計書 第 4 版 書き戻し 2 の 10-3・単位 Z4): 親が字の中身を手紙で渡し、窓が中身から字を作る ----------
+const FONT_DIR_Z4 = path.join(ROOT, 'public', 'fonts');
+const fontBytesZ4 = (log) => async (rel) => { log.push(rel); try { return { ok: true, status: 200, body: new Uint8Array(fs.readFileSync(path.join(FONT_DIR_Z4, rel))) }; } catch { return { ok: false, status: 404, body: null }; } };
+const waitFor = async (fn) => { for (let i = 0; i < 200 && !fn(); i++) await flush(); };
+
+test('Z4-窓1 親: 字の形を使ったページだけ、使う枚の中身(ArrayBuffer)を font の手紙で渡す。道や url( は渡さない。同じ枚は 2 回送らない。窓が入れかわると送り直す', async () => {
+  const site = samples()[0];
+  site.ページ[0].中身.子.push({ id: 'zf1', 種類: 'text', 中身: { 字: 'Hello', 見出しの段: 'p' }, 見た目: { pc: { 字の形: 'montserrat' } } });
+  const log = [];
+  const { c, posted, 工房 } = fakeCanvas(site, { fontBytes: fontBytesZ4(log) });
+  c.handle(ev(c.readyMsg()));
+  await waitFor(() => posted.some((p) => p.m.kind === 'font'));
+  const fonts = posted.filter((p) => p.m.kind === 'font');
+  assert.ok(fonts.length >= 1 && fonts.length <= 3, String(fonts.length));
+  for (const { m, o } of fonts) {
+    assert.equal(o, PORT_MARK, '管でだけ送る');
+    assert.deepEqual(Object.keys(m).sort(), ['buf', 'family', 'key', 'kind', 'range', 'weight']);
+    assert.equal(m.family, 'Montserrat');
+    assert.equal(m.weight, '400 700');
+    assert.match(m.key, /^montserrat\/v-[a-z-]+\.woff2$/);
+    assert.match(m.range, /^[U+0-9A-Fa-f, -]+$/);
+    assert.ok(m.buf instanceof ArrayBuffer && m.buf.byteLength === fs.statSync(path.join(FONT_DIR_Z4, m.key)).size);
+  }
+  const page = posted.find((p) => p.m.kind === 'page').m;
+  assert.ok(page.css.includes('font-family:"Montserrat",') && !page.css.includes('url(') && !page.css.includes('@font-face'));
+  assert.ok(log.every((r) => r.startsWith('montserrat/')), log.join());
+  assert.equal(c.状態().字の枚, fonts.length);
+  // 描き直しても、同じ枚は送らない・読み直さない
+  const n = posted.length; const asked = log.length;
+  工房.emit({ 種類: '形' }); c.renderNow();
+  await flush(); await flush(); await flush();
+  assert.equal(posted.slice(n).filter((p) => p.m.kind === 'font').length, 0);
+  assert.equal(log.length, asked);
+});
+
+test('Z4-窓2 親: 字の形を使わないサイトは、字を 1 回も読まず、font の手紙も送らない。字が読めなくても、ページは出す', async () => {
+  const log = [];
+  const a = fakeCanvas(samples()[0], { fontBytes: fontBytesZ4(log) });
+  a.c.handle(ev(a.c.readyMsg()));
+  await flush(); await flush();
+  assert.equal(log.length, 0);
+  assert.equal(a.posted.filter((p) => p.m.kind === 'font').length, 0);
+  const site = samples()[0];
+  site.字の形 = 'inter';
+  const b = fakeCanvas(site, { fontBytes: async () => { throw new Error('x'); } });
+  b.c.handle(ev(b.c.readyMsg()));
+  await flush(); await flush(); await flush();
+  assert.equal(b.posted.filter((p) => p.m.kind === 'page').length, 1);
+  assert.equal(b.posted.filter((p) => p.m.kind === 'font').length, 0);
+});
+
+test('Z4-窓3 窓: font の手紙は、形が合う物だけ字にする(名前・太さ・範囲・中身の大きさ)。同じ枚は 1 回だけ。読みに行かない(道を使わない)', () => {
+  const w = agentWorld({ nodes: [{ cls: 'e1' }] });
+  const made = []; const added = [];
+  w.ctx.FontFace = class { constructor(family, src, desc) { made.push({ family, src, desc }); } load() { return { then() {} }; } };
+  w.ctx.document.fonts.add = (f) => added.push(f);
+  const send = (over, bufExpr = 'new ArrayBuffer(8)') => {
+    const m = vm.runInContext(`(Object.assign(${JSON.stringify({ kind: 'font', key: 'montserrat/v-latin.woff2', family: 'Montserrat', weight: '400 700', range: 'U+0000-00FF, U+0131', ...over })}, { buf: ${bufExpr} }))`, w.ctx);
+    return m;
+  };
+  // agentWorld の fire は JSON を通すので(ArrayBuffer が消える)、ここでは管の受け口へ直に渡す
+  const go = (over, bufExpr) => w.chans[0].port1.onmessage({ data: send(over, bufExpr) });
+  go({});
+  assert.equal(made.length, 1);
+  assert.equal(added.length, 1);
+  assert.equal(made[0].family, 'Montserrat');
+  assert.equal(Object.prototype.toString.call(made[0].src), '[object ArrayBuffer]', '中身から作る(道の字ではない)');
+  assert.equal(made[0].desc.weight, '400 700');
+  assert.equal(made[0].desc.unicodeRange, 'U+0000-00FF, U+0131');
+  go({});
+  assert.equal(made.length, 1, '同じ枚は 1 回だけ');
+  const BAD = [
+    [{ key: 'montserrat/v-latin2.woff2', family: 'Mont"serrat' }],
+    [{ key: 'montserrat/v-latin3.woff2', family: 'url(http://x)' }],
+    [{ key: 'montserrat/v-latin4.woff2', weight: '900' }],
+    [{ key: 'montserrat/v-latin5.woff2', weight: '400;x' }],
+    [{ key: 'montserrat/v-latin6.woff2', range: 'U+0-7F}x{' }],
+    [{ key: '../v-latin.woff2' }],
+    [{ key: 'http://x/a.woff2' }],
+    [{ key: 'montserrat/v-latin7.woff2', extra: 1 }],
+    [{ key: 'montserrat/v-latin8.woff2' }, '"url(x.woff2)"'],
+    [{ key: 'montserrat/v-latin9.woff2' }, 'new ArrayBuffer(0)'],
+    [{ key: 'montserrat/v-latin10.woff2' }, 'new Uint8Array(8)'],
+    [{ key: 'montserrat/v-latin11.woff2' }, 'new ArrayBuffer(2 * 1024 * 1024 + 1)'],
+  ];
+  for (const [over, buf] of BAD) go(over, buf);
+  assert.equal(made.length, 1, '形の合わない手紙は、字にしない');
+  go({ key: 'zen-maru-gothic/400-012.woff2', family: 'Zen Maru Gothic', weight: '400', range: 'U+3042' });
+  assert.equal(made.length, 2);
+  // 窓の JS は、字を読みに行く書き方を持たない
+  const src = read('public', 'canvas-agent.js');
+  assert.ok(!/@font-face|url\(['"]?[^)]*woff|fetch\(|XMLHttpRequest/.test(src.split('\n').filter((l) => !l.trim().startsWith('//')).join('\n')));
 });

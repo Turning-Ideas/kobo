@@ -8,7 +8,7 @@
 //   createKuchi({ fetchFn, base, headers })  … 試験用。base は 'http://127.0.0.1:番号'(画面では空)。headers は足す札(試験が Origin を足す)
 //   kuchi  … 画面が使う物(グローバルの fetch・今の出どころ)
 //   名前つきの関数(kuchi の同じ物): listSites createSite openSite saveSite opened listBackups openBackupAsNew
-//     exportSite addImage hideImage preview saveAsNew listTemplates openTemplate imageUrl imageBlob partExists
+//     exportSite addImage hideImage preview saveAsNew listTemplates openTemplate imageUrl imageBlob partExists motionBytes kitBytes fontBytes
 //   ネット版にだけある saveToFile・openFromFile は、PC 版では { ok:false, status:404, body:null }(出来る.ファイル保存 が偽)
 // 関数の名前は【仮】(付け A)。
 
@@ -18,6 +18,8 @@ export const 出来る = Object.freeze({ 一覧: true, 控え: true, 下見: tru
 const K = Object.freeze({ 名前: '名前', サイト: 'サイト', 元の番号: '元の番号', テンプレート: 'テンプレート', 隠す: '隠す' });
 const NONE = () => ({ ok: false, status: 404, body: null });
 const enc = encodeURIComponent;
+const KIT = /^[a-z0-9-]{1,40}$/;
+const FONT = /^[a-z0-9-]{1,40}\/(?:face\.json|LICENSE|[a-z0-9-]{1,40}\.woff2)$/; // 字の形の道(public/fonts/ から)
 
 export function createKuchi({ fetchFn, base = '', headers = {} } = {}) {
   const f = (...a) => (fetchFn ?? globalThis.fetch)(...a);
@@ -35,6 +37,13 @@ export function createKuchi({ fetchFn, base = '', headers = {} } = {}) {
     } catch {
       return { ok: false, status: 0, body: null };
     }
+  }
+  async function bytes(path) {
+    try {
+      const r = await f(path, { method: 'GET', ...(Object.keys(headers).length ? { headers } : {}) });
+      if (!r.ok) return { ok: false, status: r.status, body: null };
+      return { ok: true, status: r.status, body: new Uint8Array(await r.arrayBuffer()) };
+    } catch { return { ok: false, status: 0, body: null }; }
   }
   // 道は /api/sites/<id> の形を、呼ぶ所ごとに字で書く(bat.test の B6 が「相対の /api/ だけ」を字で見るため。ミスの記録 N11b)
   return Object.freeze({
@@ -66,6 +75,11 @@ export function createKuchi({ fetchFn, base = '', headers = {} } = {}) {
         return { ok: true, status: r.status, body: await r.blob() };
       } catch { return { ok: false, status: 0, body: null }; }
     },
+    // プレビューの枠(Z6)が使う: 動きの部品・部品の JS の中身(バイト)。名前は英小文字・数字・「-」だけ。戻り body は Uint8Array
+    motionBytes: () => bytes(`${base}/shared/motion.js`),
+    kitBytes: (name) => (KIT.test(String(name)) ? bytes(`${base}/kits/${name}.js`) : Promise.resolve(NONE())),
+    // 字の形(Z4): 字の名簿の物(face.json・LICENSE・woff2)の中身(バイト)。道は決まった形だけ
+    fontBytes: (rel) => (FONT.test(String(rel)) ? bytes(`${base}/fonts/${rel}`) : Promise.resolve(NONE())),
     partExists: async (url) => {
       try { const r = await f(String(url), { method: 'HEAD', cache: 'no-store' }); return { ok: r.ok, status: r.status, body: null }; }
       catch { return { ok: false, status: 0, body: null }; }
@@ -78,5 +92,5 @@ export function createKuchi({ fetchFn, base = '', headers = {} } = {}) {
 export const kuchi = createKuchi();
 export const {
   listSites, createSite, openSite, saveSite, opened, listBackups, openBackupAsNew, exportSite, addImage,
-  hideImage, preview, saveAsNew, listTemplates, openTemplate, imageUrl, imageBlob, partExists, saveToFile, openFromFile,
+  hideImage, preview, saveAsNew, listTemplates, openTemplate, imageUrl, imageBlob, partExists, saveToFile, openFromFile, motionBytes, kitBytes, fontBytes,
 } = kuchi;

@@ -1,0 +1,175 @@
+{
+ "版": 1,
+ "説明": "工房に入れた字の形の一覧。字のファイル(woff2)は、配られた形のまま(中身を変えていない)。ファイルごとの範囲・大きさ・指紋・取った住所は、字ごとの face.json にある。可変の字(可変: true)は 1 つのファイルに太さ 400〜700 が入っていて、ファイル名の頭が v。",
+ "取った日": "2026-12-16",
+ "上限": 18874368,
+ "大きさ": 15735672,
+ "字": [
+  {
+   "id": "zen-kaku-gothic-new",
+   "名前": "Zen Kaku Gothic New",
+   "分類": "ゴシック",
+   "太さ": [
+    400,
+    700
+   ],
+   "可変": false,
+   "枚数": 242,
+   "大きさ": 2824200,
+   "一覧": "face.json",
+   "ライセンス": {
+    "名前": "SIL Open Font License 1.1",
+    "ファイル": "LICENSE",
+    "指紋": "0fac78a235c98d640cb06332eb5362c211d86fa03c011df438c35005d22ad2c7"
+   },
+   "出どころ": {
+    "字": "https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700&display=swap",
+    "ライセンス": "https://raw.githubusercontent.com/google/fonts/main/ofl/zenkakugothicnew/OFL.txt",
+    "配られた版": "v19",
+    "取った日": "2026-12-16"
+   }
+  },
+  {
+   "id": "zen-maru-gothic",
+   "名前": "Zen Maru Gothic",
+   "分類": "丸ゴシック",
+   "太さ": [
+    400,
+    700
+   ],
+   "可変": false,
+   "枚数": 244,
+   "大きさ": 4088664,
+   "一覧": "face.json",
+   "ライセンス": {
+    "名前": "SIL Open Font License 1.1",
+    "ファイル": "LICENSE",
+    "指紋": "2a20cf7ce1909d8ee1e949095d340f7d7656705f7c810a2d6faf56800ad0cb3d"
+   },
+   "出どころ": {
+    "字": "https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;700&display=swap",
+    "ライセンス": "https://raw.githubusercontent.com/google/fonts/main/ofl/zenmarugothic/OFL.txt",
+    "配られた版": "v20",
+    "取った日": "2026-12-16"
+   }
+  },
+  {
+   "id": "zen-old-mincho",
+   "名前": "Zen Old Mincho",
+   "分類": "明朝",
+   "太さ": [
+    400,
+    700
+   ],
+   "可変": false,
+   "枚数": 244,
+   "大きさ": 5430780,
+   "一覧": "face.json",
+   "ライセンス": {
+    "名前": "SIL Open Font License 1.1",
+    "ファイル": "LICENSE",
+    "指紋": "469d214f9842809659c827b7f2adaf40ec0df6efdd5fe18b7127665c32aafaec"
+   },
+   "出どころ": {
+    "字": "https://fonts.googleapis.com/css2?family=Zen+Old+Mincho:wght@400;700&display=swap",
+    "ライセンス": "https://raw.githubusercontent.com/google/fonts/main/ofl/zenoldmincho/OFL.txt",
+    "配られた版": "v14",
+    "取った日": "2026-12-16"
+   }
+  },
+  {
+   "id": "yusei-magic",
+   "名前": "Yusei Magic",
+   "分類": "手書き",
+   "太さ": [
+    400
+   ],
+   "可変": false,
+   "枚数": 121,
+   "大きさ": 1483664,
+   "一覧": "face.json",
+   "ライセンス": {
+    "名前": "SIL Open Font License 1.1",
+    "ファイル": "LICENSE",
+    "指紋": "c74e8c47951ddd9c902f07097761cfa0457993e28d8e1e946e273c0250be77c9"
+   },
+   "出どころ": {
+    "字": "https://fonts.googleapis.com/css2?family=Yusei+Magic:wght@400&display=swap",
+    "ライセンス": "https://raw.githubusercontent.com/google/fonts/main/ofl/yuseimagic/OFL.txt",
+    "配られた版": "v17",
+    "取った日": "2026-12-16"
+   }
+  },
+  {
+   "id": "dela-gothic-one",
+   "名前": "Dela Gothic One",
+   "分類": "見出し",
+   "太さ": [
+    400
+   ],
+   "可変": false,
+   "枚数": 123,
+   "大きさ": 1517756,
+   "一覧": "face.json",
+   "ライセンス": {
+    "名前": "SIL Open Font License 1.1",
+    "ファイル": "LICENSE",
+    "指紋": "c0014792d4f4abc0508c295b277f2b17ae44465c8dc88d12af9cea48279b5fda"
+   },
+   "出どころ": {
+    "字": "https://fonts.googleapis.com/css2?family=Dela+Gothic+One:wght@400&display=swap",
+    "ライセンス": "https://raw.githubusercontent.com/google/fonts/main/ofl/delagothicone/OFL.txt",
+    "配られた版": "v19",
+    "取った日": "2026-12-16"
+   }
+  },
+  {
+   "id": "inter",
+   "名前": "Inter",
+   "分類": "欧文",
+   "太さ": [
+    400,
+    700
+   ],
+   "可変": true,
+   "枚数": 7,
+   "大きさ": 218840,
+   "一覧": "face.json",
+   "ライセンス": {
+    "名前": "SIL Open Font License 1.1",
+    "ファイル": "LICENSE",
+    "指紋": "5b9321a4298cfeb6b34354164a1c3afc3db114569984c502b9b35d988fd58c57"
+   },
+   "出どころ": {
+    "字": "https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap",
+    "ライセンス": "https://raw.githubusercontent.com/google/fonts/main/ofl/inter/OFL.txt",
+    "配られた版": "v21",
+    "取った日": "2026-12-16"
+   }
+  },
+  {
+   "id": "montserrat",
+   "名前": "Montserrat",
+   "分類": "欧文",
+   "太さ": [
+    400,
+    700
+   ],
+   "可変": true,
+   "枚数": 5,
+   "大きさ": 171768,
+   "一覧": "face.json",
+   "ライセンス": {
+    "名前": "SIL Open Font License 1.1",
+    "ファイル": "LICENSE",
+    "指紋": "8b7141c03fa4f8d44e6345d5d4931709290f0f67875e452e95ac1fd3a027802e"
+   },
+   "出どころ": {
+    "字": "https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&display=swap",
+    "ライセンス": "https://raw.githubusercontent.com/google/fonts/main/ofl/montserrat/OFL.txt",
+    "配られた版": "v31",
+    "取った日": "2026-12-16"
+   }
+  }
+ ]
+}

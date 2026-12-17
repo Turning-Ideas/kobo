@@ -19,7 +19,7 @@
 //   各ページの <body> の中身 → <section id="page-<ファイル名>" class="koubou-page"> / 同じサイトのページへのリンク xxx.html → #page-xxx
 //   (xxx.html#箱 → #箱。ページの切りかえの CSS が「箱を含むページ」も出す) / 絵 img/a1.png → data URI(使っていて隠していない絵だけ)
 //   <script> の行(motion.js・部品の JS)と各ページの CSP の行は入れない。JS は 1 つも動かない(データの所は type=application/json で動かない)。
-import { planExport } from './export-core.mjs';
+import { planExport, sha256Bytes } from './export-core.mjs';
 import { stripMeta } from './strip-meta.mjs';
 import { makeDataBlock, toBase64, DATA_ID } from './save-data.mjs';
 import { NET_LIMITS } from './net-limits.mjs';
@@ -52,53 +52,7 @@ export function saveFileName(siteName) {
   return `${s}_工房.html`;
 }
 
-// ---- SHA-256(同期。crypto に頼らず、ブラウザでも Node でも同じ) ----
-const primes = (count) => {
-  const out = [];
-  for (let n = 2; out.length < count; n++) {
-    let p = true;
-    for (let d = 2; d * d <= n; d++) if (n % d === 0) { p = false; break; }
-    if (p) out.push(n);
-  }
-  return out;
-};
-const K = primes(64).map((n) => Math.floor((n ** (1 / 3) % 1) * 2 ** 32) >>> 0);
-const H0 = primes(8).map((n) => Math.floor((n ** 0.5 % 1) * 2 ** 32) >>> 0);
-function sha256Bytes(bytes) {
-  const H = H0.slice();
-  const len = bytes.length;
-  const total = ((len + 9 + 63) >> 6) << 6;
-  const m = new Uint8Array(total);
-  m.set(bytes); m[len] = 0x80;
-  const dv = new DataView(m.buffer);
-  dv.setUint32(total - 8, Math.floor((len * 8) / 2 ** 32), false);
-  dv.setUint32(total - 4, (len * 8) >>> 0, false);
-  const w = new Uint32Array(64);
-  const rotr = (x, n) => (x >>> n) | (x << (32 - n));
-  for (let off = 0; off < total; off += 64) {
-    for (let i = 0; i < 16; i++) w[i] = dv.getUint32(off + i * 4, false);
-    for (let i = 16; i < 64; i++) {
-      const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
-      const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
-      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
-    }
-    let [a, b, c, d, e, f, g, h] = H;
-    for (let i = 0; i < 64; i++) {
-      const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
-      const ch = (e & f) ^ (~e & g);
-      const t1 = (h + S1 + ch + K[i] + w[i]) >>> 0;
-      const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
-      const mj = (a & b) ^ (a & c) ^ (b & c);
-      const t2 = (S0 + mj) >>> 0;
-      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
-    }
-    [a, b, c, d, e, f, g, h].forEach((v, i) => { H[i] = (H[i] + v) >>> 0; });
-  }
-  const out = new Uint8Array(32);
-  const o = new DataView(out.buffer);
-  H.forEach((v, i) => o.setUint32(i * 4, v, false));
-  return out;
-}
+// ---- SHA-256(同期。本体は export-core.mjs の sha256Bytes。書き出しの字の指紋と同じ 1 つを使う) ----
 export function sha256Base64(text) { return toBase64(sha256Bytes(enc.encode(String(text)))); }
 
 const escText = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

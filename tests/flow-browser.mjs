@@ -55,7 +55,18 @@ function evOf(p) {
 }
 function fevOf(p) {
   return async (expr) => {
-    const k = p.kids.filter((x) => x.type === 'iframe').pop();
+    // ページの並び(小さな窓)が出来てから、canvas の小窓は編集の窓のほかにもある。編集の窓は、親の画面の 1 つ目の .canvas-frame(page-stack.js)。
+    // その src の印(# のうしろ)と同じ住所の小窓を選ぶ(見つからない時だけ、前の決め=最後の物)
+    const frames = p.kids.filter((x) => x.type === 'iframe');
+    let k = frames[frames.length - 1];
+    const top = await p.S('Runtime.evaluate', { expression: '(() => { const f = document.querySelector(".canvas-frame"); const s = f ? String(f.getAttribute("src") || "") : ""; const i = s.indexOf("#"); return i >= 0 ? s.slice(i) : ""; })()', returnByValue: true }).catch(() => null);
+    const mark = top && top.result ? String(top.result.value || '') : '';
+    if (mark && frames.length > 1) {
+      const hrefOf = (x) => p.cdp.send('Runtime.evaluate', { expression: 'location.href', returnByValue: true }, x.sessionId).then((r) => String((r.result || {}).value || '')).catch(() => '');
+      let m = frames.find((x) => x.hr && x.hr.endsWith(mark));
+      if (!m) { for (const x of frames) x.hr = await hrefOf(x); m = frames.find((x) => x.hr && x.hr.endsWith(mark)); }
+      if (m) k = m;
+    }
     if (!k) throw new Error('窓の中に入れません');
     const r = await p.cdp.send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true }, k.sessionId);
     if (r.exceptionDetails) throw new Error('窓の評価の失敗: ' + String(r.exceptionDetails.text).slice(0, 160));

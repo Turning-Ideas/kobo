@@ -221,9 +221,9 @@ test('B6: 見る物の一覧に、台本 8 本以上と public の JS が入っ�
 });
 // public の fetch は、相対の道(/api/ と /site-img/)だけ。外の https:// などへは送らない(コード点検の指摘 10)
 const FETCHISH = /(?<![.\w])(?:globalThis\.|win\.)?(fetchFn|fetch|call)\(\s*([^)\n]{0,80})/g;
-// ネット版(public/net/)だけは、同じ出どころの静的な道(/templates/ /shared/ /kits/ /canvas.html)も足す。
+// ネット版(public/net/)だけは、同じ出どころの静的な道(/templates/ /shared/ /kits/ /fonts/ /canvas.html)も足す(/fonts/ = 字の形。単位 Z4。道の形は kuchi-net.mjs の FONT_SRC が見る)。
 // 変数の道は、先頭の「/」を保つ形(rel か ownPath の slice(1) を「/」の後ろに付ける形)だけ。ほかの public の JS には足さない(N16。ミスの記録 N16)
-const NET_OK = /^(?:[`'"]\/(?:templates|shared|kits)\/|[`'"]\/canvas\.html[`'"]|`\/\$\{(?:rel|ownPath)\.slice\(1(?:\)\}`.*)?$)/; // 見る式は最初の「)」で切れるので、`/${rel.slice(1 までも通す
+const NET_OK = /^(?:[`'"]\/(?:templates|shared|kits|fonts)\/|[`'"]\/canvas\.html[`'"]|`\/\$\{(?:rel|ownPath)\.slice\(1(?:\)\}`.*)?$)/; // 見る式は最初の「)」で切れるので、`/${rel.slice(1 までも通す
 const urlOf = (kind, arg) => (kind === 'call' ? ((/^'(?:GET|POST)',\s*(.*)$/.exec(arg) || [])[1] || '') : arg);
 test('B6: public の fetch・fetchFn・call は、/api/ か /site-img/ の相対の道だけ(外の相手へ送らない)', () => {
   let n = 0;

@@ -153,9 +153,9 @@ test('W25 版-2: 版 1 のサイトは今までどおり開ける・保存し直
     const again = (await c('GET', `/api/sites/${s.id}`)).body.サイト;
     const v1 = { ...again, 形の版: 1 };
     assert.equal((await c('POST', `/api/sites/${s.id}/save`, { json: { 元の番号: again.保存の番号, サイト: v1 } })).status, 200);
-    // 新しい版(3)は断る
+    // 新しい版(4)は断る(3 は開ける版になった。書き戻し 2 の 10-4)
     const cur = (await c('GET', `/api/sites/${s.id}`)).body.サイト;
-    assert.equal((await c('POST', `/api/sites/${s.id}/save`, { json: { 元の番号: cur.保存の番号, サイト: { ...cur, 形の版: 3 } } })).status, 422);
+    assert.equal((await c('POST', `/api/sites/${s.id}/save`, { json: { 元の番号: cur.保存の番号, サイト: { ...cur, 形の版: 4 } } })).status, 422);
   });
 });
 

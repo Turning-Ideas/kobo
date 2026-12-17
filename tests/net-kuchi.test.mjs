@@ -28,7 +28,7 @@ const fuda = await import(asUrl('FUDA_MODULE', '../public/net/fuda-check.mjs'));
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 const pngFile = (name = 'ちいさい.png') => new File([PNG], name, { type: 'image/png' });
-const NAMES = ['listSites', 'createSite', 'openSite', 'saveSite', 'opened', 'listBackups', 'openBackupAsNew', 'exportSite', 'addImage', 'hideImage', 'preview', 'saveAsNew', 'listTemplates', 'openTemplate', 'imageUrl', 'imageBlob', 'partExists', 'saveToFile', 'openFromFile'];
+const NAMES = ['listSites', 'createSite', 'openSite', 'saveSite', 'opened', 'listBackups', 'openBackupAsNew', 'exportSite', 'addImage', 'hideImage', 'preview', 'saveAsNew', 'listTemplates', 'openTemplate', 'imageUrl', 'imageBlob', 'partExists', 'saveToFile', 'openFromFile', 'motionBytes', 'kitBytes'];
 const ORIGIN = 'https://koubou.example';
 
 // ---- ネット版の口を作る(同じ出どころの静的なファイルは public/ から読む作り物の fetch) ----

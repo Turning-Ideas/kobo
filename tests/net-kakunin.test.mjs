@@ -99,6 +99,46 @@ test('4 札を外すと ×(工房の札・窓の札)', async () => {
   assert.ok(bad(b).some((x) => x.includes('窓の札')), bad(b).join('|'), bad(b).join('|'));
 });
 
+test('4-2 プレビューの枠の札: 1 字でも違うと ×(/pv.html と /pv を別々に見る)。〔対照〕変えなければ ○', async () => {
+  // 全部入りの中身を、写さずにそのまま配る(後始末の道具の数の上限のため)。札は、返事の頭を途中で書きかえて変える
+  const { port, origin, r } = await base(true);
+  const o = await startOkiba(r.中身, { port });
+  const PV = 'プレビューの枠の札';
+  const run = (route, change) => runChecks({
+    origin,
+    fetchFn: async (p, init) => {
+      const res = await fetch(`${o.url}${p}`, { ...init, headers: { connection: 'close' } });
+      if (p !== route || !change || !init || init.method !== 'HEAD') return res; // 札を見る頼み(HEAD)だけ変える。中身の指紋を見る頼み(GET)はそのまま
+      const h = new Headers(res.headers);
+      const csp = h.get('content-security-policy');
+      assert.equal(typeof csp, 'string', `${p} に札がある`);
+      const next = change(csp);
+      assert.notEqual(next, csp, '試験の書きかえが効いている');
+      h.set('content-security-policy', next);
+      return new Response(null, { status: res.status, headers: h });
+    },
+  });
+  try {
+    const good = await run(null, null);
+    const item = good.項目.find((x) => x.名前.includes(PV));
+    assert.ok(item && item.ok === true, '〔対照〕変えなければ ○');
+    const changes = [
+      ['/pv.html', (c) => c.replace("frame-ancestors 'self'", "frame-ancestors 'selg'")], // 1 字ちがい
+      ['/pv.html', (c) => c.replace('sandbox allow-scripts', 'sandbox allow-script')],     // 1 字足りない
+      ['/pv', (c) => `${c};`],                                                              // 1 字多い
+      ['/pv', (c) => c.replace("connect-src 'none'", "connect-src 'self'")],                // ゆるめた
+    ];
+    for (const [route, change] of changes) {
+      const res = await run(route, change);
+      const x = res.項目.find((y) => y.名前.includes(PV));
+      assert.ok(x && x.ok === false, `${route}: × になる`);
+      assert.equal(x.詳しく, `${route}(札が違う)`, 'どの道の札かが出る(もう片方は当たらない)');
+      assert.deepEqual(bad(res), [x.名前], 'ほかの項目は ○ のまま');
+      assert.equal(res.全部, false);
+    }
+  } finally { await o.close(); }
+});
+
 test('5 札が 2 つ重なると ×。script-src に外の物が入ると ×', async () => {
   const a = await runOn((d) => fs.appendFileSync(path.join(d, '_headers'), "\n/net/kakunin\n  Content-Security-Policy: default-src 'none'\n"));
   assert.ok(bad(a).some((x) => x.includes('工房の HTML の札')), bad(a).join('|'));

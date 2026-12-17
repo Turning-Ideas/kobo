@@ -164,10 +164,10 @@ async function main() {
     await pg.ev('document.querySelector("[data-rail=layers]").click()');
     await pg.waitFor('!!document.querySelector("#v4-left:not([hidden]) .v4t-row")', 5000);
     await sleep(300);
-    const rows = await j(pg, `[...document.querySelectorAll('.v4t-row')].map((b) => ({ id: b.dataset.id, 字: b.textContent.trim(), 名前の数: b.querySelectorAll('.v4t-name, .v4t-head').length, 絵記号: b.querySelectorAll('svg').length }))`);
+    const rows = await j(pg, `[...document.querySelectorAll('.v4t-row')].map((b) => { const c = b.querySelector('[data-caret]'); return { id: b.dataset.id, 字: [...b.childNodes].filter((n) => n !== c).map((n) => n.textContent).join('').trim(), 開け閉めの印: c ? c.getAttribute('aria-hidden') : null, 名前の数: b.querySelectorAll('.v4t-name, .v4t-head').length, 絵記号: b.querySelectorAll('svg').length }; })`); // 開け閉めの印(読み上げない三角)は名前に数えない(印が出来てから、この見比べが古くなっていた)
     const text2 = rows.find((r) => r.id === 'e2');
     const boxRow = rows.find((r) => r.id === 'e6');
-    ok('直し 4 レイヤーの行は名前 1 つ(字なら字の頭だけ・箱なら種類の名前だけ)・絵記号つき', rows.length === 8 && rows.every((r) => r.名前の数 === 1 && r.絵記号 >= 1) && text2.字 === 'ようこそ' && boxRow.字 === NAMES.box, { 行: rows.map((r) => r.字).join(' | ') });
+    ok('直し 4 レイヤーの行は名前 1 つ(字なら字の頭だけ・箱なら種類の名前だけ)・絵記号つき', rows.length === 8 && rows.every((r) => r.名前の数 === 1 && r.絵記号 >= 1) && text2.字 === 'ようこそ' && boxRow.字 === NAMES.box && rows.every((r) => r.開け閉めの印 === null || r.開け閉めの印 === 'true'), { 行: rows.map((r) => r.字).join(' | ') });
     await selectAndWait(pg, 'e3');
     await pg.shot(path.join(SHOT, '08_レイヤー.png'));
     await pg.ev('document.querySelector("[data-rail=layers]").click()');

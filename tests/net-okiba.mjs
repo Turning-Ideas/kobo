@@ -109,7 +109,14 @@ export async function startOkiba(dir, { port = 0 } = {}) {
 
   const server = http.createServer((req, res) => {
     try {
-      const bad = checkRequest(req, { port: myPort });
+      // プレビューの枠の係(/pv-agent.js)は、砂場の枠(出どころ null)が script として読む。本物の置き場は、この頼みを断らない。
+      // まねの「なりすまし断り」は、その形(GET・no-cors・script・Origin なし)に限って、cross-site の 1 項目を見ない(server.mjs の pvAgentReadView と同じ形)
+      let view = req;
+      if (req.url === '/pv-agent.js' && req.method === 'GET' && req.headers['sec-fetch-site'] === 'cross-site' && req.headers['sec-fetch-mode'] === 'no-cors' && req.headers['sec-fetch-dest'] === 'script' && req.headers.origin === undefined) {
+        const headers = { ...req.headers }; delete headers['sec-fetch-site'];
+        view = { socket: req.socket, method: req.method, headers };
+      }
+      const bad = checkRequest(view, { port: myPort });
       if (bad) { res.writeHead(bad.status, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('Forbidden'); }
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { allow: 'GET, HEAD' }); return res.end(); }
       const q = req.url.indexOf('?');

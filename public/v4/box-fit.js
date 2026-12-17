@@ -8,7 +8,8 @@
 //   planFit(site, pageId, rects, {widthKind}) -> [{id, height: 数 | 'auto'}]   直す箱の一覧(無ければ空)
 //     rects = id -> {x,y,w,h}(stage の数)を返す関数か、Map か、普通の物。測りに無い物は null/無し。
 //     見るのは PC の幅('pc')の時だけ(それ以外は空)。
-//     対象の箱: 今のページの箱(根も)で、① PC で効いている高さが px ② 「はみ出し」が「切る」でない ③ 子に PC で「位置: 自由」の物が 1 つ以上ある。
+//     対象の箱: 今のページの箱(根も)で、① PC で効いている高さが px ② 「はみ出し」が「切る」でない ③ 子に PC で「位置: 自由」の物が 1 つ以上ある ④ PC の「形」が四角(か、形なし)。
+//       形が四角以外の箱(丸・星 など)は、縦横の比を保つ物なので、高さだけを伸ばさない(伸ばすと形がくずれる。設計書 書き戻し 2 の 10-5)。
 //     中身の下端 = 子(測りに無い物は除く)の下端のいちばん大きい物。並ぶ子がある時は、それに箱の下の内余白を足す。自由の子は下端そのまま。
 //     箱の下端を 1px を超えてはみ出していたら、新しい高さ = 切り上げ(中身の下端 - 箱の上端)。2000 を超えるなら 'auto'(中身に合わせる)。小さくはしない。
 // ■ 動き(mount)
@@ -19,7 +20,7 @@
 //   自分の直しの結果の知らせでまた直すのは、続けて 3 回まで。
 //   人が自分で箱を小さくした時も、はみ出していれば戻る(中身が切れない守り。切りたい箱は「はみ出し: 切る」を選ぶ)。
 
-import { locate, effectiveValue, effectivePosition, readSize } from './props-place.js';
+import { locate, effectiveValue, ownValue, effectivePosition, readSize } from './props-place.js';
 import { LIMITS } from '../shared/model.mjs';
 
 const K = {
@@ -31,6 +32,8 @@ const K = {
   height: '\u9ad8\u3055',             // 高さ
   overflow: '\u306f\u307f\u51fa\u3057', // はみ出し
   clip: '\u5207\u308b',               // 切る
+  shape: '\u5f62',                    // 形
+  square: '\u56db\u89d2',             // 四角
   pad: '\u5185\u4f59\u767d',          // 内余白
   auto: '\u4e2d\u8eab\u306b\u5408\u308f\u305b\u308b', // 中身に合わせる
   limSize: '\u5e45\u9ad8\u3055',      // 幅高さ
@@ -67,6 +70,8 @@ export function planFit(site, pageId, rects, { widthKind } = {}) {
     const size = readSize(el, 'pc', K.height);
     if (size.unit !== 'px') return;
     if (effectiveValue(el, 'pc', K.overflow) === K.clip) return;
+    const shape = ownValue(el, 'pc', K.shape);
+    if (shape !== undefined && shape !== K.square) return; // 形が四角以外の箱は見ない(比を保つ物)
     if (!kids.some((k) => effectivePosition(k, 'pc') === 'free')) return;
     const box = rect(el.id);
     if (!okRect(box)) return;

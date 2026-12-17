@@ -24,6 +24,7 @@ export const PARTS = [
   'page-stack.js',     // ページを縦に並べる(設計書_ズームとページの並び.md。workspace.js の後)
   'wire.js',           // 第 4 版 10 章 ワイヤーフレームの表示と仕上げの切りかえ
   'crumbs.js',         // 第 4 版 11 章 パンくず(選んでいる物の道)
+  'pv-panel.js',      // 書き戻し 2 の 2-4 プレビューの画面(上の帯の押す所・横に並べる・全画面)
   'start.js',          // W23 はじめの画面
 ];
 export default PARTS;

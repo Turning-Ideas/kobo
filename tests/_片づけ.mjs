@@ -46,6 +46,25 @@ function repoClean(ROOT, target, opt = {}) {
 
 // 前の呼び方(safeCleanTmp(target, { workDir, maxEntries? }))と同じ形
 export function safeCleanTmp(target, opt = {}) {
+  // ネット用の中身には、字の形(中身/fonts/。約 1,000 個)が入る(設計書 第 4 版 書き戻し 2 の 10-3)。その分だけ、数の上限を足す。
+  // 足すのは、字の名簿(名簿.json)が入った fonts フォルダの下の数だけ(試験が中身を別の名前のフォルダへ写す事がある)。ほかの物の上限は、呼んだ試験が書いた数(書いていなければ 500)のまま。守りの部品の天井(10,000)は超えない
+  const fonts = fontEntries(target);
+  if (fonts > 0) opt = { ...opt, maxEntries: Math.min(10000, (Number.isInteger(opt.maxEntries) ? opt.maxEntries : 500) + fonts) };
   if (IN_REPO) return repoClean(ROOT, target, opt);
   return real.safeCleanTmp(target, opt); // 会社の根は、守りの部品が自分で探す
+}
+// target の下の、字の名簿(名簿.json)が入った fonts フォルダと、その中の物の数(リンクはたどらない)
+export function fontEntries(target) {
+  let n = 0;
+  const go = (d, inFonts) => {
+    let list;
+    try { list = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+    for (const e of list) {
+      const here = inFonts || (e.isDirectory() && e.name === 'fonts' && fs.existsSync(path.join(d, 'fonts', '名簿.json')));
+      if (here) n++;
+      if (e.isDirectory() && !e.isSymbolicLink()) go(path.join(d, e.name), here);
+    }
+  };
+  try { if (fs.lstatSync(target).isDirectory()) go(path.resolve(target), false); } catch { /* 無ければ 0 */ }
+  return n;
 }
