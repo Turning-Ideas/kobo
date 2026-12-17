@@ -234,7 +234,8 @@ test('Z1-10 ネット版の保存(kuchi-net.mjs): 形を使ったサイトだけ
 });
 
 // ---------- 描き方 ----------
-test('Z1-11 clip-path の表: 7 つ・四角は無い・値は見本(プレビュー/index.html の SH)と同じ・入れた字は使わない', () => {
+// 共有の置き場(kobo)には プレビュー/ を入れないので、見本が無い時は飛ばす(ミスの記録 B-63)
+test('Z1-11 clip-path の表: 7 つ・四角は無い・値は見本(プレビュー/index.html の SH)と同じ・入れた字は使わない', { skip: !fs.existsSync(path.join(ROOT, 'プレビュー', 'index.html')) && '置き場には見本が無い' }, () => {
   assert.deepEqual([...SHAPE_CLIP.keys()], SHAPE_NAMES.filter((n) => n !== '四角'));
   const html = fs.readFileSync(path.join(ROOT, 'プレビュー', 'index.html'), 'utf8');
   const line = /const SH=\{(.*?)\};/.exec(html);

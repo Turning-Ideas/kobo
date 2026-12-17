@@ -3,7 +3,7 @@
 // 本物の Chrome で見る所(切りかえ・枠の幅・更新・スクロール・Esc・ネット版)は tests/z7-pv-panel-browser.mjs。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { fitDevice, createRefresher, createFailOnce, clock, DEVICES, MODES, REFRESH_MS } from '../public/v4/pv-panel.js';
@@ -217,7 +217,8 @@ test('Z7-10 知らせの番人: 同じ断りが続く間は 1 回だけ。うま
   assert.match(src, /if \(pv\) pv\.setDevice\(k\);/);
 });
 
-test('Z7-9 README に、プレビューの使い方がある(1 文に「、」2 つまで)', () => {
+// 共有の置き場(kobo)には README を入れないので、無い時は飛ばす(ミスの記録 B-63)
+test('Z7-9 README に、プレビューの使い方がある(1 文に「、」2 つまで)', { skip: !existsSync(join(ROOT, 'README.md')) && '置き場には README が無い' }, () => {
   const md = read('README.md');
   const a = md.indexOf('### プレビュー');
   assert.ok(a > 0, 'README に「### プレビュー」の節が無い');
