@@ -118,7 +118,7 @@ export function checkFromPort(data) {
 // ---------- 窓の動き ----------
 // ui = { size(h), layout(), note(text|null) }(画面の部分。試験では差しかえる)
 // onText(id, 字) = 字の手紙を受けた時(親で model の確かめを通してから入れる)。窓が移ったら、いつも入れ直す(合言葉つき。入れ直さない形は無くした=W25・安全点検 中-1)
-export const MAX_FONT_SHEET = 2 * 1024 * 1024; // 字の形の 1 枚の上限(いちばん大きい枚で 約 0.1MB)
+export const MAX_FONT_SHEET = 2 * 1024 * 1024; // 字の形の 1 枚の上限(日本語は 16 の束にした。いちばん大きい束で 約 0.35MB。設計書_字の束.md)
 export function createCanvas({ 工房, frame, win, ui, fontBytes = async () => ({ ok: false, status: 0, body: null }), imageBlob = async () => ({ ok: false, status: 0, body: null }), now = () => Date.now(), setTimer = setTimeout, startWait = 6000, onText = () => {}, random, 空の知らせ = true }) {
   const st = { 窓の出どころ: null, 受けた手紙: 0, 捨てた手紙: 0, 捨てた理由: [], 選んだ数: 0, 描いた数: 0, 準備できた: false, 描けなかった: null, 最後の知らせ: null, 出るまで: [], 絵の失敗: 0, 測りの数: 0, 最後の測り: null, 字を受けた: 0, 窓の移り: 0, 入れ直し: 0, 窓を止めた: false };
   let rev = 0;

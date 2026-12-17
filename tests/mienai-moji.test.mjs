@@ -32,7 +32,8 @@ export const badChars = (s) => {
 };
 
 test('MM-1 public・tests・lib・道具の .js/.mjs/.css/.html/.json に、本物の見えない字が無い', () => {
-  const files = [...walk(path.join(ROOT, 'public')), ...walk(path.join(ROOT, 'tests')), ...walk(path.join(ROOT, 'lib')),
+  // 試し/ も見る(字を束にする道具などの台本がある。コード点検 2026-12-17 L3)
+  const files = [...walk(path.join(ROOT, 'public')), ...walk(path.join(ROOT, 'tests')), ...walk(path.join(ROOT, 'lib')), ...walk(path.join(ROOT, '試し')),
     ...fs.readdirSync(ROOT).filter((f) => /\.mjs$/.test(f)).map((f) => path.join(ROOT, f))];
   assert.ok(files.length > 100, String(files.length));
   const found = [];

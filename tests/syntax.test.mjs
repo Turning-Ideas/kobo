@@ -16,11 +16,13 @@ import { join, relative, sep } from 'node:path';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SKIP_DIR = new Set(['node_modules', '出力', 'いらないファイル', '.git']);
+// 字(public/fonts/)は JS でないので、のぞかない(字のファイルが多く、1 つずつ見ると遅い。設計書_字の束 7-2 の 2)
+const SKIP_PATH = new Set([join(ROOT, 'public', 'fonts')]);
 
 function walk(dir, out = []) {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
-    if (statSync(p).isDirectory()) { if (!SKIP_DIR.has(name)) walk(p, out); continue; }
+    if (statSync(p).isDirectory()) { if (!SKIP_DIR.has(name) && !SKIP_PATH.has(p)) walk(p, out); continue; }
     if (/\.(js|mjs)$/.test(name)) out.push(p);
   }
   return out;

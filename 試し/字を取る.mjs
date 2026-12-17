@@ -5,6 +5,7 @@
 //   node 試し/字を取る.mjs --名簿だけ  … 外へ行かず、置いてあるファイルと控えた CSS から 名簿.json と face.json を作り直す
 // どちらも、ネット用の名簿(public/net/名簿.json)の「写す」の fonts/ の行を入れかえる
 // 取れない字は、その字を外して最後に名前を出す(別の字に変えない)。ふつうの試験(確かめる.mjs)は、この台本を動かさない。
+// 2026-12-17 から: 日本語の 5 書体は 試し/字を束にする.mjs で束にした。束にした字がある間、この台本は何も書かずに止まる(設計書_字の束.md 3-5)。
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -141,7 +142,22 @@ function syncNetRoster(rows) {
   fs.writeFileSync(file, JSON.stringify(net, null, 1) + '\n');
 }
 
+// 束にした字(face.json に「作り方」がある字)が 1 つでもあれば、何も書かずに止まる(設計書_字の束.md 3-5)。
+// この台本は細かい枚の face.json と名簿を書き直すので、動かすと束が消える(--名簿だけ でも、日本語の字が黙って名簿から落ちる)
+export function bundledFonts(fontsDir = FONTS_DIR) {
+  const out = [];
+  for (const f of FONTS) {
+    try { if (JSON.parse(fs.readFileSync(path.join(fontsDir, f.id, 'face.json'), 'utf8')).作り方) out.push(f.id); } catch { /* 無い字は飛ばす */ }
+  }
+  return out;
+}
+
 async function main() {
+  const bundled = bundledFonts();
+  if (bundled.length) {
+    console.log(`止めました: 束にした字があります(${bundled.join('・')})。この台本は細かい枚に書き戻すので使いません。字を足す・作り直す時は 試し/字を束にする.mjs の頭の手順を見てください。`);
+    process.exit(1);
+  }
   const net = !process.argv.includes('--名簿だけ');
   fs.mkdirSync(TMP, { recursive: true });
   fs.mkdirSync(FONTS_DIR, { recursive: true });

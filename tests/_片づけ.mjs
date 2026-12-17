@@ -46,7 +46,7 @@ function repoClean(ROOT, target, opt = {}) {
 
 // 前の呼び方(safeCleanTmp(target, { workDir, maxEntries? }))と同じ形
 export function safeCleanTmp(target, opt = {}) {
-  // ネット用の中身には、字の形(中身/fonts/。約 1,000 個)が入る(設計書 第 4 版 書き戻し 2 の 10-3)。その分だけ、数の上限を足す。
+  // ネット用の中身には、字の形(中身/fonts/。束にした後は約 160 個。前は約 1,000 個)が入る(設計書 第 4 版 書き戻し 2 の 10-3)。その分だけ、数の上限を足す。
   // 足すのは、字の名簿(名簿.json)が入った fonts フォルダの下の数だけ(試験が中身を別の名前のフォルダへ写す事がある)。ほかの物の上限は、呼んだ試験が書いた数(書いていなければ 500)のまま。守りの部品の天井(10,000)は超えない
   const fonts = fontEntries(target);
   if (fonts > 0) opt = { ...opt, maxEntries: Math.min(10000, (Number.isInteger(opt.maxEntries) ? opt.maxEntries : 500) + fonts) };

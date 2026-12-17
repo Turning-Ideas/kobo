@@ -226,7 +226,8 @@ test('W25-2: 本物の public/ で、送り先 /v4/ が出る・古い画面の�
       assert.equal((await get(app.port, gone)).status, 404, gone);
     }
     assert.ok(!fs.existsSync(path.join(ROOT, 'public', 'index.html')), 'public/index.html は古い画面の物だったので移した');
-    if (!IN_REPO) assert.ok(fs.existsSync(path.join(ROOT, '古い画面_第3版', 'public', 'index.html'))); // 古い画面は作り手の PC にだけ残す
+    // 古い画面_第3版/ は 2026-12-17 に、工房のフォルダの外へ移した(持ち主の指示)。工房のフォルダには、もう無い
+    assert.ok(!fs.existsSync(path.join(ROOT, '古い画面_第3版')), '古い画面_第3版/ は いらないファイル/ へ移した');
     assert.equal((await get(app.port, '/古い画面_第3版/public/app.js')).status, 404, '古い画面_第3版/ は配らない');
   }, { publicDir: path.join(ROOT, 'public') });
 });

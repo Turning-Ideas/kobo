@@ -216,11 +216,13 @@ test('Z4-7 書き出し: 使った字・使った太さ・サイトの字が入�
     assert.equal(sha(r.plan.get(k)), sha(src), k);
   }
   assert.ok(files.includes(fontLicensePath('montserrat')) && files.includes(fontLicensePath('zen-maru-gothic')));
-  // 全部の枚ではない(丸ゴシックの 400 は 122 枚)。「こ」の入った枚は入り、サイトに無い字だけの枚は入らない
+  // 全部の束ではない(丸ゴシックの 400 は 16 束)。入る束は、手で書いた一覧とちょうど同じ(設計書_字の束.md 7-1)。
+  // かな・、・数字・& < > " ' は、よく使う字の束 b01。世(元の 112 の枚)・界(元の 111 の枚)は b02。& と < は b01 の範囲にあるので、b02・b03 を呼ばない
   const face = JSON.parse(readFont('zen-maru-gothic/face.json'));
   const all400 = face.ファイル.filter((e) => e.太さ.includes(400));
-  const got = files.filter((k) => k.startsWith('fonts/zen-maru-gothic--400-'));
-  assert.ok(got.length >= 1 && got.length < all400.length / 4, `${got.length} / ${all400.length}`);
+  const got = files.filter((k) => k.startsWith('fonts/zen-maru-gothic--400-')).sort();
+  assert.deepEqual(got, ['fonts/zen-maru-gothic--400-b01.woff2', 'fonts/zen-maru-gothic--400-b02.woff2']);
+  assert.equal(all400.length, 16, '丸ゴシックの 400 は 16 束');
   const css = dec(r.plan.get('fonts.css'));
   const chars = [...'こんにちは、世界'].map((c) => c.codePointAt(0));
   const inRange = (range, cp) => range.split(',').some((p) => { const m = /U\+([0-9a-f]+)(?:-([0-9a-f]+))?/i.exec(p); const lo = parseInt(m[1], 16); const hi = m[2] ? parseInt(m[2], 16) : lo; return cp >= lo && cp <= hi; });
