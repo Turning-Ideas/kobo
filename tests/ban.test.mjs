@@ -7,7 +7,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { safeCleanTmp } from './_片づけ.mjs';
-import { contentPrint, banCheck, leaveBan, revertPlan, revertDo, listBans, changedSinceBan, dirtyFiles, isKept, sigNow, LIST_NAME } from '../版の道具.mjs';
+import { contentPrint, banCheck, baseCheck, leaveBan,revertPlan, revertDo, listBans, changedSinceBan, dirtyFiles, isKept, sigNow, readVersion, LIST_NAME } from '../版の道具.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TMP = path.join(ROOT, '出力', '_tmp', `ban-${process.pid}-${Date.now()}`);
@@ -200,4 +200,84 @@ test('B4-4 --版なしで作る でも形の版の違いは止まる(安全点�
   g('add', '-A'); g('commit', '-q', '-m', 'format');
   const c = banCheck({ root: r, kobo: KOBO, force: true });
   assert.equal(c.reason, 'sig');
+});
+
+test('B4-6 形の版の数の読み方(readVersion): 本物は読め、だます書き方は「読めない」になる(出す前の点検 S-1)', () => {
+  // 本物の 3 つのファイルは、前と同じ数に読める
+  const real = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+  assert.equal(sigNow(ROOT, ''), 'save1-sagyou1-model2-newest3');
+  assert.equal(readVersion(real('public/shared/model.mjs'), 'NEWEST_FORMAT_VERSION'), '3');
+  // ふつうの形・使う所(値として使う・行の注釈の中)は通る
+  const N = 'SAVE_VERSION';
+  const ok = [
+    ['export const SAVE_VERSION = 2;\n', '2'],
+    ['export const SAVE_VERSION = 2; // 上げた\r\nconst d = { 版: SAVE_VERSION };\nif (x > SAVE_VERSION) y();\n', '2'],
+    ['//   SAVE_VERSION: 説明\nexport const SAVE_VERSION=4;\n', '4'],
+  ];
+  for (const [src, want] of ok) assert.equal(readVersion(src, N), want, src);
+  // だます書き方・読み方が分からない形は、どれも null(止める側)
+  const bad = [
+    null, '', '// export const SAVE_VERSION = 1;\n',
+    'export const SAVE_VERSION = 1 + 1;\n', // 式
+    'export const SAVE_VERSION = 1\n+ 1;\n', // 2 行の式
+    'export const SAVE_VERSION = 1 // ; が無い\n+ 1;\n',
+    'const s = "export const SAVE_VERSION = 1";\nexport const SAVE_VERSION = 2;\n', // 文字列の中の名前の前に const
+    '/*\nexport const SAVE_VERSION = 1;\n*/ export const SAVE_VERSION = 2;\n', // 本物を行の頭から外す
+    '/*\nexport const SAVE_VERSION = 1;\n*/\n  export const SAVE_VERSION = 2;\n', // 字下げ
+    '/*\nexport const SAVE_VERSION = 1;\n*/\nexport let SAVE_VERSION = 2;\n',
+    '/*\nexport const SAVE_VERSION = 1;\n*/\nconst R = 2; export { R as SAVE_VERSION };\n',
+    '/*\nexport const SAVE_VERSION = 1;\n// */ export const SAVE_VERSION = 2;\n', // 行の注釈に見せる
+    '/*\nexport const SAVE_VERSION = 1;\n*/ export const /* x */ SAVE_VERSION = 2;\n',
+    '/*\nexport const SAVE_VERSION = 1;\n*/ export const // x\nSAVE_VERSION = 2;\n', // 名前を次の行に
+    '/*\nexport const SAVE_VERSION = 1;\n*/ export const { a: SAVE_VERSION } = { a: 2 };\n', // 分けて受け取る
+    '/*\nexport const SAVE_VERSION = 1;\n*/ export const a = 1, SAVE_VERSION = 2;\n',
+    '/*\nexport const SAVE_VERSION = 1;\n*/ export { SAVE_VERSION } from "./x.mjs";\n',
+    '/*\nexport const SAVE_VERSION = 1;\n*/ export const SAVE_VERSI\\u004FN = 2;\n', // \\u の書き方
+    'const t = `\nexport const SAVE_VERSION = 1;\n`;\nexport const SAVE_VERSION = 2;\n', // 2 つ合う
+    'export const SAVE_VERSION = 1;\nconst z = "\\u{110000}";\n', // 大きすぎる \u は投げずに読めない
+  ];
+  for (const src of bad) assert.equal(readVersion(src, N), null, String(src));
+});
+
+test('B4-5 置き場の試しの配りの見張り(baseCheck): 札ではなく土台の main と比べる(設計書_kobo案2 2-1)', () => {
+  const { r, g, w } = repo();
+  const head = () => g('rev-parse', 'HEAD').trim();
+  leaveBan({ root: r, kobo: KOBO, what: 'x' }); // 形の版 newest2 の札
+  // 札を付けずに形の版を進める(原因 B の形)
+  w('kobo/public/shared/model.mjs', 'export const FORMAT_VERSION = 2;\nexport const NEWEST_FORMAT_VERSION = 3;\n');
+  g('add', '-A'); g('commit', '-q', '-m', 'newest3');
+  const old = head();
+  assert.equal(banCheck({ root: r, kobo: KOBO, force: true }).reason, 'sig', '今の見張り(札と比べる)は止まる');
+  let c = baseCheck({ root: r, kobo: KOBO, base: head() });
+  assert.deepEqual([c.ok, c.sig], [true, 'save1-sagyou1-model2-newest3'], '土台と比べると通る');
+  // 形の版に関係ない commit を足す。前の commit は形の版が同じでも、HEAD とちがうので止まる(HEAD の確かめだけが止める形)
+  w('kobo/public/a.js', 'two\n');
+  g('add', '-A'); g('commit', '-q', '-m', 'a');
+  assert.equal(baseCheck({ root: r, kobo: KOBO, base: old }).reason, 'head');
+  // 作業場(重ねた物)で保存の数を変える → 止まる
+  w('kobo/public/core/save-data.mjs', 'export const SAVE_VERSION = 2;\n');
+  c = baseCheck({ root: r, kobo: KOBO, base: head() });
+  assert.deepEqual([c.reason, c.sigOld, c.sigCur], ['sig', 'save1-sagyou1-model2-newest3', 'save2-sagyou1-model2-newest3']);
+  // コメントや文字列の中に前の数を書いてだます形 → 行の頭の export だけを読むので、変わった数が見える(出す前の点検 S-1)
+  w('kobo/public/core/save-data.mjs', '// 前は export const SAVE_VERSION = 1;\nexport const SAVE_VERSION = 2; // 上げた\n');
+  c = baseCheck({ root: r, kobo: KOBO, base: head() });
+  assert.deepEqual([c.reason, c.sigCur], ['sig', 'save2-sagyou1-model2-newest3'], 'コメントの数に引っかからない');
+  // 行の頭の export が 2 つある(文字列の中の行など)→ どちらか分からないので読めない(止める側)
+  w('kobo/public/core/save-data.mjs', 'const t = `\nexport const SAVE_VERSION = 1;\n`;\nexport const SAVE_VERSION = 2;\n');
+  assert.equal(baseCheck({ root: r, kobo: KOBO, base: head() }).reason, 'unreadNow', '2 つ合えば読めない');
+  // 作業場で形の版のファイルを読めなくする → unreadNow
+  w('kobo/public/core/save-data.mjs', '// 数が無い\n');
+  assert.equal(baseCheck({ root: r, kobo: KOBO, base: head() }).reason, 'unreadNow');
+  // 土台そのものが読めない → unreadBase(作業場は読める)
+  g('add', '-A'); g('commit', '-q', '-m', 'broken');
+  w('kobo/public/core/save-data.mjs', 'export const SAVE_VERSION = 1;\n');
+  assert.equal(baseCheck({ root: r, kobo: KOBO, base: head() }).reason, 'unreadBase');
+  // 値の形
+  for (const b of ['', 'abc', head().slice(0, 7), head().toUpperCase(), undefined]) assert.equal(baseCheck({ root: r, kobo: KOBO, base: b }).reason, 'base', String(b));
+  // 試しの git の外では、ok にならない(git が投げるか、上の git の HEAD とちがって止まる。呼ぶ側は投げた時も止める)
+  const notRepo = path.join(TMP, `nogit-${++n}`);
+  fs.mkdirSync(notRepo, { recursive: true });
+  let out;
+  try { out = baseCheck({ root: notRepo, kobo: KOBO, base: '0'.repeat(40) }); } catch { out = { ok: false, threw: true }; }
+  assert.equal(out.ok, false);
 });

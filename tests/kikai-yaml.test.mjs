@@ -294,3 +294,20 @@ test('KY-8 配る係の鍵の分け方(20-7 の 1): 重ねて作る job は秘�
   for (const [n, j] of Object.entries(k.jobs)) if (/KOBO_IRERU_KEY/.test(text(j))) assert.ok(['preview-judge', 'preview-after'].includes(n), n + ': GitHub アプリの鍵は決める・書く job だけ');
   assert.ok(!/wrangler@4 /.test(raw['kobo-kubaru.yml']), '版の幅(@4)で取らない');
 });
+
+test('KY-11 試しの配りの作る段は、札ではなく土台の main と比べる(設計書_kobo案2 2-3)。本番の段は今のまま', () => {
+  const k = wf['kobo-kubaru.yml'];
+  const pb = steps(k.jobs['preview-build']);
+  const lay = pb.findIndex((s) => s.run === 'node 機械/配る係.mjs 重ねる');
+  const build = pb.findIndex((s) => /^node ネット用に作る\.mjs /.test(s.run || ''));
+  assert.ok(lay >= 0 && build > lay, '重ねる段が、作る段より前にある');
+  const b = pb[build];
+  assert.match(b.run, /--土台 "\$KOBO_BASE"/);
+  assert.match(b.run, /--申し出の種類 "\$KOBO_MODE"/);
+  assert.match(b.run, /--版なしで作る/);
+  assert.equal(b.env.KOBO_BASE, '${{ needs.preview-judge.outputs.base }}');
+  assert.equal(b.env.KOBO_MODE, '${{ needs.preview-judge.outputs.mode }}');
+  assert.equal(pb[lay].env.KOBO_BASE, b.env.KOBO_BASE, '重ねる段と同じ土台');
+  for (const s of steps(k.jobs['production-build'])) assert.ok(!/--土台|--申し出の種類/.test(s.run || ''), '本番の段は札の見張りのまま');
+  for (const [f, t] of Object.entries(raw)) assert.ok(!/--見張りだけ/.test(t), f + ': --見張りだけ は試験の時だけ');
+});
