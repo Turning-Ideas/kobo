@@ -26,12 +26,42 @@ export const isKept = (rel) => KEEP.some((re) => re.test(rel));
 export const BAN_NAME = /^kobo-ban-\d{8}-\d{4}(-\d+)?$/;
 
 // 保存の形の版(第 2 稿の直し 3)。これが変わる作り直しは、決めた時だけ(2026-12-16 の決め: 新しい項目を使ったサイトだけ版 3 で書く。開ける版 newest が 2 → 3)
+// 数の読み方は readVersion(下)。読み方が少しでも怪しい時は「読めない(?)」にして止める側に倒す(2026-12-18 案 2 の出す前の点検 S-1)
 const SIG_SOURCES = [
-  ['save', 'public/core/save-data.mjs', /export const SAVE_VERSION\s*=\s*(\d+)/],
-  ['sagyou', 'public/net/sagyou.mjs', /export const FORMAT_VERSION\s*=\s*(\d+)/],
-  ['model', 'public/shared/model.mjs', /export const FORMAT_VERSION\s*=\s*(\d+)/],
-  ['newest', 'public/shared/model.mjs', /export const NEWEST_FORMAT_VERSION\s*=\s*(\d+)/],
+  ['save', 'public/core/save-data.mjs', 'SAVE_VERSION'],
+  ['sagyou', 'public/net/sagyou.mjs', 'FORMAT_VERSION'],
+  ['model', 'public/shared/model.mjs', 'FORMAT_VERSION'],
+  ['newest', 'public/shared/model.mjs', 'NEWEST_FORMAT_VERSION'],
 ];
+
+// 形の版の数を 1 つ読む。数(字)か null(読めない)を返す。プログラムを動かさずに読むので、だます書き方は全部「読めない」にする:
+//  1. 決まった形の行(行の頭から `export const 名前 = 数;` と、あれば行の終わりの // の注釈だけ。; は要る=次の行に式が続く形を防ぐ)が、ちょうど 1 つ
+//  2. ほかの所で、名前を作る・名前を変える形(const・let・var・function・class・as の後、{ や , の後)が無い
+//     (例: コメントの中に決まった形の行を置き、本物を `*/ export const 名前 = 2;`・字下げ・export let・export { x as 名前 } にする形)
+//  3. 名前を \u の書き方で書く形(英数字を \u で書いた所)が無い
+// 前は、ファイルの中で最初に合った所を読んでいたので、コメントに前の数を書くだけですり抜けられた
+// 限り: 字だけで読むので、何行にも分けて書いた分けて受け取る形のように、わざとだます書き方を全部は見分けられない(設計書_kobo案2 2-1)
+export function readVersion(src, name) {
+  if (typeof src !== 'string') return null;
+  const lines = [...src.matchAll(new RegExp(`^export const ${name}[ \\t]*=[ \\t]*(\\d+)[ \\t]*;[ \\t]*(?://[^\\r\\n]*)?\\r?$`, 'gm'))];
+  if (lines.length !== 1) return null;
+  const at = lines[0].index + 'export const '.length; // 決まった形の行の、名前の所
+  for (const m of src.matchAll(new RegExp(`(?<![\\w$])${name}(?![\\w$])`, 'g'))) {
+    if (m.index === at) continue;
+    const pre = src.slice(src.lastIndexOf('\n', m.index - 1) + 1, m.index); // 同じ行の、名前より前
+    if (/^\s*$/.test(pre)) return null; // 行の頭(前の行から続く宣言の形を見分けられない)
+    if (/^\s*\/\/(?:(?!\*\/).)*$/.test(pre)) continue; // 行の注釈の中(*/ を含まない時だけ)
+    const t = pre.trimEnd();
+    if (/\*\/$/.test(t)) return null; // すぐ前がブロックの注釈
+    if (/(?:^|[^\w$])(?:const|let|var|function|class|as)$/.test(t) || /[{,*[]$/.test(t)) return null;
+    if (/\b(?:const|let|var)\s*[{[]|\bexport\s*\{|\bimport\b/.test(pre)) return null; // 分けて受け取る形・名前の一覧
+  }
+  for (const m of src.matchAll(/\\u(?:\{([0-9a-fA-F]+)\}|([0-9a-fA-F]{4}))/g)) {
+    const cp = parseInt(m[1] || m[2], 16);
+    if (!(cp <= 0x10FFFF) || /^[\w$]$/.test(String.fromCodePoint(cp))) return null; // 大きすぎる数も読めない(投げない)
+  }
+  return lines[0][1];
+}
 
 export function git(root, args, { buffer = false, input } = {}) {
   return execFileSync('git', ['-C', root, '-c', 'core.quotepath=false', ...args], {
@@ -82,11 +112,7 @@ export function jst(now = Date.now()) {
 
 // 形の版の印(字)。readFn(工房からの道) は中身の字か null
 export function formatSig(readFn) {
-  return SIG_SOURCES.map(([k, rel, re]) => {
-    const src = readFn(rel);
-    const m = typeof src === 'string' ? re.exec(src) : null;
-    return `${k}${m ? m[1] : '?'}`;
-  }).join('-');
+  return SIG_SOURCES.map(([k, rel, name]) => `${k}${readVersion(readFn(rel), name) ?? '?'}`).join('-');
 }
 export const sigNow = (root, kobo) => formatSig((rel) => { try { return fs.readFileSync(path.join(root, sub(kobo, rel)), 'utf8'); } catch { return null; } });
 export const sigAt = (root, kobo, ref) => formatSig((rel) => { try { return git(root, ['show', `${ref}:${sub(kobo, rel)}`]); } catch { return null; } });
@@ -152,6 +178,22 @@ export function banCheck({ root, kobo, force = false }) {
   const b = sigNow(root, kobo);
   if (a !== b) return { ok: false, reason: 'sig', ban, sigOld: a, sigCur: b };
   return { ok: true, ban };
+}
+
+// 置き場の試しの配りの見張り(設計書_kobo案2 2-1)。最後の札ではなく、土台の main(base)と比べる。札は読まない。
+// 土台=試しの配りの判断の時の main の先。見張りは「土台が申し出の先の祖先」を求めるので、土台は merge-base と同じ。
+// 重ねる段(機械/配る係.mjs の overlay)は commit しない。だから HEAD は土台のまま、作業場が「土台+申し出」になる。
+// 止める側に倒す: 値の形がちがう・HEAD がちがう・形の版が読めない・git が動かない時は ok にしない
+export function baseCheck({ root, kobo, base }) {
+  if (typeof base !== 'string' || !/^[0-9a-f]{40}$/.test(base)) return { ok: false, reason: 'base', base: String(base ?? '') };
+  const head = git(root, ['rev-parse', '--verify', 'HEAD']).trim();
+  if (head !== base) return { ok: false, reason: 'head', base, head };
+  const a = sigAt(root, kobo, base);
+  const b = sigNow(root, kobo);
+  if (a.includes('?')) return { ok: false, reason: 'unreadBase', base, sigOld: a, sigCur: b };
+  if (b.includes('?')) return { ok: false, reason: 'unreadNow', base, sigOld: a, sigCur: b };
+  if (a !== b) return { ok: false, reason: 'sig', base, sigOld: a, sigCur: b };
+  return { ok: true, base, sig: a };
 }
 
 const LIST_HEAD = [

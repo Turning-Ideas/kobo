@@ -76,9 +76,12 @@ jobs:
           KOBO_SHA: ${{ needs.preview-judge.outputs.sha }}
           KOBO_BASE: ${{ needs.preview-judge.outputs.base }}
           KOBO_MODE: ${{ needs.preview-judge.outputs.mode }}
-      - run: node ネット用に作る.mjs --出どころ "$ORIGIN" --版なしで作る --出力先 出力/配る
+      # 版の見張りは、札ではなく土台の main と比べる(設計書_kobo案2)。土台は、すぐ上の 重ねる と同じ値
+      - run: node ネット用に作る.mjs --出どころ "$ORIGIN" --版なしで作る --土台 "$KOBO_BASE" --申し出の種類 "$KOBO_MODE" --出力先 出力/配る
         env:
           ORIGIN: ${{ needs.preview-judge.outputs.origin }}
+          KOBO_BASE: ${{ needs.preview-judge.outputs.base }}
+          KOBO_MODE: ${{ needs.preview-judge.outputs.mode }}
       - id: dir
         run: node 機械/配る係.mjs 場所
       - run: node ネット用を確かめる.mjs "$OUT_DIR" --本番

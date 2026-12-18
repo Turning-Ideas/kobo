@@ -42,6 +42,7 @@ export const previewOrigin = (cfg, pr) => `https://pr-${pr}.${cfg.pages}.pages.d
 export const mainOrigin = (cfg) => `https://${cfg.pages}.pages.dev`;
 
 // 持ち主の物の外を足す・直す物を、作業場に重ねる(見張りの overlayOk。設計書_使いながら直すAI 20-3。外へ書かない)
+// commit はしない。作る段の版の見張り(ネット用に作る.mjs --土台)は、HEAD が土台のままである事に頼る(設計書_kobo案2 2-1)
 export function overlay(files, root = ROOT) {
   const done = [];
   for (const f of files) {

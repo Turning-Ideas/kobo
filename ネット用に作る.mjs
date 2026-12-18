@@ -24,7 +24,7 @@
 // ZIP の名前の「指紋 8 字」: 中身の全ファイル(名簿.json を含む)を道の順に並べ、「道 NUL sha256 の 16 進 改行」をつないだ字の sha256 の先頭 8 字。
 //   zipFingerprint(ファイルの並び) として export してある(N21b の確かめる道具が同じ式で数える)。ZIP の中の並びも道の順。
 // 同じ元から 2 回作ると、中身も ZIP の中身も同じ(日時はフォルダ名にだけ入る)。
-import { banCheck, lastBan, contentPrint, findRoot, isShallow } from './版の道具.mjs';
+import { banCheck, baseCheck, lastBan, contentPrint, findRoot, isShallow } from './版の道具.mjs';
 import { W, re } from './外に出さない言葉.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -405,10 +405,42 @@ export function build({ origin, 試し = false, outBase = OUT_BASE, now = new Da
   return { dir, 中身: root, zipPath, zipName, 数: c.files.length, 指紋: fp, 窓の指紋: c.窓の指紋, 欠け: c.欠け };
 }
 
-function main(argv) {
+// 版の見張り(設計書 改善を集めるAI B4・設計書_kobo案2 2-2)。返す物: { ok, stop?: 止める字, notice?: 知らせの行, warning?: 注意の行 }
+// --土台 が無い時: 最後の版(札)と比べる(今までどおり。持ち主の PC の本番)。
+// --土台 <commit> がある時: 置き場の試しの配り。札ではなく土台の main と比べる(版の道具.mjs の baseCheck)。
+// git が動かない時は投げる(呼ぶ側が止める側に倒す)
+export function guardOf(argv, { top, rel }) {
+  const has = (k) => argv.includes(k);
+  const i = argv.indexOf('--土台');
+  const base = i >= 0 ? argv[i + 1] : undefined;
+  if (i >= 0 && (!base || base.startsWith('--'))) return { ok: false, stop: '--土台 の後に、土台の commit の番号を書いてください' };
+  if (base && has('--試し')) return { ok: false, stop: '--土台 と --試し は一緒に使えません' };
+  if (has('--見張りだけ') && !base) return { ok: false, stop: '--見張りだけ は --土台 と一緒の時だけ使えます' };
+  if (has('--試し')) return { ok: true };
+  if (!base && isShallow(top)) console.log('版を確かめていません(浅い取り込みで、版の名札がありません)');
+  if (!base) {
+    const c = banCheck({ root: top, kobo: rel, force: has('--版なしで作る') });
+    if (!c.ok && c.reason === 'noBan') return { ok: false, stop: `最後の版(${c.ban})より後に工房が変わっていて、新しい版がありません。先に node 版を残す.mjs --何を "…" を動かしてください(持ち主が言った時だけ --版なしで作る)。変わった物: ${c.files.slice(0, 5).join(' ')}` };
+    if (!c.ok && c.reason === 'sig') return { ok: false, stop: `保存の形の版が最後の版(${c.ban})と違います(${c.sigOld} → ${c.sigCur})。形の版を変えた作り直しのあとは、先に node 版を残す.mjs --何を "…" で新しい版を残してください(2026-12-16 の決め: 新しい項目を使ったサイトだけ版 3 で書く。使っていないサイトは版 2 のまま)` };
+    return { ok: true };
+  }
+  const k = argv.indexOf('--申し出の種類');
+  const mode = k >= 0 && argv[k + 1] && !argv[k + 1].startsWith('--') ? argv[k + 1] : '';
+  const c = baseCheck({ root: top, kobo: rel, base });
+  const short = String(base).slice(0, 7);
+  if (c.ok) return { ok: true, notice: `::notice::版の見張り: 土台 ${short} と比べました(${c.sig})` };
+  if (c.reason === 'sig' && mode === 'maker') return { ok: true, warning: `::warning::この申し出は保存の形の版を変えます(${c.sigOld} → ${c.sigCur})。Merge の後に、kobo に版の札を付けてください` };
+  if (c.reason === 'sig') return { ok: false, stop: `保存の形の版が、土台の main(${short})と違います(${c.sigOld} → ${c.sigCur})。この申し出は形の版を変えています` };
+  if (c.reason === 'unreadBase') return { ok: false, stop: `土台の main の形の版が読めません(${c.sigOld})。main の側を直してください` };
+  if (c.reason === 'unreadNow') return { ok: false, stop: `この申し出で、形の版のファイルが読めなくなりました(${c.sigCur})` };
+  if (c.reason === 'head') return { ok: false, stop: `土台(${short})と、取り出した commit(${String(c.head).slice(0, 7)})がちがいます。重ねる段より前の取り出しを確かめてください` };
+  return { ok: false, stop: '--土台 の値の形がちがいます(40 字の commit の番号だけ)' };
+}
+
+export function main(argv, { find = () => findRoot(ROOT) } = {}) {
   const get = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : undefined; };
   try {
-    if (argv.includes('--help') || argv.length === 0) { console.log('使い方: node ネット用に作る.mjs --出どころ https://名前.pages.dev [--試し]'); return argv.length === 0 ? 2 : 0; }
+    if (argv.includes('--help') || argv.length === 0) { console.log('使い方: node ネット用に作る.mjs --出どころ https://名前.pages.dev [--試し](置き場の試しの配り: --土台 <commit> --申し出の種類 <種類> [--見張りだけ])'); return argv.length === 0 ? 2 : 0; }
     const out = get('--出力先');
     if (argv.includes('--鍵の窓')) {
       const k = buildKagi({ origin: get('--出どころ'), outBase: out ? path.resolve(out) : OUT_BASE });
@@ -420,18 +452,24 @@ function main(argv) {
     let 工房 = null;
     try {
       // git の置き場の一番上と工房の道は、決め打ちせずに求める(設計書 改善を集めるAI 第 3 稿の直し。置き場では工房がいちばん上)
-      const { root: top, kobo: rel } = findRoot(ROOT);
-      if (!argv.includes('--試し') && isShallow(top)) console.log('版を確かめていません(浅い取り込みで、版の名札がありません)');
-      if (!argv.includes('--試し')) {
-        const c = banCheck({ root: top, kobo: rel, force: argv.includes('--版なしで作る') });
-        if (!c.ok && c.reason === 'noBan') throw fail(`最後の版(${c.ban})より後に工房が変わっていて、新しい版がありません。先に node 版を残す.mjs --何を "…" を動かしてください(持ち主が言った時だけ --版なしで作る)。変わった物: ${c.files.slice(0, 5).join(' ')}`);
-        if (!c.ok && c.reason === 'sig') throw fail(`保存の形の版が最後の版(${c.ban})と違います(${c.sigOld} → ${c.sigCur})。形の版を変えた作り直しのあとは、先に node 版を残す.mjs --何を "…" で新しい版を残してください(2026-12-16 の決め: 新しい項目を使ったサイトだけ版 3 で書く。使っていないサイトは版 2 のまま)`);
+      const { root: top, kobo: rel } = find();
+      const g = guardOf(argv, { top, rel });
+      if (!g.ok) {
+        if (argv.includes('--土台')) console.log(`::error::${g.stop}`);
+        throw fail(g.stop);
       }
+      if (g.notice) console.log(g.notice);
+      if (g.warning) console.log(g.warning);
+      if (argv.includes('--見張りだけ')) return 0;
       工房 = { 版: lastBan(top) || '', 中身: contentPrint(top, rel) };
     } catch (e) {
       if (e.やさしい) throw e;
       // 本番は、git が使えず版を確かめられない時も止める(安全点検 所見 2)。試しの時だけ印なしで作る
-      if (!argv.includes('--試し')) throw fail(`版を確かめられませんでした(git が使えない): ${String(e.message).split('\n')[0].slice(0, 120)}`);
+      if (!argv.includes('--試し')) {
+        const msg = `版を確かめられませんでした(git が使えない): ${String(e.message).split('\n')[0].slice(0, 120)}`;
+        if (argv.includes('--土台')) console.log(`::error::${msg}`);
+        throw fail(msg);
+      }
       工房 = null;
     }
     const r = build({ origin: get('--出どころ'), 試し: argv.includes('--試し'), outBase: out ? path.resolve(out) : OUT_BASE, 工房 });

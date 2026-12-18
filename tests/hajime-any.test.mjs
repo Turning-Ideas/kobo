@@ -45,7 +45,7 @@ test('HA-1 差しかえが効いている(別の値が読める)', () => {
 const EXCLUDED = [
   'assets-jpeg.test.mjs', 'assets.test.mjs', 'backup.test.mjs', 'ban-root.test.mjs', 'ban.test.mjs', 'bat.test.mjs', 'core-template.test.mjs',
   'gh-call-more.test.mjs', 'gh-call.test.mjs', 'history.test.mjs', 'hozon-mihon.test.mjs', 'katazuke.test.mjs', 'kikai-sdk.test.mjs',
-  'kikai-yaml.test.mjs', 'kobo-key-maker.test.mjs', 'kobo-key.test.mjs', 'lf-only.test.mjs', 'mienai-moji.test.mjs', 'model.test.mjs',
+  'kikai-yaml.test.mjs', 'kobo-dodai.test.mjs', 'kobo-key-maker.test.mjs', 'kobo-key.test.mjs', 'lf-only.test.mjs', 'mienai-moji.test.mjs', 'model.test.mjs',
   'modosu.test.mjs', 'net-ai-answer.test.mjs', 'net-ai-apply.test.mjs', 'net-ai-key-budget.test.mjs', 'net-ai-voice-big.test.mjs',
   'net-ai-voice-look.test.mjs', 'net-ai-voice-ui.test.mjs', 'net-ai-voice.test.mjs', 'net-build-a.test.mjs', 'net-build.test.mjs',
   'net-kakunin.test.mjs', 'net-okiba.test.mjs', 'net-panel.test.mjs', 'net-wire.test.mjs', 'no-delete.test.mjs', 'oki-ba.test.mjs',
